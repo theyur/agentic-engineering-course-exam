@@ -1,7 +1,8 @@
 # 0028 — Community figures: which goals count, the rolling window, catalog habit aggregation
 
 **Status:** Accepted, 2026-11-28. Owner choices in slice 9, `specs/010-community`: spec D-1, D-2 and D-3
-(Clarifications, Session 2026-11-28 (specify)). Decides SPEC §11.5 (aggregating Catalog Habit Performance) and
+(Clarifications, Session 2026-11-28 (specify)), and D-6 and D-7 from Session 2026-11-28 (clarify), added under
+Consequences. Decides SPEC §11.5 (aggregating Catalog Habit Performance) and
 SPEC §11.6 (whether community contributions are limited to catalog-habit goals). Builds on
 [ADR 0018](0018-evaluation-on-read-and-demo-history.md) and [ADR 0020](0020-derived-figures-on-read.md) (figures
 are derived on read, nothing is stored), [ADR 0016](0016-time-zones.md) (each goal's dates are on its own
@@ -67,8 +68,10 @@ timeline), [ADR 0024](0024-excusal-and-pause-rules.md) (Excused and Paused are n
 - A participant who tracks only custom habits can take part but is never in a band and contributes nowhere.
 - An ended goal's results stay in its owner's band until their dates leave the window.
 - A contributor with 10 results moves a habit's band as much as one with 30; a heavy user cannot dominate it.
-- Results dated before a participant opted in count once they take part (spec D-6, to confirm in
-  `/speckit-clarify`); if the owner decides otherwise, that rule is added here by amendment before acceptance
-  criteria are drafted.
+- Results dated before a participant opted in count once they take part, so joining or joining again shows a
+  band at once when qualified (spec D-6, confirmed in `/speckit-clarify` on 2026-11-28).
+- The catalog habit performance list holds only the Published habits with at least one contributor (spec D-7,
+  `/speckit-clarify` on 2026-11-28). It reveals that a habit shown with "Insufficient community data" has at least
+  one contributor, never how many or with what figures; a habit with none still has its own page.
 - Changing any of these rules later needs a superseding ADR, and it changes current figures, because they are
   derived on read.

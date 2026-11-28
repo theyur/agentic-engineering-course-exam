@@ -40,6 +40,25 @@ real alternatives, and D-1 and D-2 settle SPEC §11.5 and §11.6, so they are re
   Results of every attempt in the window count, the attempts of ended goals included; results that belong to no
   attempt never do (D-3; FR-006, US2-AS6, AS9).
 
+### Session 2026-11-28 (clarify)
+
+- Q: When someone turns on community participation, should results from before they opted in count toward their
+  band? → A: Yes. Every counted result of the rolling 30-day window counts, also those dated before the latest
+  opt-in, so a participant who joins or joins again appears at once when qualified (D-6; FR-006, US2-AS11).
+- Q: Must public display names be unique, and does a name stay reserved for its owner after they stop taking
+  part? → A: Unique across all accounts, ignoring case, and kept reserved for its account after it stops taking
+  part, so joining again always gets it back (D-5; FR-002 step 6, FR-003, US1-AS7, AS10, AS11).
+- Q: Where should the demo community data come from, given that the demo data of `demo1` to `demo7` is fixed by
+  the locked criteria F001 to F009? → A: A seventh startup task, *demo community loading*, run after demo
+  goal-change loading, creates its own synthetic participants from `demo8@example.com` on, with goals on seed
+  catalog habits and records relative to the run date; `demo1` to `demo7` stay out of the community. Recorded in
+  [ADR 0029](../../docs/adr/0029-demo-community-loading.md), which amends ADR 0026's list of startup tasks (D-4;
+  FR-030, FR-031, HP-009, US6).
+- Q: Should the catalog habit performance table list every Published catalog habit, or only habits that have at
+  least one contributor? → A: Only Published habits with at least one contributor, in name order: 5 or more show
+  their band and contributor count, 1 to 4 show "Insufficient community data". A habit with none is left out of
+  the list; its own catalog page still shows "Insufficient community data" (D-7; FR-012, US3-AS11, HP-002).
+
 ## Decisions this slice cites
 
 These were recorded in earlier slices and are not decided again here:
@@ -100,8 +119,8 @@ Restated here, unchanged, so that this spec alone gives the rules and texts its 
 ADR 0003 limits acceptance tests to the Application use cases, the two `HT.Persistence` entry points and the
 Domain types they use. As in slices 1 to 8:
 
-- **FR-NNN** are application behaviours, reachable through Application use cases. Demo community loading (FR-031,
-  pending D-4) is an operator capability that acceptance tests call directly.
+- **FR-NNN** are application behaviours, reachable through Application use cases. Demo community loading (FR-031)
+  is an operator capability that acceptance tests call directly.
 - **HP-NNN** are host, page and integration requirements, verified by unit, integration and selective UI tests,
   not by acceptance tests.
 - Scenarios marked *(page)* describe page or browser behaviour and are expected to be listed as "Not testable
@@ -272,8 +291,10 @@ on "Yoga" started 18 November with 10 counted results, unless a scenario says ot
 10. **Given** a catalog habit that an administrator has unpublished, **When** its performance is read, **Then** it
     gives "This catalog habit does not exist.", and the list of catalog habit performance leaves it out; the goals
     on it still count in their owners' bands [D-2].
-11. **Given** the list of catalog habit performance, **When** it is read, **Then** it holds every Published catalog
-    habit once, in name order, each with its band and contributor count or "Insufficient community data".
+11. **Given** "Yoga" with five contributors, "Pilates" with two and "Rowing" with none, all Published, **When** the
+    list of catalog habit performance is read, **Then** it holds "Pilates" with "Insufficient community data" and
+    "Yoga" with its band and "5 contributors", in name order, and leaves out "Rowing"; **When** the performance of
+    "Rowing" alone is read, **Then** it gives "Insufficient community data" (D-7).
 12. *(page)* **Given** anyone on the catalog page of a Published habit (`/catalog/{id}`), **Then** the card
     "Community · last 30 days" shows "{band} band · {n} contributors" or "Insufficient community data", with the
     sentence "Combined consistency of people who opted in and have goals on this habit. Shown only with 5 or more
@@ -358,7 +379,7 @@ habits with "Insufficient community data", without waiting for time to pass and 
 **Independent Test**: Run the demo task on a reset database at a fixed run time and read the community views at
 that time.
 
-**Acceptance Scenarios** (D-4, author's default):
+**Acceptance Scenarios** (D-4):
 
 1. **Given** a reset database, **When** demo community loading runs at a supplied run time and the views are read
    at that time, **Then** every band holds at least one demo participant, at least two Published catalog habits
@@ -378,7 +399,8 @@ that time.
 ### Edge Cases
 
 - **No participant at all**: every band is empty ("No one in this band yet." on the page), the band summary gives
-  "0 participants" for each band, and every catalog habit shows "Insufficient community data".
+  "0 participants" for each band, the catalog habit performance list is empty ("No catalog habit has contributors
+  yet." on the page), and every catalog habit's own page shows "Insufficient community data".
 - **Exactly 10 counted results** qualify; 9 do not. Exactly 90%, 70% and 50% belong to the higher band. No
   rounding is applied before comparing with a limit (17 of 19 is below 90%).
 - **Pending results**, and results that are Upcoming or Due, are never counted, also when their records already
@@ -446,7 +468,8 @@ that time.
 
 - **FR-006**: The window MUST be the 30 dates before the goal's current date at the read time (the current date
   not included), each result placed by its own date on its goal's timeline; a per-week period by its Sunday.
-  Results of every attempt in the window count, the attempts of ended goals included [D-3].
+  Results of every attempt in the window count, the attempts of ended goals included [D-3], also those dated
+  before the participant's latest opt-in (D-6).
 - **FR-007**: A participant's consistency MUST be computed over all their counted results together (Met over all
   counted), not as an average of goals.
 - **FR-008**: The bands MUST list each qualified participant once, in the band of their consistency by the band
@@ -461,8 +484,9 @@ that time.
 
 **Catalog habit performance**
 
-- **FR-012**: The catalog habit performance list MUST hold every Published catalog habit once, in name order, and
-  the performance of one catalog habit MUST be readable by its identifier; a Draft, an Unpublished or an unknown
+- **FR-012**: The catalog habit performance list MUST hold, once each and in name order, every Published catalog
+  habit with at least one contributor, and leave out those with none (D-7); it reveals only that a listed habit
+  has at least one contributor, never how many below 5. The performance of one catalog habit MUST be readable by its identifier; a Draft, an Unpublished or an unknown
   habit gives "This catalog habit does not exist.".
 - **FR-013**: Only goals based on catalog habits MUST count for community figures, in the bands and in catalog
   habit performance alike; goals on custom habits never count. A goal counts for catalog habit performance under
@@ -489,7 +513,7 @@ that time.
 - **FR-018**: Every earlier use case MUST behave as before. Goals, records, reports and the Profile's other tabs do
   not depend on participation.
 
-**Demonstration data** (D-4, author's default)
+**Demonstration data** (D-4)
 
 - **FR-030**: Demo loading, demo history loading, demo report loading, demo pause loading and demo goal-change
   loading MUST stay unchanged; `demo1@example.com` to `demo7@example.com` do not take part.
@@ -513,8 +537,9 @@ that time.
   "Consistency Bands" with "{n} participants · names in alphabetical order" and the BandList, each band showing its
   first 6 names and a "+ N more" button that shows the rest (`aria-expanded`), or "No one in this band yet."; the
   card "How bands work" with the four rules of the design; and the "Catalog habit performance" DataTable (Catalog
-  habit, Band, Contributors) with its sentence, a row per Published catalog habit in name order, and "Insufficient
-  community data" with "fewer than 5" in place of band and count.
+  habit, Band, Contributors) with its sentence, a row per catalog habit of FR-012 in name order, and "Insufficient
+  community data" with "fewer than 5" in place of band and count; with no row, the sentence "No catalog habit has
+  contributors yet." in place of the table.
 - **HP-003**: The Profile MUST add the link tab "Community" (`/profile?tab=community`) for registered users, after
   "Account", so the tabs read Account · Community · Goal history · Custom habits. The tab holds the participation
   form of US1-AS14 (Toggle, name, Save, Cancel) and the card "What others can see" with "Your public name in one
@@ -607,10 +632,11 @@ Community participant, Consistency Band, Contributor, Public display name and Ro
 
 ## Decisions due before acceptance criteria
 
-The roadmap places two product decisions in this slice (SPEC §11.5, §11.6). This spec adds D-3 to D-6. The owner
+The roadmap places two product decisions in this slice (SPEC §11.5, §11.6). This spec adds D-3 to D-7. The owner
 answered D-1 to D-3 on 2026-11-28 (see `## Clarifications`); they reject real alternatives, so they are recorded in
-[ADR 0028](../../docs/adr/0028-community-figures.md). D-4 to D-6 are the author's defaults, to confirm in
-`/speckit-clarify`.
+[ADR 0028](../../docs/adr/0028-community-figures.md). The owner
+confirmed the author's defaults for D-4 to D-6 and answered D-7 in `/speckit-clarify` on 2026-11-28; D-4 is
+recorded in [ADR 0029](../../docs/adr/0029-demo-community-loading.md), and D-6 and D-7 are added to ADR 0028.
 
 - **Product rows of the roadmap**:
   - **D-1** (FR-014, US3-AS4, AS7, AS8; SPEC §11.5): how Catalog Habit Performance is aggregated, and who counts as
@@ -631,15 +657,24 @@ answered D-1 to D-3 on 2026-11-28 (see `## Clarifications`); they reject real al
     an ended goal's results stay in the band until they leave the window.
   - **D-4** (FR-030, FR-031, HP-009; constitution VI, ADR 0026): where the demo community lives. The figures of
     `demo1` to `demo7` are locked by F001, F004, F005, F007, F008 and F009, so turning their participation on would
-    change locked criteria. Default: a seventh startup task, demo community loading, with its own synthetic accounts,
-    recorded in a new ADR that amends ADR 0026's list of startup tasks.
+    change locked criteria. Decided in `/speckit-clarify` on 2026-11-28: a seventh startup task, demo community
+    loading, with its own synthetic accounts from `demo8@example.com` on, recorded in
+    [ADR 0029](../../docs/adr/0029-demo-community-loading.md), which amends ADR 0026's list of startup tasks.
+    Rejected: turning on participation for some of `demo1` to `demo7` (unlocks locked criteria); extending demo
+    goal-change loading (unlocks F009).
   - **D-5** (FR-002 step 6, FR-003, US1-AS7, AS10): public display names are unique across accounts ignoring case,
-    and a name stays reserved for its account after it stops taking part. Default as stated. Alternative: names
-    need not be unique (two "Anna K." in one band look like one person).
-  - **D-6** (US2-AS11, Edge Cases): consent covers the results of the window from before opting in, so a
-    participant who joins, or joins again, appears at once with their last 30 days. Default as stated.
-    Alternative: only results dated after the latest opt-in count (a new participant waits at least 12 days for
-    a band).
+    and a name stays reserved for its account after it stops taking part. Decided in `/speckit-clarify` on
+    2026-11-28. Rejected: unique only among current participants (joining again can fail with "already taken");
+    names not unique (two "Anna K." in one band look like one person).
+  - **D-6** (FR-006, US2-AS11, Edge Cases): consent covers the results of the window from before opting in, so a
+    participant who joins, or joins again, appears at once with their last 30 days. Decided in `/speckit-clarify`
+    on 2026-11-28. Rejected: only results dated after the latest opt-in (a new participant waits at least 12 days
+    for a band); the full window only on re-joining (two rules for one consent).
+  - **D-7** (FR-012, US3-AS11, HP-002): which catalog habits the performance list holds. Decided in
+    `/speckit-clarify` on 2026-11-28: the Published habits with at least one contributor; those with none are left
+    out. Rejected: every Published habit (most rows read "Insufficient community data"); only habits with 5 or
+    more (the minimum disappears from view). Accepted cost: the list shows that a habit with "Insufficient community
+    data" has at least one contributor, though never how many or with what figures.
 
 ## Assumptions
 
