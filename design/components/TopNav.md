@@ -39,3 +39,12 @@ The last bars of the preview are slice 4 (HP-009, HP-017, ADR 0008):
 - Registered user: "Today", "Goals" and "Catalog", then primary "+ New goal" (hidden on phones, `ht-hide-sm`) and the avatar menu. "Goals" is current on the Goals page, the goal page and the New goal page.
 - Administrator and visitor: the slice 2 bars, with no "Goals" and no "+ New goal" (FR-021).
 - The avatar shows one letter: the first letter of the account name in upper case ("Y" for Yuri), or of the email when the account has no name ("A" for ana@example.com). Its accessible name stays "Account menu for <email>".
+
+## Slice 9
+
+The last bars of the preview are slice 9 (HP-001, US4-AS3, contracts/host.md "Navigation", ADR 0008):
+- Visitor: "Catalog" and "Community", then "Sign in" and "Register".
+- Registered user: "Today", "Goals", "Catalog" and "Community", then "+ New goal" and the avatar menu.
+- Administrator: "Today", "Catalog", "Community" and "Admin", then the avatar menu. "Community" comes before "Admin".
+- "Community" links to `/community` and carries `aria-current="page"` on the Community page and its sub-paths. The other links and their current pages are unchanged.
+- The bars now match the Variants above. Admin Accounts gets no community column in this slice (slice 11, D-8).

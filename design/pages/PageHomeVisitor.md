@@ -37,3 +37,16 @@ The last part of the preview shows the visitor Home as slice 7 builds it (HP-001
 - The strip of 21 fixed results (Met × 11, Missed, Met, Failed, Met × 6, Pending), the figures ("90% (18 of 20)", 6, 11) and the strip's `aria-label` ("Last 21 commitments: 18 met, 1 failed, 1 missed, 1 pending") are unchanged: the example has no Excused or Paused result.
 - Why it changes: the card is the shared `GoalStats` component (slice 6 HP-004), whose full strip always shows the six-entry legend in slice 7 (HP-001, HP-006; `components/GoalStats.md` and `components/ConsistencyStrip.md`, "Slice 7 state"). The spec's "Earlier requirements and tests this slice changes" does not list slice 6 HP-004; the change follows from HP-001 and HP-006 through the shared component.
 - Still no Community section (slice 9).
+
+## Slice 9 state
+
+The last part of the preview shows the visitor Home as slice 9 builds it (HP-004, HP-001, US4-AS6, contracts/host.md "Visitor Home", ADR 0008).
+
+- Everything of slice 7 stays: the hero with the example card (six-entry legend), "How it works", and "Popular in the catalog" (absent with no Published habit).
+- TopNav (visitor) adds "Community" after "Catalog" (`components/TopNav.md`, "Slice 9").
+- A last section "Community", after "Popular in the catalog" (after "How it works" when the catalog section is absent):
+  1. the section head `h2` "Community" with the link "Open Consistency Bands →" (→ `/community`);
+  2. the BandSummary (`components/BandSummary.md`, "Slice 9 state"): four `.ht-band`s in band order 90%+, 70%+, 50%+, Below 50%, each named in words, with "1 participant" for one and "{n} participants" otherwise, counting only participants in a band (FR-010);
+  3. the sentence "Last 30 days · people who opted in · names listed alphabetically, never ranked.".
+- The section is shown also with no participant: "0 participants" in each band (HP-004).
+- No names, and the same page for every visitor. The counts come from `GetBandSummaryAsync`, every text from `CommunityTexts` (HP-006); the page computes no band or count (HP-008).

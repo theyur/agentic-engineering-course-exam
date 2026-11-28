@@ -8,9 +8,23 @@
 <div class="ht" style="padding:16px">
 <div class="ht-card" style="max-width:640px"><h3 class="ht-card__title">Consistency Bands</h3><p class="ht-card__sub">Last 30 days · participants who opted in</p>
 <div class="ht-bandlist__row"><b>90%+</b><div>Anna K., Bohdan, Lena M., Priya S.</div></div>
-<div class="ht-bandlist__row"><b>70%+</b><div>Chen W., Dmytro, Marco R., Olga, Tomás <span class="ht-muted">+ 6</span></div></div>
-<div class="ht-bandlist__row"><b>50%+</b><div>Ivan P., Sara, Yuki <span class="ht-muted">+ 2</span></div></div>
-<div class="ht-bandlist__row"><b>Below 50%</b><div class="ht-muted">4 participants</div></div></div>
+<div class="ht-bandlist__row"><b>70%+</b><div>Ana R., Chen W., Dmytro, Ewa, Marco R., Olga<span id="bl-band-70-rest" hidden>, Petra, Sven, Tomás, Wen, Yuri D.</span> <button type="button" class="ht-btn ht-btn--ghost ht-btn--sm" aria-expanded="false" aria-controls="bl-band-70-rest">+ 5 more</button></div></div>
+<div class="ht-bandlist__row"><b>50%+</b><div>Ivan P., Mila, Rosa T., Sara, Yuki</div></div>
+<div class="ht-bandlist__row"><b>Below 50%</b><div>Alex, Hanna, Kai, Nora</div></div></div>
+<!-- Slice 9 state (HP-002, HP-007, plan "Spec discrepancies" 3, research R-09): one state replaces the two previews that disagreed ("+ 6" as muted text here, "+ 5 more" as a link on PageCommunity). One .ht-bandlist__row per band, in band order, its label in words; the band's first 6 names in alphabetical order; the rest already in the markup, in an element with the id that the button's aria-controls names and the hidden attribute; a "+ N more" button (ghost, small) with aria-expanded="false" that shows the rest and sets aria-expanded="true". A band of 6 or fewer has no button; an empty band reads "No one in this band yet." Names only: never an email, a percentage, a result count or a goal. -->
+<div aria-label="Slice 9 state" style="max-width:640px;margin-top:28px">
+<div class="ht-eyebrow" style="margin-bottom:8px">Slice 9 state · four bands: a short band, a long band collapsed, an empty band</div>
+<div class="ht-card">
+<div class="ht-bandlist__row"><b>90%+</b><div>Anna K., Lena M., Olga, Priya S.</div></div>
+<div class="ht-bandlist__row"><b>70%+</b><div>Chen W., Dmytro, Ewa, Farid, Marco R., Mila<span id="bl-s9-band-70-rest" hidden>, Sara, Tomás, Yuki</span> <button type="button" class="ht-btn ht-btn--ghost ht-btn--sm" aria-expanded="false" aria-controls="bl-s9-band-70-rest">+ 3 more</button></div></div>
+<div class="ht-bandlist__row"><b>50%+</b><div class="ht-muted">No one in this band yet.</div></div>
+<div class="ht-bandlist__row"><b>Below 50%</b><div>Kai, Nora</div></div>
+</div>
+<div class="ht-eyebrow" style="margin:24px 0 8px">Slice 9 state · the long band after "+ 3 more" is pressed: every name shown, aria-expanded="true"</div>
+<div class="ht-card">
+<div class="ht-bandlist__row"><b>70%+</b><div>Chen W., Dmytro, Ewa, Farid, Marco R., Mila<span id="bl-s9-band-70-rest-open">, Sara, Tomás, Yuki</span> <button type="button" class="ht-btn ht-btn--ghost ht-btn--sm" aria-expanded="true" aria-controls="bl-s9-band-70-rest-open">+ 3 more</button></div></div>
+</div>
+</div>
 </div>
 </body>
 </html>

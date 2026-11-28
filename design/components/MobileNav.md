@@ -29,3 +29,12 @@ The top navigation under 860px: product name, avatar and a menu button that open
 - Administrator and visitor: unchanged from slice 2.
 - Icons: `flag` for Goals, `plus` for New goal. No Community or Send feedback yet.
 - The avatar letter follows TopNav: the first letter of the account name, or of the email.
+
+## Slice 9
+
+- "Community" (`/community`) after "Catalog" for every audience, with the Lucide icon `users` (`icons/users.svg`, listed in `components/Icons`):
+  - visitor: Catalog, Community, then Sign in and Register;
+  - registered user: Today, Goals, Catalog, Community, a divider, then New goal, Profile and Sign out;
+  - administrator: Today, Catalog, Community, Admin, a divider, then Profile and Sign out.
+- "Community" carries `aria-current="page"` on the Community page and its sub-paths, as in TopNav.
+- No Send feedback yet (slice 11).
