@@ -58,6 +58,27 @@ real alternatives, and D-1 and D-2 settle SPEC §11.5 and §11.6, so they are re
   least one contributor? → A: Only Published habits with at least one contributor, in name order: 5 or more show
   their band and contributor count, 1 to 4 show "Insufficient community data". A habit with none is left out of
   the list; its own catalog page still shows "Insufficient community data" (D-7; FR-012, US3-AS11, HP-002).
+  **Replaced by the owner's later answer, see the next session.**
+
+### Session 2026-11-28 (spec review)
+
+Changes after `/speckit-ac-critic spec` passes 1 and 2:
+
+- Q: Which catalog habits should the community performance table list, given that the clarify answer (only habits
+  with at least one contributor) lets anyone work out, next to the public bands, which catalog habits a named
+  participant tracks (fully so while one participant is in a band), against constitution III and SPEC §7.3? → A
+  (owner, in conversation, 2026-11-28, after critic pass 2): every Published catalog habit, so a habit with no
+  contributor and one with 1 to 4 give the same entry. This replaces the clarify answer above (D-7; FR-012,
+  US3-AS11, HP-002, ADR 0028). Rejected: only habits with 5 or more contributors (shorter, and with no below-minimum value in any read, but the
+  minimum disappears from the list); keeping the clarify answer with a constitution III exception.
+- D-8 (author, after pass 1, a deferral rather than an answer): `design/pages/PageAdminAccounts` shows administrators each account's public display name and
+  community state next to its email. This slice gives administrators no use case for another account's
+  participation; whether the Admin Accounts page shows those columns is decided in slice 11 (administration),
+  which builds that page (FR-005, US5-AS4).
+- Name comparison and renames (author defaults after pass 1, listed under Assumptions, not owner decisions):
+  public display names are compared for uniqueness ordinally, ignoring case, culture-invariant, after trimming, as
+  catalog habit names are (slice 2 FR-004); D-5 reserves "the name" of an account, read as its current name, so a
+  rename frees the old one (FR-002, FR-003, US1-AS8).
 
 ## Decisions this slice cites
 
@@ -128,10 +149,31 @@ Domain types they use. As in slices 1 to 8:
 - FR numbers are grouped by topic. FR-022 to FR-029 are not used, and demo data starts at FR-030.
 - The current time is supplied to every use case (constitution II).
 
-Test data: all acceptance scenarios share one database in one run (ADR 0003). The community views cover every
-participant of the database, so scenarios use public display names of their own and check the views by inclusion,
-exclusion, band and order of their own names, never by totals over the whole database. The demo scenarios start
-from a reset database.
+Test data: all acceptance scenarios of every feature share one database in one run (ADR 0003), and the community
+views cover every participant and every Published catalog habit of that database. Public display names are
+unique and stay reserved [D-5], and catalog habit names are unique (slice 2 FR-004). So, as in slice 2:
+
+- **Names of their own.** The public display names, account emails and custom-habit names in a scenario stand for
+  names that only that scenario uses. Each scenario has one short suffix of its own (letters and digits, no "@"):
+  - a public display name or custom-habit name gets it appended after its last character, the same suffix for all
+    names of one scenario, so case and relative order are kept ("anna K.", "Bohdan" and "Chen W." stay in that
+    order), and US1-AS7 still compares "Anna K." with "anna k." with the same suffix;
+  - an email gets it at the end of the part before "@" ("privacy-check@example.com" stands for
+    "privacy-check-{suffix}@example.com");
+  - the scenarios that check a name's exact length, trimming or characters (US1-AS3 to AS6) use, instead of a
+    suffix, a name unique to the scenario of exactly the shape they give: a 30-character and a 31-character name
+    after trimming, the surrounding spaces of "  Anna K.  " kept outside the name, and an "@" where they show one.
+- **Catalog habits of their own.** The catalog habits a scenario names ("Reading", "Walking", "Yoga", "Pilates",
+  "Rowing") stand for catalog habits that the scenario creates and publishes through the administrator's use cases
+  (slice 2), with its suffix, never the seed habits of the same name. Their contributor counts are therefore exact.
+- **Checks.** The bands, the band summary and the catalog habit performance list are checked by inclusion,
+  exclusion, band and relative order of the scenario's own names and habits, never by totals over the whole
+  database.
+- **Reset database.** The scenarios marked *(reset database)* (US4-AS2 and User Story 6) start from a reset
+  database (ADR 0003) and run the earlier demo tasks first where they say so; they check exact totals. User
+  Story 6 uses the demo emails, public display names and seed catalog habits ("Yoga", "Reading", "Walking") exactly
+  as FR-031 gives them: the suffix rule and "Catalog habits of their own" do not apply to it, except to the
+  registered user that US6-AS8 creates, whose email gets the suffix.
 
 Dates in the scenarios are in 2026 and in the account's time zone, which is UTC unless a scenario says otherwise.
 Unless a scenario says otherwise, the views are read at **Monday 30 November 2026, 12:00** ("the read time"): the
@@ -139,7 +181,8 @@ daily results of Friday 27 November and earlier are final, those of Saturday 28 
 Every goal in the scenarios is a Build yes/no goal created at an earlier supplied time, with the start date the
 scenario gives; "Yes on 18–26 Nov" means one "Yes" record on each of those dates and none on the others.
 
-Scenarios whose figures depend on a decision of this slice name it ([D-1], [D-2], [D-3]).
+Scenarios whose figures depend on a decision of this slice name it, as [D-1] to [D-8] (see "Decisions due before
+acceptance criteria").
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -175,12 +218,13 @@ again, turn it off, read it again. Each step's outcome and texts are checked wit
 7. **Given** another account already has the public display name "Anna K.", **When** a registered user takes part
    with "anna k.", **Then** it is refused with "This public display name is already taken." and nothing changes.
 8. **Given** a participant named "Anna K.", **When** they save their participation again with "Anna K." or change
-   it to "Anna Kovalenko", **Then** it is saved (their own name is not "taken" by themselves).
+   it to "Anna Kovalenko", **Then** it is saved (their own name is not "taken" by themselves); after the change to
+   "Anna Kovalenko", another account can take part as "Anna K." (a rename frees the old name; see Assumptions).
 9. **Given** a participant named "Anna K.", **When** they turn participation off, **Then** the outcome is saved
    with "You no longer take part. Your private history stays.", their participation reads "not taking part" and
    still holds the name "Anna K.", and no goal, record or note of theirs changes.
 10. **Given** a former participant who turned participation off with the name "Anna K.", **When** another account
-    takes part with "Anna K.", **Then** it is refused with "This public display name is already taken." (D-5).
+    takes part with "Anna K.", **Then** it is refused with "This public display name is already taken." [D-5].
 11. **Given** a former participant, **When** they turn participation on again without changing the kept name,
     **Then** they take part again as "Anna K.".
 12. **Given** an administrator, **When** they read or change participation, **Then** the outcome is refused with
@@ -198,7 +242,7 @@ again, turn it off, read it again. Each step's outcome and texts are checked wit
 ### User Story 2 - Consistency Bands (Priority: P1)
 
 Anyone opens the Community page and sees four Consistency Bands, 90%+, 70%+, 50%+ and Below 50%. Each band lists the
-public display names of the participants whose consistency over the last 30 days falls in it, in alphabetical
+public display names of the participants whose community consistency over the last 30 days falls in it, in alphabetical
 order, with no ranks or percentages. A participant appears only with at least 10 counted results in that window. A
 participant sees their own band in their Profile.
 
@@ -241,21 +285,22 @@ based on the catalog habit "Reading" unless a scenario says otherwise):
     the bands are read again, **Then** "Anna K." is in "70%+" (8 of 10): a correction shows on the next read.
 11. **Given** "Anna K." in "90%+", **When** that participant turns participation off and the bands are read again,
     **Then** "Anna K." is in no band; **When** participation is turned on again, **Then** "Anna K." is back in
-    "90%+" (the history is kept) (D-6).
+    "90%+" (the history is kept) [D-6].
 12. **Given** a registered user with the same goals as "Anna K." who does not take part, **When** the bands are read,
     **Then** nothing of theirs is in any band.
 13. **Given** "anna K.", "Bohdan" and "Chen W." all in "90%+", **When** the bands are read, **Then** the band lists
     them as "anna K.", "Bohdan", "Chen W." (alphabetical, ignoring case).
 14. **Given** a participant in "90%+", **When** they read their own participation, **Then** it gives their band now,
     "90%+".
-15. **Given** a participant in a band, **When** their next read is at Wednesday 2 December 12:00 with no new record,
-    **Then** the window has moved: their band is computed from the 30 days before 2 December (constitution II).
+15. **Given** "Anna K." of scenario 1 with no new record, **When** the bands are read at Wednesday 2 December
+    12:00, **Then** "Anna K." is in "70%+": the window is now 2 November to 1 December, 27, 28 and 29 Nov are final
+    and Missed, and 18–29 Nov give 9 of 12 (75%) (constitution II).
 
 ---
 
 ### User Story 3 - Catalog habit performance (Priority: P2)
 
-Anyone sees, for each Published catalog habit, the Consistency Band of the combined consistency of the
+Anyone sees, for each Published catalog habit, the Consistency Band of the mean community consistency of the
 participants who have goals on it, with the number of contributors, or "Insufficient community data" when fewer
 than five participants contribute. The same figure shows on the habit's own catalog page.
 
@@ -283,21 +328,23 @@ on "Yoga" started 18 November with 10 counted results, unless a scenario says ot
    performance of the catalog habit "Yoga" is read, **Then** it gives "Insufficient community data".
 7. **Given** five contributors whose Yoga results are 10 of 10, 10 of 10, 10 of 10, 10 of 10 and 10 of 20 (the last
    one with a goal started 8 November), **When** the performance is read, **Then** it gives "90%+": each
-   contributor counts once, with their own consistency on the habit (100, 100, 100, 100 and 50, mean 90%) [D-1].
+   contributor counts once, with their own community consistency on the habit (100, 100, 100, 100 and 50, mean exactly 90%,
+   compared without rounding) [D-1]; **Given** the last one with 9 of 20 instead (45%), **Then** the mean is 89%
+   and it gives "70%+".
 8. **Given** five contributors, one of them with two Yoga goals of 10 of 10 and 0 of 10, **When** the performance is
-   read, **Then** that contributor's consistency on "Yoga" is 10 of 20 (both goals taken together) [D-1].
+   read, **Then** that contributor's community consistency on "Yoga" is 10 of 20 (both goals taken together) [D-1].
 9. **Given** "Yoga" with five contributors, **When** one of them turns participation off, **Then** the next read
    gives "Insufficient community data".
 10. **Given** a catalog habit that an administrator has unpublished, **When** its performance is read, **Then** it
     gives "This catalog habit does not exist.", and the list of catalog habit performance leaves it out; the goals
     on it still count in their owners' bands [D-2].
 11. **Given** "Yoga" with five contributors, "Pilates" with two and "Rowing" with none, all Published, **When** the
-    list of catalog habit performance is read, **Then** it holds "Pilates" with "Insufficient community data" and
-    "Yoga" with its band and "5 contributors", in name order, and leaves out "Rowing"; **When** the performance of
-    "Rowing" alone is read, **Then** it gives "Insufficient community data" (D-7).
+    list of catalog habit performance is read, **Then** it holds "Pilates" and "Rowing", each with "Insufficient
+    community data" and nothing else, and "Yoga" with its band and "5 contributors", in that relative (name) order:
+    the entries of "Pilates" and "Rowing" are the same, so the list does not tell 2 contributors from none [D-7].
 12. *(page)* **Given** anyone on the catalog page of a Published habit (`/catalog/{id}`), **Then** the card
     "Community · last 30 days" shows "{band} band · {n} contributors" or "Insufficient community data", with the
-    sentence "Combined consistency of people who opted in and have goals on this habit. Shown only with 5 or more
+    sentence "Combined results of people who opted in and have goals on this habit. Shown only with 5 or more
     contributors.".
 
 ---
@@ -321,7 +368,7 @@ administrator and compare; then open the pages in each audience.
    visitor, a registered user and an administrator, **Then** all three get the same names, bands and counts.
 2. **Given** the participants of User Story 2 scenario 3 and no one else in the database, **When** the band summary
    is read, **Then** it gives 90%+: 1 participant, 70%+: 2 participants, 50%+: 2 participants, Below 50%: 2
-   participants (only participants in a band are counted). *(Only on a reset database.)*
+   participants (only participants in a band are counted). *(reset database, with no demo task run)*
 3. *(page)* **Given** any audience, **Then** the TopNav and MobileNav show "Community" (`/community`), marked as the
    current page on the Community page.
 4. *(page)* **Given** the Community page, **Then** it shows "Community" with "Last 30 days · only people who opted
@@ -341,8 +388,8 @@ administrator and compare; then open the pages in each audience.
 ### User Story 5 - Privacy of community data (Priority: P1)
 
 Whatever a community view shows comes only from people who opted in, and only as public display names, bands,
-catalog habit bands and contributor counts. Nobody, administrators included, can read another account's
-participation, and no view reveals an email, an account name, a goal, a record, a note, a custom habit or a
+catalog habit bands and contributor counts. No use case of this slice gives anyone, administrators included,
+another account's participation [D-8], and no view reveals an email, an account name, a goal, a record, a note, a custom habit or a
 participant's percentage.
 
 **Why this priority**: constitution III and SPEC §7.1. The views are public, so a leak reaches anyone.
@@ -360,9 +407,10 @@ in every audience, and check that none of the values appears; try every particip
    results or streak of any one participant.
 3. **Given** a catalog habit with 1 to 4 contributors, **When** its performance is read, **Then** neither the
    aggregate, its band nor the exact number of contributors is given.
-4. **Given** an administrator, **When** they try to read or change any account's participation, **Then** they are
-   refused with "Community comparison is for registered users." (there is no lookup of another account's
-   participation, for any role).
+4. **Given** an administrator, **When** they read or change participation, **Then** they are refused with
+   "Community comparison is for registered users."; no use case of this slice takes another account's identifier
+   for participation, for any role. Whether the Admin Accounts page of slice 11 shows public display names and
+   community states is decided in that slice [D-8].
 5. **Given** a registered user, **When** they read participation, **Then** they get only their own.
 6. **Given** a participant who turns participation off, **When** any community view is read next, **Then** they
    are absent from bands, band counts and catalog habit contributors.
@@ -379,28 +427,41 @@ habits with "Insufficient community data", without waiting for time to pass and 
 **Independent Test**: Run the demo task on a reset database at a fixed run time and read the community views at
 that time.
 
-**Acceptance Scenarios** (D-4):
+**Acceptance Scenarios** [D-4] *(reset database)*:
 
-1. **Given** a reset database, **When** demo community loading runs at a supplied run time and the views are read
-   at that time, **Then** every band holds at least one demo participant, at least two Published catalog habits
-   show a band with at least 5 contributors, and at least one Published catalog habit with 1 to 4 contributors
-   shows "Insufficient community data".
-2. **Given** the same run, **Then** one demo participant is in no band (fewer than 10 counted results) and one demo
-   account with goals does not take part and appears nowhere.
-3. **Given** the demo accounts `demo1@example.com` to `demo7@example.com`, **When** demo community loading runs,
-   **Then** they do not take part and their data is unchanged.
-4. **Given** demo community loading has run once, **When** it runs again, **Then** it changes nothing (an account
-   that exists is left unchanged).
-5. **Given** a demo password that does not meet the password rule, **When** demo community loading runs, **Then** it
-   gives "demo password does not meet the password rule" and creates nothing.
+1. **Given** a reset database with demo loading, demo history loading, demo report loading, demo pause loading and
+   demo goal-change loading run, **When** demo community loading runs with a valid demo password on run date R,
+   **Then** its results are "created", "demo goals added" and "demo records added" for each of
+   `demo8@example.com` to `demo15@example.com`. They name no goal, habit, record, band or public display name.
+2. **Given** that run, **When** the bands and the band summary are read at the run time, **Then** they are as
+   FR-031 gives them: "90%+" lists "Demo Ada", "Demo Ben"; "70%+" lists "Demo Cleo", "Demo Dan"; "50%+" lists
+   "Demo Eva"; "Below 50%" lists "Demo Finn"; the counts are 2, 2, 1 and 1. "Demo Gia" is in no band, and nothing of
+   `demo15@example.com` or of `demo1@example.com` to `demo7@example.com` appears.
+3. **Given** that run, **When** the catalog habit performance is read at the run time, **Then** "Yoga" gives
+   "90%+" and "5 contributors", "Reading" gives "50%+" and "6 contributors", and "Walking" and every other
+   Published seed catalog habit give "Insufficient community data".
+4. **Given** that run, **When** `demo14@example.com` reads its participation, **Then** it takes part as "Demo
+   Gia" and reads "Not in a band yet: you need at least 10 finalized results in the last 30 days."; **When**
+   `demo15@example.com` reads its participation, **Then** it does not take part and has no public display name.
+5. **Given** demo community loading has run, **When** it runs again, **Then** its result is "already exists" for
+   each of `demo8@example.com` to `demo15@example.com`, and nothing of those accounts is read or changed.
+6. **Given** no demo password, or one that fails the password rule, **When** demo community loading runs,
+   **Then** its result is "no demo password configured" or "demo password does not meet the password rule", and
+   it creates nothing.
+7. **Given** the earlier demo tasks, **When** they run, **Then** their results and data are unchanged by this slice,
+   and `demo1@example.com` to `demo7@example.com` do not take part (FR-030).
+8. **Given** a reset database with the earlier demo tasks run, and a registered user who takes part as
+   "demo ada", **When** demo community loading runs with a valid demo password, **Then** its result for
+   `demo8@example.com` is "public display name already taken" and that account does not exist afterwards, while
+   `demo9@example.com` to `demo15@example.com` are "created" (names compared as in FR-002 step 6).
 
 ---
 
 ### Edge Cases
 
 - **No participant at all**: every band is empty ("No one in this band yet." on the page), the band summary gives
-  "0 participants" for each band, the catalog habit performance list is empty ("No catalog habit has contributors
-  yet." on the page), and every catalog habit's own page shows "Insufficient community data".
+  "0 participants" for each band, and every Published catalog habit shows "Insufficient community data", in the
+  list and on its own page.
 - **Exactly 10 counted results** qualify; 9 do not. Exactly 90%, 70% and 50% belong to the higher band. No
   rounding is applied before comparing with a limit (17 of 19 is below 90%).
 - **Pending results**, and results that are Upcoming or Due, are never counted, also when their records already
@@ -423,7 +484,7 @@ that time.
 - **Public display name equal to another account's private account name or email**: allowed unless it contains
   "@" or is taken as a public display name; nothing links the two.
 - **Joining again** after turning participation off: the participant appears with the results of the last 30 days,
-  including those dated while they did not take part (D-6).
+  including those dated while they did not take part [D-6].
 - **Deactivated accounts** do not exist yet (slice 11, which lands second and covers suspending their
   participation, roadmap slice note 11).
 
@@ -438,8 +499,14 @@ that time.
   neither Excused nor Paused, belongs to an attempt, lies in the window (FR-006) and is on a goal that counts for
   community figures (FR-013).
 - *Qualified participant*: a participant with at least 10 counted results.
+- *Community consistency*: Met counted results over all counted results, either of a participant (all their counted
+  results) or of a contributor on one catalog habit (their counted results on goals based on it). It is a community
+  figure only, never shown as a percentage, and not the personal consistency of one goal (SPEC §6, slice 6).
 - *Band limits*: "90%+" from 90% to 100%; "70%+" from 70% to below 90%; "50%+" from 50% to below 70%; "Below 50%"
-  below 50%, where the percentage is Met counted results over all counted results, compared exactly.
+  below 50%. The value compared is a participant's community consistency, or for a catalog habit the mean of its
+  contributors' community consistencies (FR-014). Both are compared exactly, as fractions, without rounding
+  (17 of 19 is below 90%; a mean of exactly 90% is "90%+").
+- *Band summary*: the number of qualified participants in each band (FR-010).
 
 **Taking part**
 
@@ -453,27 +520,32 @@ that time.
   3. when "taking part" is on: the name, trimmed, is empty: "Enter a public display name.";
   4. the trimmed name has more than 30 characters: "The public display name can have at most 30 characters.";
   5. the trimmed name contains "@": "The public display name cannot contain @.";
-  6. another account holds the same name, ignoring case: "This public display name is already taken.".
+  6. another account holds the same name: "This public display name is already taken.". Names are compared after
+     trimming, ordinally and ignoring case, culture-invariant, as catalog habit names are (slice 2 FR-004);
+     characters are counted as for the account name (slice 4).
   When "taking part" is off, checks 3 to 6 are skipped, any name given is ignored and the stored name is kept. On
   success the outcome is "You take part in community comparison." (on) or
   "You no longer take part. Your private history stays." (off).
-- **FR-003**: Turning participation off MUST keep the account's public display name, still reserved for it (D-5),
-  and MUST NOT change any goal, record, note, excusal, pause or attempt.
+- **FR-003**: Turning participation off MUST keep the account's public display name, still reserved for it [D-5],
+  and MUST NOT change any goal, record, note, excusal, pause or attempt. Only an account's current name is
+  reserved: changing the name frees the old one.
 - **FR-004**: A change of participation or name MUST show in every community view on the next read
   (constitution III).
-- **FR-005**: An administrator MUST NOT be able to read or change any account's participation, and no use case MUST
-  read another account's participation by any identifier.
+- **FR-005**: An administrator MUST NOT be able to read or change participation through the use cases of FR-001
+  and FR-002, and no use case of this slice MUST take another account's identifier to read or change its
+  participation. Whether administrators see public display names and community states on the Admin Accounts page
+  is decided by slice 11, which builds that page [D-8].
 
 **Consistency Bands**
 
 - **FR-006**: The window MUST be the 30 dates before the goal's current date at the read time (the current date
   not included), each result placed by its own date on its goal's timeline; a per-week period by its Sunday.
   Results of every attempt in the window count, the attempts of ended goals included [D-3], also those dated
-  before the participant's latest opt-in (D-6).
-- **FR-007**: A participant's consistency MUST be computed over all their counted results together (Met over all
-  counted), not as an average of goals.
-- **FR-008**: The bands MUST list each qualified participant once, in the band of their consistency by the band
-  limits, under their public display name. A participant who is not qualified, and a registered user who does not
+  before the participant's latest opt-in [D-6].
+- **FR-007**: A participant's community consistency MUST be computed over all their counted results together (Met
+  over all counted), not as an average of goals.
+- **FR-008**: The bands MUST list each qualified participant once, in the band of their community consistency by
+  the band limits, under their public display name. A participant who is not qualified, and a registered user who does not
   take part, MUST NOT appear.
 - **FR-009**: Within a band, names MUST be in alphabetical order, ignoring case. The bands MUST carry no rank,
   position, percentage, result count or streak of any participant.
@@ -484,20 +556,24 @@ that time.
 
 **Catalog habit performance**
 
-- **FR-012**: The catalog habit performance list MUST hold, once each and in name order, every Published catalog
-  habit with at least one contributor, and leave out those with none (D-7); it reveals only that a listed habit
-  has at least one contributor, never how many below 5. The performance of one catalog habit MUST be readable by its identifier; a Draft, an Unpublished or an unknown
-  habit gives "This catalog habit does not exist.".
+- **FR-012**: The catalog habit performance list MUST hold every Published catalog habit once, in name order
+  (slice 2 FR-004's comparison), whatever its number of contributors, so that a habit with none and a habit with 1
+  to 4 give the same entry [D-7]. The performance of one catalog habit MUST be readable by its identifier; a Draft,
+  an Unpublished or an unknown habit gives "This catalog habit does not exist.".
 - **FR-013**: Only goals based on catalog habits MUST count for community figures, in the bands and in catalog
   habit performance alike; goals on custom habits never count. A goal counts for catalog habit performance under
   its own catalog habit [D-2].
 - **FR-014**: A contributor to a catalog habit MUST be a qualified participant with at least one counted result on
-  goals based on that habit. Each contributor's consistency on the habit is taken over all their counted results on
-  goals based on it together; the habit's aggregate is the mean of its contributors' consistencies, so each
-  contributor weighs the same, and its band follows the band limits [D-1].
+  goals based on that habit. Each contributor's community consistency on the habit is taken over all their counted
+  results on goals based on it together; the habit's aggregate is the mean of its contributors' community
+  consistencies, so each contributor weighs the same, and its band follows the band limits, compared exactly [D-1].
 - **FR-015**: A catalog habit with at least 5 contributors MUST show its band and its number of contributors. With
   fewer than 5, it MUST show "Insufficient community data" and MUST NOT give the aggregate, its band or the exact
-  number of contributors in any form (constitution III).
+  number of contributors in any form (constitution III). No read gives a below-minimum value. What remains is
+  comparing two reads over time: the exact counts SPEC §7.3 requires above the minimum can be set against names
+  joining or leaving the bands. That follows from SPEC §7.3 itself, which takes precedence over the constitution
+  (Governance), so it is recorded as a SPEC-and-constitution tension in the D-7 record and raised with the owner
+  there, not treated as a design choice of this slice.
 
 **Privacy**
 
@@ -513,19 +589,54 @@ that time.
 - **FR-018**: Every earlier use case MUST behave as before. Goals, records, reports and the Profile's other tabs do
   not depend on participation.
 
-**Demonstration data** (D-4)
+**Demonstration data** [D-4] ([ADR 0029](../../docs/adr/0029-demo-community-loading.md))
 
 - **FR-030**: Demo loading, demo history loading, demo report loading, demo pause loading and demo goal-change
-  loading MUST stay unchanged; `demo1@example.com` to `demo7@example.com` do not take part.
-- **FR-031**: A seventh startup task, *demo community loading*, run after demo goal-change loading, MUST create
-  synthetic demo accounts in `example.com` with the operator's demo password, each together with its participation,
-  goals on Published seed catalog habits and records relative to the run date, such that at the run time:
-  - every band holds at least one demo participant;
-  - at least two Published catalog habits have at least 5 contributors, and at least one has 1 to 4;
-  - one demo participant is not qualified, and one demo account with goals does not take part.
-  Public display names are visibly synthetic first names with an initial (such as "Demo Anna K."), not real
-  people. An account that already exists is left unchanged; a demo password that does not meet the password rule
-  gives "demo password does not meet the password rule" and creates nothing.
+  loading MUST stay exactly as slices 1 to 8 specify them, so that F001, F004, F005, F007, F008 and F009 stay locked
+  and unchanged; `demo1@example.com` to `demo7@example.com` do not take part.
+- **FR-031**: *Demo community loading* is a new operator capability that runs after demo goal-change loading. It
+  MUST take the demo password as demo loading does ("no demo password configured", "demo password does not meet
+  the password rule", creating nothing in both cases). With a valid password it creates, one by one,
+  `demo8@example.com` to `demo15@example.com`, registered users with the demo password (result "created" for
+  each). An existing account of one of those emails is left unchanged (result "already exists", ignoring case;
+  none of its private data is read or changed, ADR 0013), and the others are still created. Each new account has no
+  account name and no custom habits, and uses the installation's default time zone. It gets, as a whole with the
+  account, its participation and the goals and records below. "R − k" is the date k days before the run date R.
+  Every goal is a Build yes/no goal on all seven days with start date R − 30 (unless given otherwise), one attempt
+  and no excusal or pause; "Yes on the first n dates" means a "Yes" record on each date from R − 30 to R − 31 + n
+  and no record on the others. Each goal is left out when its catalog habit is not Published (looked up by name,
+  ignoring case). Accounts, participation, goals and records are stored directly as facts: the limits on users
+  (a start date in the past, FR-002's checks) apply to users, not to this task; the names below meet FR-002 anyway.
+  When another account already holds one of the public display names (compared as in FR-002 step 6), that demo
+  account is not created at all (result "public display name already taken" for its email; nothing of it is
+  stored, ADR 0013), and the others are still created; the figures below then do not hold, which happens only on
+  an installation that was not reset.
+
+  | Account | Takes part as | Goals: catalog habit, Yes on the first n dates |
+  |---|---|---|
+  | `demo8@example.com` | "Demo Ada" | Yoga 28; Reading 28 |
+  | `demo9@example.com` | "Demo Ben" | Yoga 27; Reading 25 |
+  | `demo10@example.com` | "Demo Cleo" | Yoga 25; Reading 19 |
+  | `demo11@example.com` | "Demo Dan" | Yoga 26; Reading 20; Walking 14 |
+  | `demo12@example.com` | "Demo Eva" | Yoga 27; Reading 7 |
+  | `demo13@example.com` | "Demo Finn" | Reading 10; Walking 10 |
+  | `demo14@example.com` | "Demo Gia" | Reading, start date R − 10, "Yes" on each date from R − 10 to R − 3 |
+  | `demo15@example.com` | does not take part, no public display name | Yoga 28; Walking 28 |
+
+  Its results for a created account are "created", "demo goals added" and "demo records added", also when some or
+  all goals are left out. They name the demo email but never a goal, habit, record, band or public display name.
+  Read at the run time, on any day (R − 30 to R − 3 are final, 28 counted results per goal started on R − 30;
+  R − 2 and R − 1 are Pending; by D-1 to D-3):
+  - **Bands**: "90%+": "Demo Ada" (56 of 56), "Demo Ben" (52 of 56); "70%+": "Demo Cleo" (44 of 56), "Demo Dan"
+    (60 of 84); "50%+": "Demo Eva" (34 of 56); "Below 50%": "Demo Finn" (20 of 56). "Demo Gia" has 8 counted
+    results and is in no band. `demo15@example.com` appears nowhere. The band summary gives 2, 2, 1 and 1.
+  - **Catalog habit performance**: "Yoga": 5 contributors (Ada, Ben, Cleo, Dan, Eva; 28, 27, 25, 26 and 27 of 28,
+    mean 95%), "90%+"; "Reading": 6 contributors (Ada, Ben, Cleo, Dan, Eva, Finn; 28, 25, 19, 20, 7 and 10 of 28,
+    mean 64.88%), "50%+"; "Walking": 2 contributors (Dan, Finn), "Insufficient community data"; every other
+    Published catalog habit: "Insufficient community data".
+
+  The figures hold in the default time zone UTC (the hosted demo uses UTC). Public display names start with "Demo"
+  so that they are visibly synthetic.
 
 ### Host, page and integration requirements (outside the AC surface)
 
@@ -534,12 +645,13 @@ that time.
   Community page (`design/components/TopNav`).
 - **HP-002**: The Community page (`/community`, `design/pages/PageCommunity`) MUST show the `heading-1`
   "Community" with "Last 30 days · only people who opted in"; the Notice for the audience (US4-AS5); the card
-  "Consistency Bands" with "{n} participants · names in alphabetical order" and the BandList, each band showing its
+  "Consistency Bands" with "{n} participants · names in alphabetical order", where n is the number of participants in a band (the sum of the band summary, FR-010), and the BandList, each band showing its
   first 6 names and a "+ N more" button that shows the rest (`aria-expanded`), or "No one in this band yet."; the
-  card "How bands work" with the four rules of the design; and the "Catalog habit performance" DataTable (Catalog
-  habit, Band, Contributors) with its sentence, a row per catalog habit of FR-012 in name order, and "Insufficient
-  community data" with "fewer than 5" in place of band and count; with no row, the sentence "No catalog habit has
-  contributors yet." in place of the table.
+  card "How bands work" with the four rules of the design, the first one reading "Your band shows how many of your finalized results were met
+  over the last 30 days, across your goals on catalog habits." [D-2] (see "Design changes before build"); and the
+  "Catalog habit performance" DataTable (Catalog habit, Band, Contributors) with its sentence, a row per Published
+  catalog habit in name order (FR-012), and "Insufficient community data" with "fewer than 5" in place of band and
+  count; with no Published catalog habit, the sentence "No catalog habits yet." in place of the table.
 - **HP-003**: The Profile MUST add the link tab "Community" (`/profile?tab=community`) for registered users, after
   "Account", so the tabs read Account · Community · Goal history · Custom habits. The tab holds the participation
   form of US1-AS14 (Toggle, name, Save, Cancel) and the card "What others can see" with "Your public name in one
@@ -558,14 +670,21 @@ that time.
   headers with `scope="col"`, focus rings on every control.
 - **HP-008**: Pages MUST call only the Application use cases of FR-001 to FR-017; no page computes a band, a
   qualification or the 5-contributor minimum.
-- **HP-009**: The host MUST run demo community loading after demo goal-change loading, at every start and in
-  every demo refresh, with its operator log line, and the smoke check MUST confirm that the hosted Community page
-  shows at least one name in a band and at least one catalog habit with a band (D-4).
+- **HP-009**: The host MUST run demo community loading at every start, after demo goal-change loading, and log its
+  results as demo goal-change loading's are logged (slice 8 HP-011), with "Demo community loading: {result}" when
+  the password is missing or weak. A fault in it is logged without secrets and does not stop the start. The
+  deployment's success check (ADR 0015) also requires its result, and the daily scheduled refresh re-creates
+  `demo8` to `demo15` with the rest of the demo data [D-4] (ADR 0029).
 - **HP-010**: Integration tests against SQL Server MUST show that two accounts saving the same public display name
-  at the same moment leave exactly one with it; that participation survives sign-out and sign-in; and that the
-  community reads return only the fields of FR-016.
+  at the same moment leave exactly one with it, with the database comparing names as FR-002 step 6 does; that
+  participation survives sign-out and sign-in; and that the community reads return only the fields of FR-016.
 - **HP-011**: Logs, exception messages and error pages MUST NOT contain notes, custom habit names or recorded
   amounts (constitution III), also for community reads.
+- **HP-012**: The hosted demo's smoke check (`tools/HT.SmokeCheck`) MUST also check, as an anonymous visitor, on
+  the Community page: "Demo Ada" in "90%+", "Demo Cleo" in "70%+", "Demo Eva" in "50%+" and "Demo Finn" in
+  "Below 50%"; "Yoga" with "90%+" and "5 contributors", "Reading" with "50%+" and "6 contributors", and "Walking"
+  with "Insufficient community data". Every data parameter of demo community loading's port gets its
+  `SmokeCheckCoverage` entry, and the port is added to the coverage test's list (slice 3 "Coverage rule").
 
 ### Earlier requirements and tests this slice changes
 
@@ -574,9 +693,9 @@ that time.
   those absences change.
 - Profile tab order: slice 8's Account · Goal history · Custom habits becomes Account · Community · Goal history ·
   Custom habits (HP-003); the Profile UI tests that check the tab list change.
-- Startup tasks and smoke check (slice 8 HP-011, HP-012): extended by HP-009. The host's startup and smoke-check
-  tests that compare "Demo " lines, check names and counts exactly change to expect demo community loading after
-  demo goal-change loading (D-4).
+- Startup tasks and smoke check (slice 8 HP-011, HP-012): extended by HP-009 and HP-012. The host's startup and
+  smoke-check tests that compare "Demo " lines, check names, coverage counts and the coverage test's port list
+  exactly change to expect demo community loading after demo goal-change loading [D-4].
 - No locked acceptance criteria of F001 to F009 change: earlier use cases behave as before (FR-018) and the earlier
   demo accounts are unchanged (FR-030).
 
@@ -585,8 +704,14 @@ that time.
 Constitution IV and ADR 0008 require `design/` to change first:
 
 - `design/pages/PageCommunity`: a slice-9 state with the five Notice variants (in a band, in no band, not taking
-  part, visitor, administrator without Notice), an empty band, "+ N more" expanded, and the performance table in
-  name order.
+  part, visitor, administrator without Notice), an empty band, "+ N more" expanded, the performance table in name
+  order with every Published habit [D-7], the first "How bands work" rule changed to "Your band shows how many of
+  your finalized results were met over the last 30 days, across your goals on catalog habits." [D-2], the
+  performance sentence changed to "Combined results of participants with goals based on each catalog habit. Shown
+  only with 5 or more contributors.", and "{n} participants" counting participants in a band.
+- `design/pages/PageHabitDetail` (also below): the card's sentence changed to "Combined results of people who
+  opted in and have goals on this habit. Shown only with 5 or more contributors." (constitution I: "consistency"
+  names one goal's figure).
 - `design/pages/PageProfile`: the Community tab in its slice-9 state, with Account · Community · Goal history ·
   Custom habits, the saved Notices, the four refusals under the name field, and the three "Your band now" forms.
 - `design/pages/PageHomeVisitor`: a slice-9 state with the Community section, also with no participant.
@@ -594,19 +719,24 @@ Constitution IV and ADR 0008 require `design/` to change first:
   administrators, in both forms.
 - `design/components/TopNav`, `MobileNav`, `BandList` and `BandSummary`: slice-9 notes.
 - `design/pages.md` and `design/README.md`: the slice-9 structure of these pages.
+- `design/pages/PageAdminAccounts` is not changed in this slice: its public display name and community columns are
+  slice 11's decision [D-8].
 
 ### Key Entities
 
 - **Community participation**: one registered user's consent (taking part or not) and their public display name,
   which is kept when they stop. Entered by the user; private except the name while they take part.
 - **Public display name**: the name a participant is shown under in Consistency Bands; unique across accounts,
-  ignoring case; at most 30 characters; never contains "@". Not the private account name, not the email.
+  compared ordinally ignoring case after trimming; at most 30 characters; never contains "@"; only the current name
+  is reserved. Not the private account name, not the email.
 - **Consistency Band membership** (derived): a qualified participant's band for a read time.
 - **Catalog habit performance** (derived): for one Published catalog habit at a read time, its contributors and,
   with at least 5 of them, its band.
 
-New terms in `CONTEXT.md` (constitution I), added with the answers to D-1 to D-3: Catalog habit performance,
-Community participant, Consistency Band, Contributor, Public display name and Rolling 30-day window.
+New terms in `CONTEXT.md` (constitution I), in the same change as the decisions: Catalog habit performance,
+Community consistency, Community participant (with the qualified participant), Consistency Band, Contributor,
+Counted result, Demo community loading, Public display name and Rolling 30-day window; the entries Consistency
+(its boundary now names community consistency), Demo account and Demo refresh are updated.
 
 ## Success Criteria *(mandatory)*
 
@@ -625,22 +755,23 @@ Community participant, Consistency Band, Contributor, Public display name and Ro
   none reads or changes another account's participation (constitution III).
 - **SC-006**: On the hosted demo, on any day until 2027-01-31, an anonymous visitor sees at least one name in every
   band, at least two catalog habits with a band and contributor count, and at least one with "Insufficient community
-  data", without signing in and without waiting for time to pass. The acceptance tests of FR-031 prove the figures
-  at a fixed run time, and the smoke check confirms their presence (HP-009).
+  data", without signing in and without waiting for time to pass. The acceptance tests of FR-031 prove all the
+  figures at a fixed run time, and the smoke check confirms one name per band and the three habits of HP-012.
 - **SC-007**: The Community page, with the demo data, opens within 2 seconds on the hosted demo.
 - **SC-008**: Every page of this slice passes the accessibility rules of constitution IV (HP-007).
 
 ## Decisions due before acceptance criteria
 
-The roadmap places two product decisions in this slice (SPEC §11.5, §11.6). This spec adds D-3 to D-7. The owner
+The roadmap places two product decisions in this slice (SPEC §11.5, §11.6). This spec adds D-3 to D-8. The owner
 answered D-1 to D-3 on 2026-11-28 (see `## Clarifications`); they reject real alternatives, so they are recorded in
 [ADR 0028](../../docs/adr/0028-community-figures.md). The owner
 confirmed the author's defaults for D-4 to D-6 and answered D-7 in `/speckit-clarify` on 2026-11-28; D-4 is
-recorded in [ADR 0029](../../docs/adr/0029-demo-community-loading.md), and D-6 and D-7 are added to ADR 0028.
+recorded in [ADR 0029](../../docs/adr/0029-demo-community-loading.md), and D-6 and D-7 are added to ADR 0028. D-7
+was answered again by the owner after critic pass 1 showed a leak, and D-8 was raised as a deferral to slice 11.
 
 - **Product rows of the roadmap**:
   - **D-1** (FR-014, US3-AS4, AS7, AS8; SPEC §11.5): how Catalog Habit Performance is aggregated, and who counts as
-    a contributor. Decided: each contributor weighs the same (the mean of the contributors' consistencies on the
+    a contributor. Decided: each contributor weighs the same (the mean of the contributors' community consistencies on the
     habit, each over all their goals on it); a contributor is a qualified participant with at least one counted
     result on the habit. Rejected: pooling every result (a contributor with 20 results weighs twice one with 10);
     counting every participant with one counted result on the habit (figures from people with a single result).
@@ -670,11 +801,23 @@ recorded in [ADR 0029](../../docs/adr/0029-demo-community-loading.md), and D-6 a
     participant who joins, or joins again, appears at once with their last 30 days. Decided in `/speckit-clarify`
     on 2026-11-28. Rejected: only results dated after the latest opt-in (a new participant waits at least 12 days
     for a band); the full window only on re-joining (two rules for one consent).
-  - **D-7** (FR-012, US3-AS11, HP-002): which catalog habits the performance list holds. Decided in
-    `/speckit-clarify` on 2026-11-28: the Published habits with at least one contributor; those with none are left
-    out. Rejected: every Published habit (most rows read "Insufficient community data"); only habits with 5 or
-    more (the minimum disappears from view). Accepted cost: the list shows that a habit with "Insufficient community
-    data" has at least one contributor, though never how many or with what figures.
+  - **D-7** (FR-012, US3-AS11, HP-002): which catalog habits the performance list holds. Answered in
+    `/speckit-clarify` on 2026-11-28 with "the Published habits with at least one contributor", then, after critic
+    pass 1 showed the leak, answered again by the owner on 2026-11-28 (Clarifications, Session 2026-11-28 (spec
+    review)): every Published habit. Rejected: habits with at least one contributor (next to the public bands it
+    shows which catalog habits a named participant tracks, fully so while one participant is in a band, against
+    constitution III and SPEC §7.3); only habits with 5 or more contributors (the minimum disappears from the
+    list; it has the same between-reads channel below). Accepted cost: most rows read "Insufficient community
+    data". **Raised with the owner, not decided here:** whatever list is chosen, the exact contributor counts SPEC
+    §7.3 requires above the minimum let someone comparing two reads tie a name that leaves the bands to a habit
+    whose count drops (from 5 to "Insufficient community data", or from 6 to 5). No read gives a below-minimum
+    value (FR-015), but this is a tension between SPEC §7.3 and constitution III's "in any form"; SPEC takes
+    precedence (constitution, Governance). The owner either accepts it as SPEC's consequence or amends SPEC §7.3
+    (for example, counts in ranges); either way it does not change this slice's acceptance criteria.
+  - **D-8** (FR-005, US5-AS4): whether administrators see public display names and community states. Raised by
+    critic pass 1: `design/pages/PageAdminAccounts` shows them next to each email. Deferred to slice 11
+    (administration), which builds that page and decides it; this slice adds no administrator use case for
+    another account's participation. Recorded as a decision row in `docs/roadmap.md`.
 
 ## Assumptions
 
@@ -690,5 +833,9 @@ recorded in [ADR 0029](../../docs/adr/0029-demo-community-loading.md), and D-6 a
   unchanged.
 - Nothing is sent by email or any other channel when someone joins, stops or changes band (SPEC §9).
 - Deactivation and the suspension of a deactivated account's participation come with slice 11 (roadmap slice
-  note 11: whichever of slices 9 and 11 lands second covers it). The Admin Accounts page's public name and
-  community columns come with that slice too.
+  note 11: whichever of slices 9 and 11 lands second covers it). Whether the Admin Accounts page shows public
+  display names and community states is that slice's decision [D-8]; the design's "—" for a non-participant would
+  also have to meet D-5's kept name.
+- Public display names are compared for uniqueness ordinally, ignoring case, culture-invariant, after trimming, as
+  catalog habit names are (slice 2 FR-004). D-5 reserves an account's current name only, so a rename frees the old
+  one (FR-003, US1-AS8). Both are author defaults with no real alternative weighed, not owner decisions.

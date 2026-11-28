@@ -137,7 +137,7 @@ decision R7.
 | `PageAdmin` | 2 (Catalog tab) | 4 (unpublish confirmation Dialog), 10 (Suggestions), 11 (Feedback, Accounts) |
 | `PageAdminSuggestions` | 10 | — |
 | `PageAdminFeedback` | 11 | — |
-| `PageAdminAccounts` | 11 | 9 (public display name and community state, if 9 lands after 11) |
+| `PageAdminAccounts` | 11 | — (whether it shows public display names and community states is decided in 11, raised by slice 9 D-8) |
 
 ## Decisions each slice must settle
 
@@ -200,9 +200,10 @@ How this works with the Spec Kit commands:
 | Partially overlapping pauses in multi-day evaluation periods | SPEC §11.2 | `excusals-and-pauses` | decided: a per-week period is Paused as a whole while at least one of its dates is paused | [spec](../specs/008-excusals-and-pauses/spec.md#clarifications); [ADR 0024](adr/0024-excusal-and-pause-rules.md) |
 | Excusing a commitment after it is finalized | SPEC §11.3 | `excusals-and-pauses` | decided: no; a commitment can be excused only while Due or Pending and without a record; `CONTEXT.md` (Excused) now says "Due or Pending" | [spec](../specs/008-excusals-and-pauses/spec.md#clarifications); [ADR 0024](adr/0024-excusal-and-pause-rules.md) |
 | What a streak means after goal settings change | SPEC §11.7 (second part) | `goal-changes` | decided: a change keeps the schedule kind, so the streak keeps its unit and runs across settings versions, each result judged by the version of its date; another schedule kind needs a new attempt. Also decided: the commitment or period in progress at an ending leaves the ended attempt, and Pending ones finalize as usual | [spec](../specs/009-goal-changes/spec.md#clarifications); [ADR 0025](adr/0025-goal-change-rules.md) |
-| Aggregating Catalog Habit Performance | SPEC §11.5 | `community` | decided: each contributor weighs the same (the mean of contributors' consistencies on the habit, each over all their goals on it); a contributor is a participant in a band with at least one counted result on the habit. Also decided: the rolling 30-day window counts results dated in the 30 days before each goal's current date, ended attempts included | [spec](../specs/010-community/spec.md#clarifications); [ADR 0028](adr/0028-community-figures.md) |
+| Aggregating Catalog Habit Performance | SPEC §11.5 | `community` | decided: each contributor weighs the same (the mean of contributors' community consistencies on the habit, each over all their goals on it); a contributor is a participant in a band with at least one counted result on the habit. Also decided: the rolling 30-day window counts results dated in the 30 days before each goal's current date, ended attempts included | [spec](../specs/010-community/spec.md#clarifications); [ADR 0028](adr/0028-community-figures.md) |
 | Whether community contributions are limited to catalog-habit goals | SPEC §11.6 | `community` | decided: yes, for Consistency Bands and catalog habit performance alike; goals on custom habits never count | [spec](../specs/010-community/spec.md#clarifications); [ADR 0028](adr/0028-community-figures.md) |
 | Where and how a user sends feedback. SPEC §8 has administrators review it, but §3 does not list sending it; `design/components/Footer` and `FeedbackDialog` show a "Send feedback" form. | new; design | `administration` | open | — |
+| Whether administrators see each account's public display name and community state. `design/pages/PageAdminAccounts` shows both next to the email; slice 9 gives administrators no use case for another account's participation. | design; SPEC §7.1, §8 | `administration` | open (raised in slice 9, D-8) | [spec](../specs/010-community/spec.md#clarifications) |
 | Mocking library | ARCH §9 | the first slice that needs one (`accounts-and-access`) | decided: none, hand-written fakes | [ADR 0006](adr/0006-integration-tests.md) |
 | UI-test library | ARCH §9 | the first slice that needs one (`accounts-and-access`) | decided: bUnit and host tests, no browser automation yet | [ADR 0006](adr/0006-integration-tests.md) |
 

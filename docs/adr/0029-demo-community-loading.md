@@ -47,14 +47,15 @@ are.
   accounts from `demo8@example.com` on and, as one unit with each account (ADR 0013), its participation, public
   display name, goals on Published seed catalog habits, and records relative to the run date R of ADR 0018. Its
   results name the demo email and a result text only, never a goal, habit, record, band or display name. The exact
-  accounts, names, goals and records are fixed in the slice 9 plan, within the spec's requirements (FR-031): every
-  band filled, at least two catalog habits with 5 or more contributors and at least one with 1 to 4, one
-  participant in no band, and one account with goals that does not take part.
+  accounts (`demo8@example.com` to `demo15@example.com`), names, goals, records and expected figures are the
+  spec's (slice 9 FR-031), so that its acceptance criteria can be written before the plan: every band filled,
+  "Yoga" and "Reading" with 5 and 6 contributors, "Walking" with 2, one participant in no band, and one account
+  with goals that does not take part.
 - **Names.** Public display names are visibly synthetic and belong to no real person. The accounts obey the same
   consent and privacy rules as real ones: the one that does not take part appears in no community view.
 - **Results and checks.** The host logs its results as demo goal-change loading's are logged. A fault in it is
   logged without secrets and does not stop the start (ADR 0007). The deployment's success check (ADR 0015) also
-  requires its result, and the smoke check reads the Community page as an anonymous visitor (slice 9 HP-009).
+  requires its result, and the smoke check reads the Community page as an anonymous visitor (slice 9 HP-012).
 - **Later slices.** ADR 0026's rule stays: extend one of the demo tasks, or add a further task by a new ADR when
   locked criteria would otherwise change.
 
