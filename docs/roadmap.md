@@ -1,6 +1,6 @@
 ---
 status: living
-updated_at: "2026-11-22"
+updated_at: "2026-11-28"
 ---
 
 # Roadmap — Habit Tracker
@@ -36,9 +36,9 @@ in its idea brief, which assumed the catalog also carried the account foundation
 | 6 | `personal-reports` | A user sees how consistent they are: a dashboard of upcoming, due and overdue commitments and Missed results, consistency with its count, strict streaks with their unit, trends. | §6 | 5 | — | — | shipped | [007](../specs/007-personal-reports/spec.md) |
 | 7 | `excusals-and-pauses` | Excused commitments and paused expectations are left out of consistency and neither extend nor break the streak. | §5.3 | 5, 6 | — | — | shipped | [008](../specs/008-excusals-and-pauses/spec.md) |
 | 8 | `goal-changes` | A user changes a goal from the next evaluation boundary, ends it with an outcome, and restarts it as a new attempt, with earlier attempts kept in history. | §5.4 | 5, 6 | 7 | — | shipped | [009](../specs/009-goal-changes/spec.md) |
-| 9 | `community` | People who opt in appear in Consistency Bands under a public display name, and catalog habits show aggregate performance. Anyone, including anonymous visitors, sees these views; no private data is exposed. | §7 | 2, 6 | 7 | Next | not started | — |
+| 9 | `community` | People who opt in appear in Consistency Bands under a public display name, and catalog habits show aggregate performance. Anyone, including anonymous visitors, sees these views; no private data is exposed. | §7 | 2, 6 | 7 | Now | specified | [010](../specs/010-community/spec.md) |
 | 10 | `suggest-for-catalog` | A user can offer a custom habit to the catalog; an administrator approves, edits or rejects it. | §4, §8 | 2, 4 | — | Next | not started | — |
-| 11 | `administration` | Administrators review user feedback and deactivate or reactivate accounts, still without access to private tracking data. | §8; ARCH §4 | 1 | 9 | Later | not started | — |
+| 11 | `administration` | Administrators review user feedback and deactivate or reactivate accounts, still without access to private tracking data. | §8; ARCH §4 | 1 | 9 | Next | not started | — |
 
 SPEC §10 (demonstration data) is cross-cutting: every user-facing slice extends the demo data
 (constitution VI), and slice 3 makes it reachable for reviewers.
@@ -200,8 +200,8 @@ How this works with the Spec Kit commands:
 | Partially overlapping pauses in multi-day evaluation periods | SPEC §11.2 | `excusals-and-pauses` | decided: a per-week period is Paused as a whole while at least one of its dates is paused | [spec](../specs/008-excusals-and-pauses/spec.md#clarifications); [ADR 0024](adr/0024-excusal-and-pause-rules.md) |
 | Excusing a commitment after it is finalized | SPEC §11.3 | `excusals-and-pauses` | decided: no; a commitment can be excused only while Due or Pending and without a record; `CONTEXT.md` (Excused) now says "Due or Pending" | [spec](../specs/008-excusals-and-pauses/spec.md#clarifications); [ADR 0024](adr/0024-excusal-and-pause-rules.md) |
 | What a streak means after goal settings change | SPEC §11.7 (second part) | `goal-changes` | decided: a change keeps the schedule kind, so the streak keeps its unit and runs across settings versions, each result judged by the version of its date; another schedule kind needs a new attempt. Also decided: the commitment or period in progress at an ending leaves the ended attempt, and Pending ones finalize as usual | [spec](../specs/009-goal-changes/spec.md#clarifications); [ADR 0025](adr/0025-goal-change-rules.md) |
-| Aggregating Catalog Habit Performance | SPEC §11.5 | `community` | open | — |
-| Whether community contributions are limited to catalog-habit goals | SPEC §11.6 | `community` | open | — |
+| Aggregating Catalog Habit Performance | SPEC §11.5 | `community` | decided: each contributor weighs the same (the mean of contributors' consistencies on the habit, each over all their goals on it); a contributor is a participant in a band with at least one counted result on the habit. Also decided: the rolling 30-day window counts results dated in the 30 days before each goal's current date, ended attempts included | [spec](../specs/010-community/spec.md#clarifications); [ADR 0028](adr/0028-community-figures.md) |
+| Whether community contributions are limited to catalog-habit goals | SPEC §11.6 | `community` | decided: yes, for Consistency Bands and catalog habit performance alike; goals on custom habits never count | [spec](../specs/010-community/spec.md#clarifications); [ADR 0028](adr/0028-community-figures.md) |
 | Where and how a user sends feedback. SPEC §8 has administrators review it, but §3 does not list sending it; `design/components/Footer` and `FeedbackDialog` show a "Send feedback" form. | new; design | `administration` | open | — |
 | Mocking library | ARCH §9 | the first slice that needs one (`accounts-and-access`) | decided: none, hand-written fakes | [ADR 0006](adr/0006-integration-tests.md) |
 | UI-test library | ARCH §9 | the first slice that needs one (`accounts-and-access`) | decided: bUnit and host tests, no browser automation yet | [ADR 0006](adr/0006-integration-tests.md) |
