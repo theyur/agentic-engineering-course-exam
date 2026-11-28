@@ -551,7 +551,11 @@ is the only control that needs state in the browser.
   - `UseCaseParameterTests`: `CommunityService`'s participation members take the acting user first; no member of it
     takes an `AccountId`; the `ICommunityStore` members take the owner first, except `ReadParticipantsAsync`, which
     takes none (the consent-scoped read of ADR 0030);
-  - `ClockReadTests` already covers every Domain and Application type.
+  - `ClockReadTests` already covers every Domain and Application type;
+  - `DomainDependencyTests.RecordsAndEvaluation` gains `HT.Domain.Community`, as slices 5 to 7 added their namespaces,
+    so the namespace depends only on `HT.Domain` and `System`, and
+    `ClockReadTests.RecordsAndEvaluationReadNoClockTimeZoneOrCulture` forbids it the clock, time zones (NodaTime,
+    `HT.Domain.Time`) and culture (constitution II).
 - **Mutation:** Stryker over `HT.Domain.Community` and `HT.Application.Community` (ADR 0022).
 - **Acceptance:** F010 through the AC workflow, and every feature with acceptance tests re-run: F001, F002, F004,
   F005, F007, F008, F009 and F010.

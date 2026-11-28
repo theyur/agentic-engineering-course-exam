@@ -35,7 +35,8 @@ public sealed class PublicSurfaceTests
     /// store write of <c>HT.Application.Records</c> and the texts of <c>HT.Application.Exemptions</c>. The attempt and
     /// ending types of <c>HT.Domain.Goals</c> join them with specs/009-goal-changes (research R-12), with the use cases,
     /// views and results of <c>HT.Application.Goals</c> and <c>HT.Application.Reports</c> and the demo goal-change types
-    /// of <c>HT.Application.Operator</c> (research R-09).
+    /// of <c>HT.Application.Operator</c> (research R-09). The community types of <c>HT.Domain.Community</c> join them with
+    /// specs/010-community (research R-10).
     /// </summary>
     [Theory]
     [InlineData("HT.Domain.Records", "RecordValue")]
@@ -118,6 +119,20 @@ public sealed class PublicSurfaceTests
     [InlineData("HT.Application.Operator", "DemoGoalChangeLoadingResult")]
     [InlineData("HT.Application.Operator", "DemoGoalChangeLoadingOutcome")]
     [InlineData("HT.Application.Operator", "DemoGoalChangeAccountResult")]
+    [InlineData("HT.Domain.Community", "PublicDisplayName")]
+    [InlineData("HT.Domain.Community", "PublicDisplayNameProblem")]
+    [InlineData("HT.Domain.Community", "CommunityParticipation")]
+    [InlineData("HT.Domain.Community", "ConsistencyBand")]
+    [InlineData("HT.Domain.Community", "CommunityConsistency")]
+    [InlineData("HT.Domain.Community", "CommunityRules")]
+    [InlineData("HT.Domain.Community", "ConsistencyBands")]
+    [InlineData("HT.Domain.Community", "Rolling30DayWindow")]
+    [InlineData("HT.Domain.Community", "CountedResult")]
+    [InlineData("HT.Domain.Community", "CountedResults")]
+    [InlineData("HT.Domain.Community", "CommunityParticipant")]
+    [InlineData("HT.Domain.Community", "BandMembers")]
+    [InlineData("HT.Domain.Community", "CatalogHabitPerformance")]
+    [InlineData("HT.Domain.Community", "CommunityFigures")]
     public void TheNewRecordingTypesHaveNoNodaTimeTypeInTheirSignatures(string ns, string typeName)
     {
         var types = new[] { ArchitectureModel.Domain, ArchitectureModel.Application }
