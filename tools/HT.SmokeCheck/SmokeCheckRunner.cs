@@ -2,9 +2,11 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using HT.Application.Accounts;
+using HT.Application.Community;
 using HT.Application.Operator;
 using HT.Application.Records;
 using HT.Application.Reports;
+using HT.Domain.Community;
 using HT.Domain.Evaluation;
 using HT.Domain.Goals;
 using HT.Domain.Habits;
@@ -67,6 +69,12 @@ public sealed class SmokeCheckRunner(Func<HttpClient> createClient, SmokeCheckOp
 
     /// <summary>The label of the Profile's Goal history DataTable (<c>Profile.razor</c>), which check 9 reads (slice 8 HP-006).</summary>
     private const string GoalHistoryLabel = "Goal history";
+
+    /// <summary>The Community page (slice 9 HP-002), which check 10 reads as an anonymous visitor.</summary>
+    private const string CommunityPath = "/community";
+
+    /// <summary>The Profile's Community tab (slice 9 HP-003), which check 10 reads signed in as <see cref="DemoCommunity.FirstEmail"/>.</summary>
+    private const string CommunityTabPath = "/profile?tab=community";
 
     /// <summary>The title of the goal page's Settings card (<c>GoalSettingsCard.razor</c>), whose text check 9 reads.</summary>
     private const string SettingsTitle = "Settings";
@@ -178,6 +186,7 @@ public sealed class SmokeCheckRunner(Func<HttpClient> createClient, SmokeCheckOp
         await WriteCheckAsync(lines, await CheckDemoReportAsync().ConfigureAwait(false)).ConfigureAwait(false);
         await WriteCheckAsync(lines, await CheckDemoPauseAsync().ConfigureAwait(false)).ConfigureAwait(false);
         await WriteCheckAsync(lines, await CheckDemoGoalChangesAsync().ConfigureAwait(false)).ConfigureAwait(false);
+        await WriteCheckAsync(lines, await CheckDemoCommunityAsync().ConfigureAwait(false)).ConfigureAwait(false);
 
         var laterMilliseconds = later?.Milliseconds;
         var laterRequests = later?.Requests ?? 0;
@@ -628,6 +637,95 @@ public sealed class SmokeCheckRunner(Func<HttpClient> createClient, SmokeCheckOp
     }
 
     /// <summary>
+    /// Check 10 (slice 9 HP-012, contracts/smoke-check.md): as an anonymous visitor, the Community page shows one demo
+    /// participant in each band (<see cref="DemoCommunity.ExpectedBands"/>, parts 1 to 4) and the catalog habit
+    /// performance of <see cref="DemoCommunity.ExpectedPerformance"/> (parts 5 to 7); then <see cref="DemoCommunity.FirstEmail"/>
+    /// signs in and the Profile's Community tab shows <see cref="DemoCommunity.SignInBand"/> after "Your band now" (part
+    /// 8). Every expected text comes from <c>HT.Application</c>, so none is typed in the tool, and is matched whole and
+    /// ordinally. Every page that can be reached is read; the reason is the first failing part's and holds counts, a path
+    /// or a status only, never a name, habit, band, count read from the page or page content. It does not measure
+    /// <c>later</c>, which stays check 5's.
+    /// </summary>
+    private async Task<string> CheckDemoCommunityAsync()
+    {
+        var name = $"demo community {DemoCommunity.FirstEmail}";
+        return await GuardAsync(name, async () =>
+        {
+            List<NamesPart> parts = [];
+            using (var visitor = _createClient())
+            {
+                var (status, html) = await GetPageAsync(visitor, CommunityPath).ConfigureAwait(false);
+                parts.Add(CommunityBandsPart(status, html));
+                parts.Add(CommunityPerformancePart(status, html));
+            }
+
+            using var client = _createClient();
+            if (!await SignInAsync(client, DemoCommunity.FirstEmail, _options.DemoPassword).ConfigureAwait(false))
+            {
+                parts.Add(new NamesPart(0, 1, "the sign-in was refused"));
+                return PartsLine(name, parts);
+            }
+
+            var (profileStatus, profileHtml) = await GetPageAsync(client, CommunityTabPath).ConfigureAwait(false);
+            parts.Add(profileStatus != HttpStatusCode.OK
+                ? new NamesPart(0, 1, $"GET {CommunityTabPath} gave {StatusText(profileStatus)}")
+                : string.Equals(PageReader.ReadBandNow(profileHtml), CommunityTexts.BandLabel(DemoCommunity.SignInBand), StringComparison.Ordinal)
+                    ? new NamesPart(1, 1, null)
+                    : new NamesPart(0, 1, "0 of 1 band lines on the Profile shown"));
+            return PartsLine(name, parts);
+        }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Parts 1 to 4 of check 10: how many names of <see cref="DemoCommunity.ExpectedBands"/> are in the band row of their
+    /// band (<see cref="PageReader.ReadBands"/>), each name and label matched whole and ordinally.
+    /// </summary>
+    private static NamesPart CommunityBandsPart(HttpStatusCode status, string html)
+    {
+        var expected = DemoCommunity.ExpectedBands.Count;
+        if (status != HttpStatusCode.OK)
+        {
+            return new NamesPart(0, expected, $"GET {CommunityPath} gave {StatusText(status)}");
+        }
+
+        var bands = PageReader.ReadBands(html);
+        var count = DemoCommunity.ExpectedBands.Count(entry =>
+            bands.TryGetValue(CommunityTexts.BandLabel(entry.Band), out var names) && names.Contains(entry.Name.Value, StringComparer.Ordinal));
+        return count == expected
+            ? new NamesPart(count, expected, null)
+            : new NamesPart(count, expected, string.Create(CultureInfo.InvariantCulture, $"{count} of {expected} band names on the Community page shown"));
+    }
+
+    /// <summary>
+    /// Parts 5 to 7 of check 10: how many habits of <see cref="DemoCommunity.ExpectedPerformance"/> have their row in the
+    /// catalog habit performance table (<see cref="PageReader.ReadPerformance"/>) with the expected band and contributors
+    /// (<see cref="CommunityTexts.BandLabel"/>, <see cref="CommunityTexts.Contributors"/>), or with
+    /// <see cref="CommunityTexts.InsufficientCommunityData"/> for a habit with neither, each matched whole and ordinally.
+    /// </summary>
+    private static NamesPart CommunityPerformancePart(HttpStatusCode status, string html)
+    {
+        var expected = DemoCommunity.ExpectedPerformance.Count;
+        if (status != HttpStatusCode.OK)
+        {
+            return new NamesPart(0, expected, $"GET {CommunityPath} gave {StatusText(status)}");
+        }
+
+        var rows = PageReader.ReadPerformance(html);
+        var count = DemoCommunity.ExpectedPerformance.Count(entry =>
+            rows.TryGetValue(entry.Habit.Value, out var row) && ShowsPerformance(row, entry.Band, entry.Contributors));
+        return count == expected
+            ? new NamesPart(count, expected, null)
+            : new NamesPart(count, expected, string.Create(CultureInfo.InvariantCulture, $"{count} of {expected} catalog habit rows on the Community page shown"));
+    }
+
+    /// <summary>True when the row's band and contributors cells are the expected texts, or its band cell is "Insufficient community data" for a habit with no band.</summary>
+    private static bool ShowsPerformance(PerformanceRow row, ConsistencyBand? band, int? contributors) =>
+        band is { } shown && contributors is { } count
+            ? string.Equals(row.Band, CommunityTexts.BandLabel(shown), StringComparison.Ordinal)
+                && string.Equals(row.Contributors, CommunityTexts.Contributors(count), StringComparison.Ordinal)
+            : string.Equals(row.Band, CommunityTexts.InsufficientCommunityData, StringComparison.Ordinal);
+
+    /// <summary>
     /// One goal page of check 9: the status of <c>GET /goals</c>, then the page through its link there, then whether it
     /// <paramref name="shows"/> its expected text. The page is named by its position in <see cref="DemoGoalChanges.GoalNames"/> only.
     /// </summary>
@@ -814,7 +912,7 @@ public sealed class SmokeCheckRunner(Func<HttpClient> createClient, SmokeCheckOp
     /// <summary>
     /// Signs in through the sign-in page as a browser does: <c>GET /sign-in</c>, its antiforgery token and the
     /// <c>sign-in</c> form handler, then <c>POST /sign-in</c>. True when the answer is a redirect that does not go back
-    /// to <c>/sign-in</c>; the client then holds the session cookie. Used by checks 4, 5, 6, 7, 8 and 9.
+    /// to <c>/sign-in</c>; the client then holds the session cookie. Used by checks 4, 5, 6, 7, 8, 9 and 10.
     /// </summary>
     private static async Task<bool> SignInAsync(HttpClient client, string email, string password)
     {

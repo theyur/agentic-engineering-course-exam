@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using HT.Application.Community;
 
 namespace HT.SmokeCheck;
 
@@ -7,7 +8,8 @@ namespace HT.SmokeCheck;
 /// Reads what the smoke check needs from a server-rendered page (contracts/smoke-check.md): the antiforgery token
 /// and handler names of a form, the first heading, the names on habit cards and goal items, the goal items' links, the
 /// text of a card, the stat labels, tile labels and status chips (slice 6), the goal items' meta texts (slice 7), the
-/// attempt lines and the text of a labelled table (slice 8), and the linked stylesheets and scripts.
+/// attempt lines and the text of a labelled table (slice 8), the Community page's bands and catalog habit performance and
+/// the Profile's band (slice 9), and the linked stylesheets and scripts.
 /// Every value is HTML-decoded. Names and texts are compared in memory and never printed.
 /// </summary>
 public static partial class PageReader
@@ -106,25 +108,14 @@ public static partial class PageReader
     {
         ArgumentNullException.ThrowIfNull(html);
         ArgumentNullException.ThrowIfNull(title);
-        foreach (Match section in CardSectionPattern().Matches(html))
+        var body = CardBody(html, title);
+        if (body is null)
         {
-            var start = section.Index + section.Length;
-            var end = html.IndexOf("</section", start, StringComparison.OrdinalIgnoreCase);
-            if (end < 0)
-            {
-                return null;
-            }
-
-            var body = html[start..end];
-            var heading = CardTitlePattern().Match(body);
-            if (heading.Success && string.Equals(Text(heading.Groups["inner"].Value), title, StringComparison.Ordinal))
-            {
-                var text = WebUtility.HtmlDecode(InnerTagPattern().Replace(body, string.Empty));
-                return WhiteSpacePattern().Replace(text, " ").Trim();
-            }
+            return null;
         }
 
-        return null;
+        var text = WebUtility.HtmlDecode(InnerTagPattern().Replace(body, string.Empty));
+        return WhiteSpacePattern().Replace(text, " ").Trim();
     }
 
     /// <summary>
@@ -162,25 +153,103 @@ public static partial class PageReader
     {
         ArgumentNullException.ThrowIfNull(html);
         ArgumentNullException.ThrowIfNull(label);
-        foreach (Match table in TablePattern().Matches(html))
+        var body = TableBody(html, label);
+        return body is null ? null : CellText(body);
+    }
+
+    /// <summary>
+    /// The Community page's Consistency Bands (smoke check 10, slice 9 HP-012): for each <c>&lt;div&gt;</c> whose class
+    /// list holds <c>ht-bandlist__row</c>, in document order, the text of its first <c>&lt;b&gt;</c> (the band label in
+    /// words, such as "90%+") mapped to the names of that row, up to the row's own <c>&lt;/div&gt;</c>: the text after the
+    /// label without the "+ N more" button and the "No one in this band yet." line, split at ", ". The names hidden behind
+    /// "+ N more" are in the markup from the first render and are included. A label found twice keeps its first row; a
+    /// row without a label or without its closing tag is left out. Names are compared in memory and never printed.
+    /// </summary>
+    public static IReadOnlyDictionary<string, IReadOnlyList<string>> ReadBands(string html)
+    {
+        ArgumentNullException.ThrowIfNull(html);
+        var bands = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        foreach (Match row in BandRowPattern().Matches(html))
         {
-            if (!string.Equals(Attribute(table.Groups["attributes"].Value, "aria-label"), label, StringComparison.Ordinal))
+            var end = ElementEnd(html, row.Index + row.Length, "div");
+            if (end < 0)
             {
                 continue;
             }
 
-            var start = table.Index + table.Length;
-            var end = html.IndexOf("</table", start, StringComparison.OrdinalIgnoreCase);
-            if (end < 0)
+            var body = html[(row.Index + row.Length)..end];
+            var label = BoldPattern().Match(body);
+            if (!label.Success)
             {
-                return null;
+                continue;
             }
 
-            var text = WebUtility.HtmlDecode(InnerTagPattern().Replace(html[start..end], " "));
-            return WhiteSpacePattern().Replace(text, " ").Trim();
+            var rest = body[(label.Index + label.Length)..];
+            rest = MutedLinePattern().Replace(ButtonPattern().Replace(rest, " "), " ");
+            var text = WhiteSpacePattern().Replace(WebUtility.HtmlDecode(InnerTagPattern().Replace(rest, string.Empty)), " ").Trim();
+            IReadOnlyList<string> names = text.Length == 0
+                ? []
+                : [.. text.Split(", ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
+            bands.TryAdd(Text(label.Groups["inner"].Value), names);
         }
 
-        return null;
+        return bands;
+    }
+
+    /// <summary>
+    /// The Community page's catalog habit performance (smoke check 10, slice 9 HP-012): in the table that
+    /// <see cref="ReadTableText"/> would find by the label <see cref="CommunityTexts.CatalogHabitPerformanceTitle"/>, each
+    /// body row with at least three cells, its first cell's text (the catalog habit) mapped to its second (the band, or
+    /// "Insufficient community data") and third (the contributors, or "fewer than 5"), each tag removed, entities decoded
+    /// and white space made one space. A habit found twice keeps its first row. Empty when there is no such table.
+    /// </summary>
+    public static IReadOnlyDictionary<string, PerformanceRow> ReadPerformance(string html)
+    {
+        ArgumentNullException.ThrowIfNull(html);
+        var rows = new Dictionary<string, PerformanceRow>(StringComparer.Ordinal);
+        var table = TableBody(html, CommunityTexts.CatalogHabitPerformanceTitle);
+        if (table is null)
+        {
+            return rows;
+        }
+
+        foreach (Match row in RowPattern().Matches(table))
+        {
+            var cells = CellPattern().Matches(row.Groups["inner"].Value).Select(c => CellText(c.Groups["inner"].Value)).ToList();
+            if (cells.Count >= 3)
+            {
+                rows.TryAdd(cells[0], new PerformanceRow(cells[1], cells[2]));
+            }
+        }
+
+        return rows;
+    }
+
+    /// <summary>
+    /// The band on the Profile's Community tab (smoke check 10, slice 9 HP-012): in the card titled
+    /// <see cref="CommunityTexts.WhatOthersCanSeeTitle"/>, found as <see cref="ReadCardText"/> finds a card, the text of
+    /// the first element whose class list holds <c>ht-num</c> after the element whose text is
+    /// <see cref="CommunityTexts.YourBandNow"/> (design/pages/PageProfile). Null when there is no such card, no such
+    /// element or no such band element after it, as for a participant in no band or one who does not take part.
+    /// </summary>
+    public static string? ReadBandNow(string html)
+    {
+        ArgumentNullException.ThrowIfNull(html);
+        var card = CardBody(html, CommunityTexts.WhatOthersCanSeeTitle);
+        if (card is null)
+        {
+            return null;
+        }
+
+        var label = LeafElementPattern().Matches(card)
+            .FirstOrDefault(m => string.Equals(Text(m.Groups["inner"].Value), CommunityTexts.YourBandNow, StringComparison.Ordinal));
+        if (label is null)
+        {
+            return null;
+        }
+
+        var band = NumPattern().Match(card, label.Index + label.Length);
+        return band.Success ? Text(band.Groups["inner"].Value) : null;
     }
 
     /// <summary>
@@ -239,6 +308,81 @@ public static partial class PageReader
     }
 
     private static string Text(string inner) => WebUtility.HtmlDecode(InnerTagPattern().Replace(inner, string.Empty)).Trim();
+
+    /// <summary>Each tag made one space, entities decoded and every run of white space made one space.</summary>
+    private static string CellText(string inner) =>
+        WhiteSpacePattern().Replace(WebUtility.HtmlDecode(InnerTagPattern().Replace(inner, " ")), " ").Trim();
+
+    /// <summary>
+    /// The markup of the first card whose first title is <paramref name="title"/> (ordinal), up to its
+    /// <c>&lt;/section&gt;</c>; null when there is none, or when a card before it has no <c>&lt;/section&gt;</c>.
+    /// </summary>
+    private static string? CardBody(string html, string title)
+    {
+        foreach (Match section in CardSectionPattern().Matches(html))
+        {
+            var start = section.Index + section.Length;
+            var end = html.IndexOf("</section", start, StringComparison.OrdinalIgnoreCase);
+            if (end < 0)
+            {
+                return null;
+            }
+
+            var body = html[start..end];
+            var heading = CardTitlePattern().Match(body);
+            if (heading.Success && string.Equals(Text(heading.Groups["inner"].Value), title, StringComparison.Ordinal))
+            {
+                return body;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The markup of the first <c>ht-table</c> whose decoded <c>aria-label</c> is <paramref name="label"/> (ordinal), up
+    /// to its <c>&lt;/table&gt;</c>; null when there is none or it has no <c>&lt;/table&gt;</c>.
+    /// </summary>
+    private static string? TableBody(string html, string label)
+    {
+        foreach (Match table in TablePattern().Matches(html))
+        {
+            if (!string.Equals(Attribute(table.Groups["attributes"].Value, "aria-label"), label, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var start = table.Index + table.Length;
+            var end = html.IndexOf("</table", start, StringComparison.OrdinalIgnoreCase);
+            return end < 0 ? null : html[start..end];
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The index of the closing tag of the <paramref name="tag"/> element whose content starts at <paramref name="start"/>,
+    /// counting the nested elements of the same name; -1 when it is not closed.
+    /// </summary>
+    private static int ElementEnd(string html, int start, string tag)
+    {
+        var depth = 1;
+        foreach (Match boundary in TagBoundaryPattern().Matches(html[start..]))
+        {
+            if (!boundary.Groups["name"].Value.Equals(tag, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            depth += boundary.Groups["close"].Success ? -1 : 1;
+            if (depth == 0)
+            {
+                return start + boundary.Index;
+            }
+        }
+
+        return -1;
+    }
 
     /// <summary>The text of the first meta line in <paramref name="item"/> without its chips, or null when it has none.</summary>
     private static string? MetaText(string item)
@@ -320,7 +464,39 @@ public static partial class PageReader
 
     [GeneratedRegex("<[^>]*>")]
     private static partial Regex InnerTagPattern();
+
+    [GeneratedRegex("""<div\b[^>]*\bclass="(?:[^"]*\s)?ht-bandlist__row(?:\s[^"]*)?"[^>]*>""", RegexOptions.IgnoreCase)]
+    private static partial Regex BandRowPattern();
+
+    [GeneratedRegex("""<(?<close>/)?(?<name>[a-z][a-z0-9]*)\b[^>]*>""", RegexOptions.IgnoreCase)]
+    private static partial Regex TagBoundaryPattern();
+
+    [GeneratedRegex("""<b\b[^>]*>(?<inner>.*?)</b\s*>""", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex BoldPattern();
+
+    [GeneratedRegex("""<button\b[^>]*>.*?</button\s*>""", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex ButtonPattern();
+
+    [GeneratedRegex("""<div\b[^>]*\bclass="(?:[^"]*\s)?ht-muted(?:\s[^"]*)?"[^>]*>.*?</div\s*>""", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex MutedLinePattern();
+
+    [GeneratedRegex("""<tr\b[^>]*>(?<inner>.*?)</tr\s*>""", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex RowPattern();
+
+    [GeneratedRegex("""<td\b[^>]*>(?<inner>.*?)</td\s*>""", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex CellPattern();
+
+    [GeneratedRegex("""<(?<tag>[a-z][a-z0-9]*)\b[^>]*>(?<inner>[^<]*)</\k<tag>\s*>""", RegexOptions.IgnoreCase)]
+    private static partial Regex LeafElementPattern();
+
+    [GeneratedRegex("""<(?<tag>[a-z][a-z0-9]*)\b[^>]*\bclass="(?:[^"]*\s)?ht-num(?:\s[^"]*)?"[^>]*>(?<inner>.*?)</\k<tag>\s*>""", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex NumPattern();
 }
+
+/// <summary>A row of the Community page's catalog habit performance table (smoke check 10, slice 9 HP-012).</summary>
+/// <param name="Band">The band cell's text, such as "90%+", or "Insufficient community data".</param>
+/// <param name="Contributors">The contributors cell's text, such as "5 contributors", or "fewer than 5".</param>
+public sealed record PerformanceRow(string Band, string Contributors);
 
 /// <summary>A goal item of the Goals page: its visible name and its link (smoke check 6).</summary>
 /// <param name="Name">The goal's visible name.</param>

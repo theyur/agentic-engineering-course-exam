@@ -15,7 +15,7 @@ namespace HT.UiTests.SmokeChecks;
 /// account name, HP-018), check 6 <c>demo history demo4@example.com</c> (slice 5 HP-008, research R-10, with slice 6's
 /// stat labels and tile label), check 7 <c>demo report demo5@example.com</c> (slice 6 HP-008, research R-11), check 8
 /// <c>demo pause demo6@example.com</c> (slice 7 HP-011), check 9 <c>demo goal changes demo7@example.com</c> (slice 8
-/// HP-012), the <c>TIMING</c> line and the result.
+/// HP-012), check 10 <c>demo community demo8@example.com</c> (slice 9 HP-012), the <c>TIMING</c> line and the result.
 /// </summary>
 public sealed class RunnerBehaviourTests
 {
@@ -133,6 +133,30 @@ public sealed class RunnerBehaviourTests
     /// <summary>The outcomes of demo7's Goal history, as the Profile's DataTable shows them (slice 8 HP-006).</summary>
     private static readonly IReadOnlyList<string> GoalHistoryOutcomes = ["Achieved", "Abandoned"];
 
+    /// <summary>demo8's band on the Profile's Community tab, as the spec gives it (slice 9 FR-031).</summary>
+    private const string SignInBand = "90%+";
+
+    /// <summary>
+    /// The good site's Consistency Bands (slice 9 FR-031): one demo participant in each band, with reviewers' names;
+    /// "Demo Ada" is the 7th name of "90%+", so it is behind the "+ N more" button.
+    /// </summary>
+    private static readonly IReadOnlyList<(string Label, IReadOnlyList<string> Names)> CommunityBands =
+    [
+        ("90%+", ["Ana", "Bo", "Cal", "Dee", "Del", "Demi", "Demo Ada", "Demo Ben"]),
+        ("70%+", ["Demo Cleo"]),
+        ("50%+", ["Demo Dan", "Demo Eva"]),
+        ("Below 50%", ["Demo Finn", "Zed"]),
+    ];
+
+    /// <summary>The good site's catalog habit performance (slice 9 FR-031), with a reviewer's habit.</summary>
+    private static readonly IReadOnlyList<(string Habit, string Band, string Contributors)> PerformanceRows =
+    [
+        ("A reviewer's habit", "70%+", "9 contributors"),
+        ("Reading", "50%+", "6 contributors"),
+        ("Walking", "Insufficient community data", "fewer than 5"),
+        ("Yoga", "90%+", "5 contributors"),
+    ];
+
     /// <summary>The goal page paths of "Reading" and "Yoga" on the good site, as <see cref="GoalsPage"/> links them.</summary>
     private static readonly string ReadingPath = GoalPath(DemoGoalNames.Count);
 
@@ -158,7 +182,9 @@ public sealed class RunnerBehaviourTests
     /// meta "Paused until Sun 22 Nov" (slice 7). Slice 8: the Goals page, which also answers <c>?tab=ended</c>, shows demo7's
     /// goals, the ended "Sugar" among them; "Reading"'s Settings card has the row "From Mon 23 Nov" with "25 min daily"; the
     /// goal page of demo7's "Meditation" has the attempt line "Attempt 2 · started 8 Nov"; and the Profile page, which also
-    /// answers <c>?tab=history</c>, has the Goal history table with "Achieved" and "Abandoned".
+    /// answers <c>?tab=history</c>, has the Goal history table with "Achieved" and "Abandoned". Slice 9: the Community page
+    /// shows <see cref="CommunityBands"/> and <see cref="PerformanceRows"/>, and the Profile page, which also answers
+    /// <c>?tab=community</c>, has the "What others can see" card with "90%+" after "Your band now".
     /// </summary>
     private static ScriptedHandler GoodSite() => new ScriptedHandler()
         .On(HttpMethod.Get, Https, ScriptedHandler.Html(VisitorHome))
@@ -170,6 +196,7 @@ public sealed class RunnerBehaviourTests
         .On(HttpMethod.Get, Https + "custom-habits", ScriptedHandler.Html(CardsPage(DemoHabitNames)))
         .On(HttpMethod.Get, Https + "goals", ScriptedHandler.Html(GoalsPage(AllGoalNames)))
         .On(HttpMethod.Get, Https + "profile", ScriptedHandler.Html(ProfilePage("Demo One")))
+        .On(HttpMethod.Get, Https + "community", ScriptedHandler.Html(CommunityPage(CommunityBands, PerformanceRows)))
         .On(HttpMethod.Get, Https + ReadingPath[1..], ScriptedHandler.Html(GoalPage(
             ["Sat 7", "20 min", .. ReadingTexts, "Show all 28 →"], statLabels: ReadingStatLabels, settingsRows: LaterSettingsRows)))
         .On(HttpMethod.Get, Https + YogaPath[1..], ScriptedHandler.Html(GoalPage(["Mon 2", "Yes", .. YogaTexts])))
@@ -213,11 +240,15 @@ public sealed class RunnerBehaviourTests
                 // Slice 8 HP-012: the ended goal on the Ended tab, Meditation's attempt line, Reading's later settings row
                 // and "Abandoned" in the Goal history.
                 "PASS demo goal changes demo7@example.com (4 of 4)",
+
+                // Slice 9 HP-012: the four demo names in their bands and the three catalog habit rows on the Community
+                // page, and demo8's band on the Profile's Community tab.
+                "PASS demo community demo8@example.com (8 of 8)",
             ],
-            lines.Take(11));
-        Assert.Matches(FirstTiming, lines[11]);
-        Assert.Equal("RESULT PASS", lines[12]);
-        Assert.Equal(13, lines.Count);
+            lines.Take(12));
+        Assert.Matches(FirstTiming, lines[12]);
+        Assert.Equal("RESULT PASS", lines[13]);
+        Assert.Equal(14, lines.Count);
         Assert.Single(site.Requests, r => r == "GET " + Stylesheet);
         Assert.Single(site.Requests, r => r == "GET " + Script);
         Assert.Equal(7, site.Requests.Count(r => r == "GET " + Https + "goals"));
@@ -240,6 +271,109 @@ public sealed class RunnerBehaviourTests
         AssertNoDemoReportContent(lines);
         AssertNoDemoPauseContent(lines);
         AssertNoDemoGoalChangeContent(lines);
+        AssertNoDemoCommunityContent(lines);
+
+        // Slice 9: check 10 reads the Community page once, as an anonymous visitor, and the Profile's Community tab once.
+        Assert.Single(site.Requests, r => r == "GET " + Https + "community");
+        Assert.Single(site.Requests, r => r == "GET " + Https + "profile?tab=community");
+    }
+
+    [Fact]
+    public async Task Demo_community_fails_when_its_sign_in_is_refused_after_reading_the_Community_page()
+    {
+        // The administrator and demo1 to demo7 sign in; demo8, the last sign-in, goes back to Sign in.
+        var accepted = ScriptedHandler.Redirect(HttpStatusCode.Found, "/");
+        var site = GoodSite().On(HttpMethod.Post, Https + "sign-in",
+            accepted, accepted, accepted, accepted, accepted, accepted, accepted, accepted, ScriptedHandler.Redirect(HttpStatusCode.Found, "/sign-in"));
+
+        var (exitCode, lines) = await RunAsync(site);
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal("PASS demo goal changes demo7@example.com (4 of 4)", lines[10]);
+        Assert.Equal("FAIL demo community demo8@example.com: the sign-in was refused", lines[11]);
+        Assert.Matches(FirstTiming, lines[12]);
+        Assert.Equal("RESULT FAIL", lines[^1]);
+        Assert.Single(site.Requests, r => r == "GET " + Https + "community");
+        Assert.DoesNotContain(site.Requests, r => r == "GET " + Https + "profile?tab=community");
+        AssertNoDemoCommunityContent(lines);
+    }
+
+    public static TheoryData<string, string> DemoCommunityPageFailures => new()
+    {
+        { "status", "FAIL demo community demo8@example.com: GET /community gave status 500" },
+        { "band moved", "FAIL demo community demo8@example.com: 3 of 4 band names on the Community page shown" },
+        { "name missing", "FAIL demo community demo8@example.com: 3 of 4 band names on the Community page shown" },
+        { "name in other case", "FAIL demo community demo8@example.com: 3 of 4 band names on the Community page shown" },
+        { "contributors", "FAIL demo community demo8@example.com: 2 of 3 catalog habit rows on the Community page shown" },
+        { "insufficient shown with a band", "FAIL demo community demo8@example.com: 2 of 3 catalog habit rows on the Community page shown" },
+        { "habit missing", "FAIL demo community demo8@example.com: 2 of 3 catalog habit rows on the Community page shown" },
+        { "band and rows", "FAIL demo community demo8@example.com: 3 of 4 band names on the Community page shown" },
+    };
+
+    [Theory]
+    [MemberData(nameof(DemoCommunityPageFailures))]
+    public async Task Demo_community_fails_with_the_first_failing_part_of_the_Community_page_and_still_reads_the_Profile(string failure, string expected)
+    {
+        IReadOnlyList<(string Label, IReadOnlyList<string> Names)> bands = failure switch
+        {
+            "band moved" or "band and rows" =>
+                [("90%+", ["Demo Ada", "Demo Ben"]), ("70%+", ["Demo Cleo", "Demo Eva"]), ("50%+", []), ("Below 50%", ["Demo Finn"])],
+            "name missing" => [("90%+", ["Demo Ada"]), ("70%+", ["Demo Cleo"]), ("50%+", ["Demo Eva"]), ("Below 50%", [])],
+            "name in other case" => [("90%+", ["demo ada"]), ("70%+", ["Demo Cleo"]), ("50%+", ["Demo Eva"]), ("Below 50%", ["Demo Finn"])],
+            _ => CommunityBands,
+        };
+        IReadOnlyList<(string Habit, string Band, string Contributors)> rows = failure switch
+        {
+            "contributors" or "band and rows" =>
+                [("Reading", "50%+", "6 contributors"), ("Walking", "Insufficient community data", "fewer than 5"), ("Yoga", "90%+", "6 contributors")],
+            "insufficient shown with a band" =>
+                [("Reading", "50%+", "6 contributors"), ("Walking", "Below 50%", "fewer than 5"), ("Yoga", "90%+", "5 contributors")],
+            "habit missing" => [("Reading", "50%+", "6 contributors"), ("Yoga", "90%+", "5 contributors")],
+            _ => PerformanceRows,
+        };
+        var page = failure == "status"
+            ? ScriptedHandler.Status(HttpStatusCode.InternalServerError)
+            : ScriptedHandler.Html(CommunityPage(bands, rows));
+        var site = GoodSite().On(HttpMethod.Get, Https + "community", page);
+
+        var (exitCode, lines) = await RunAsync(site);
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal("PASS demo goal changes demo7@example.com (4 of 4)", lines[10]);
+        Assert.Equal(expected, lines[11]);
+        Assert.Single(site.Requests, r => r == "GET " + Https + "profile?tab=community");
+        AssertNoDemoCommunityContent(lines);
+    }
+
+    public static TheoryData<string, string> DemoCommunityProfileFailures => new()
+    {
+        { "status", "FAIL demo community demo8@example.com: GET /profile?tab=community gave status 500" },
+        { "not in a band", "FAIL demo community demo8@example.com: 0 of 1 band lines on the Profile shown" },
+        { "other band", "FAIL demo community demo8@example.com: 0 of 1 band lines on the Profile shown" },
+        { "not taking part", "FAIL demo community demo8@example.com: 0 of 1 band lines on the Profile shown" },
+    };
+
+    [Theory]
+    [MemberData(nameof(DemoCommunityProfileFailures))]
+    public async Task Demo_community_fails_when_the_Profiles_Community_tab_does_not_show_demo8s_band(string failure, string expected)
+    {
+        // The Profile answers every tab (the script ignores the query): checks 5 and 9 read it too, so only check 10's line is
+        // asserted.
+        var page = failure switch
+        {
+            "status" => ScriptedHandler.Status(HttpStatusCode.InternalServerError),
+            "not in a band" => ScriptedHandler.Html(ProfilePage("Demo One", bandNow: null)),
+            "other band" => ScriptedHandler.Html(ProfilePage("Demo One", bandNow: "70%+")),
+            _ => ScriptedHandler.Html(ProfilePage("Demo One", takesPart: false)),
+        };
+        var site = GoodSite().On(HttpMethod.Get, Https + "profile", page);
+
+        var (exitCode, lines) = await RunAsync(site);
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal(expected, lines[11]);
+        Assert.Single(site.Requests, r => r == "GET " + Https + "community");
+        AssertNoDemoCommunityContent(lines);
     }
 
     [Fact]
@@ -288,7 +422,8 @@ public sealed class RunnerBehaviourTests
         Assert.Equal("FAIL demo report demo5@example.com: the sign-in was refused", lines[8]);
         Assert.Equal("PASS demo pause demo6@example.com (3 of 3)", lines[9]);
         Assert.Equal("PASS demo goal changes demo7@example.com (4 of 4)", lines[10]);
-        Assert.Matches(FirstTiming, lines[11]);
+        Assert.Equal("PASS demo community demo8@example.com (8 of 8)", lines[11]);
+        Assert.Matches(FirstTiming, lines[12]);
         Assert.Equal("RESULT FAIL", lines[^1]);
     }
 
@@ -392,7 +527,8 @@ public sealed class RunnerBehaviourTests
         Assert.Equal("PASS demo report demo5@example.com (6 of 6)", lines[8]);
         Assert.Equal("FAIL demo pause demo6@example.com: the sign-in was refused", lines[9]);
         Assert.Equal("FAIL demo goal changes demo7@example.com: the sign-in was refused", lines[10]);
-        Assert.Matches(FirstTiming, lines[11]);
+        Assert.Equal("FAIL demo community demo8@example.com: the sign-in was refused", lines[11]);
+        Assert.Matches(FirstTiming, lines[12]);
         Assert.Equal("RESULT FAIL", lines[^1]);
         Assert.DoesNotContain(site.Requests, r => r == "GET " + Https + "goals?tab=paused");
     }
@@ -474,7 +610,8 @@ public sealed class RunnerBehaviourTests
     [Fact]
     public async Task Demo_goal_changes_fails_when_its_sign_in_is_refused_and_the_other_checks_pass()
     {
-        // The administrator and demo1 to demo6 sign in; demo7, the last sign-in, goes back to Sign in.
+        // The administrator and demo1 to demo6 sign in; demo7 goes back to Sign in, and so does demo8, after the last
+        // scripted answer (slice 9).
         var accepted = ScriptedHandler.Redirect(HttpStatusCode.Found, "/");
         var site = GoodSite().On(HttpMethod.Post, Https + "sign-in",
             accepted, accepted, accepted, accepted, accepted, accepted, accepted, ScriptedHandler.Redirect(HttpStatusCode.Found, "/sign-in"));
@@ -484,7 +621,8 @@ public sealed class RunnerBehaviourTests
         Assert.Equal(1, exitCode);
         Assert.Equal("PASS demo pause demo6@example.com (3 of 3)", lines[9]);
         Assert.Equal("FAIL demo goal changes demo7@example.com: the sign-in was refused", lines[10]);
-        Assert.Matches(FirstTiming, lines[11]);
+        Assert.Equal("FAIL demo community demo8@example.com: the sign-in was refused", lines[11]);
+        Assert.Matches(FirstTiming, lines[12]);
         Assert.Equal("RESULT FAIL", lines[^1]);
         Assert.DoesNotContain(site.Requests, r => r == "GET " + Https + "goals?tab=ended");
         Assert.DoesNotContain(site.Requests, r => r == "GET " + Https + "profile?tab=history");
@@ -620,11 +758,12 @@ public sealed class RunnerBehaviourTests
         Assert.Equal("PASS demo demo3@example.com (5 of 5)", lines[6]);
         Assert.Equal("FAIL demo history demo4@example.com: the sign-in was refused", lines[7]);
 
-        // The last scripted answer repeats, so demo5's, demo6's and demo7's sign-ins, after it, are refused too.
+        // The last scripted answer repeats, so demo5's, demo6's, demo7's and demo8's sign-ins, after it, are refused too.
         Assert.Equal("FAIL demo report demo5@example.com: the sign-in was refused", lines[8]);
         Assert.Equal("FAIL demo pause demo6@example.com: the sign-in was refused", lines[9]);
         Assert.Equal("FAIL demo goal changes demo7@example.com: the sign-in was refused", lines[10]);
-        Assert.Matches(FirstTiming, lines[11]);
+        Assert.Equal("FAIL demo community demo8@example.com: the sign-in was refused", lines[11]);
+        Assert.Matches(FirstTiming, lines[12]);
         Assert.Equal("RESULT FAIL", lines[^1]);
     }
 
@@ -820,9 +959,10 @@ public sealed class RunnerBehaviourTests
                 "FAIL demo report demo5@example.com: the sign-in was refused",
                 "FAIL demo pause demo6@example.com: the sign-in was refused",
                 "FAIL demo goal changes demo7@example.com: the sign-in was refused",
+                "FAIL demo community demo8@example.com: the sign-in was refused",
             ],
-            lines.Skip(4).Take(7));
-        Assert.Matches(NoLaterTiming, lines[11]);
+            lines.Skip(4).Take(8));
+        Assert.Matches(NoLaterTiming, lines[12]);
         Assert.Equal("RESULT FAIL", lines[^1]);
     }
 
@@ -1040,12 +1180,83 @@ public sealed class RunnerBehaviourTests
     /// history DataTable, one row per outcome of <paramref name="outcomes"/> (default <see cref="GoalHistoryOutcomes"/>), as
     /// its <c>?tab=history</c> shows it (slice 8 HP-006).
     /// </summary>
-    private static string ProfilePage(string heading, IEnumerable<string>? outcomes = null) =>
+    private static string ProfilePage(
+        string heading, IEnumerable<string>? outcomes = null, string? bandNow = SignInBand, bool takesPart = true) =>
         $"""
          <!DOCTYPE html><html><body><div class="ht-profile__head"><h1>{WebUtility.HtmlEncode(heading)}</h1><span class="ht-muted">member since November 2026</span></div>
          {GoalHistoryTable("Goal history", outcomes ?? GoalHistoryOutcomes)}
+         {WhatOthersCanSeeCard(bandNow, takesPart)}
          </body></html>
          """;
+
+    /// <summary>
+    /// The Profile's "What others can see" card as <c>Profile.razor</c> writes it on its <c>?tab=community</c> (slice 9
+    /// HP-003): the band after "Your band now" in a <c>.ht-num</c>, the not-in-a-band sentence when
+    /// <paramref name="bandNow"/> is null, or "You do not take part." while off. A card before it holds a <c>.ht-num</c>
+    /// of its own, which does not count.
+    /// </summary>
+    private static string WhatOthersCanSeeCard(string? bandNow, bool takesPart)
+    {
+        var last = !takesPart
+            ? """<div class="ht-goal"><span class="ht-muted">You do not take part.</span></div>"""
+            : bandNow is null
+                ? """<div class="ht-goal"><span class="ht-muted">Your band now</span><p class="ht-card__sub">Not in a band yet: you need at least 10 finalized results in the last 30 days.</p></div>"""
+                : $"""<div class="ht-goal ht-inline"><span class="ht-muted">Your band now</span><span class="ht-spacer"></span><span class="ht-num">{WebUtility.HtmlEncode(bandNow)}</span></div>""";
+        return $"""
+                <div class="ht-grid-2"><section class="ht-card"><h2 class="ht-card__title">Community</h2><span class="ht-num">{SignInBand}</span></section>
+                <section class="ht-card"><h2 class="ht-card__title">What others can see</h2>
+                <div class="ht-goal">Your public name in one Consistency Band</div>
+                <div class="ht-goal">An anonymous share in catalog habit statistics</div>
+                <div class="ht-goal">Never: your goals, records, notes or custom habits</div>
+                {last}</section></div>
+                """;
+    }
+
+    /// <summary>
+    /// The Community page as <c>Community.razor</c> and the prerendered <c>BandList</c> write it (slice 9 HP-002): one
+    /// <c>.ht-bandlist__row</c> per band with its label and names (after 6 names the rest in a hidden span and a "+ N more"
+    /// button), then the "Catalog habit performance" DataTable, one row per habit.
+    /// </summary>
+    private static string CommunityPage(
+        IReadOnlyList<(string Label, IReadOnlyList<string> Names)> bands,
+        IReadOnlyList<(string Habit, string Band, string Contributors)> rows) =>
+        $"""
+         <!DOCTYPE html><html><body><div class="ht-container"><div class="ht-page-head"><div><h1>Community</h1></div></div>
+         <div class="ht-grid-2"><section class="ht-card"><h2 class="ht-card__title">Consistency Bands</h2>
+         <!--Blazor:{"{"}"type":"server","prerenderId":"p1"{"}"}-->{string.Concat(bands.Select(BandRow))}<!--Blazor:{"{"}"prerenderId":"p1"{"}"}--></section>
+         <aside class="ht-card"><h2 class="ht-card__title">How bands work</h2><div class="ht-goal">No ranks: names are listed alphabetically.</div></aside></div>
+         <section class="ht-section"><div class="ht-section__head"><h2>Catalog habit performance</h2></div>
+         <div class="ht-table-wrap"><table class="ht-table" aria-label="Catalog habit performance"><thead><tr><th scope="col">Catalog habit</th><th scope="col">Band</th><th scope="col">Contributors</th></tr></thead><tbody>
+         {string.Concat(rows.Select(r => $"<tr><td><b>{WebUtility.HtmlEncode(r.Habit)}</b></td><td><span class=\"ht-num\">{WebUtility.HtmlEncode(r.Band)}</span></td><td>{WebUtility.HtmlEncode(r.Contributors)}</td></tr>"))}
+         </tbody></table></div></section></div></body></html>
+         """;
+
+    private static string BandRow((string Label, IReadOnlyList<string> Names) band)
+    {
+        var names = band.Names.Select(WebUtility.HtmlEncode).ToList();
+        var body = names.Count == 0
+            ? """<div class="ht-muted">No one in this band yet.</div>"""
+            : names.Count <= 6
+                ? $"<div>{string.Join(", ", names)}</div>"
+                : $"<div>{string.Join(", ", names.Take(6))}<span id=\"rest\" hidden>, {string.Join(", ", names.Skip(6))}</span> <button type=\"button\" class=\"ht-btn ht-btn--ghost ht-btn--sm\" aria-expanded=\"false\">+ {names.Count - 6} more</button></div>";
+        return $"<div class=\"ht-bandlist__row\"><b>{WebUtility.HtmlEncode(band.Label)}</b>{body}</div>";
+    }
+
+    /// <summary>
+    /// No line holds a demo community public display name, catalog habit, band, contributors text or text read from a
+    /// page (slice 9 HP-012).
+    /// </summary>
+    private static void AssertNoDemoCommunityContent(IReadOnlyList<string> lines)
+    {
+        var text = string.Join('\n', lines);
+        Assert.All(
+            [
+                .. CommunityBands.SelectMany(b => b.Names).Where(n => n.StartsWith("Demo ", StringComparison.Ordinal)),
+                .. CommunityBands.Select(b => b.Label), .. PerformanceRows.Select(r => r.Habit),
+                "Insufficient community data", "contributors", "fewer than 5", "Your band now", "%",
+            ],
+            value => Assert.DoesNotContain(value, text, StringComparison.Ordinal));
+    }
 
     /// <summary>A DataTable with this label and one row per outcome, the outcome as a Tag, as the Profile's Goal history renders it.</summary>
     private static string GoalHistoryTable(string label, IEnumerable<string> outcomes) =>
