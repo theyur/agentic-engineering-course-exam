@@ -23,6 +23,9 @@ public sealed class FakeCatalogHabitStore : ICatalogHabitStore
     /// <summary>Calls of <see cref="TrySetStateAsync"/>, failed ones included.</summary>
     public int SwapCount { get; private set; }
 
+    /// <summary>Calls of <see cref="ListPublishedAsync"/>.</summary>
+    public int PublishedListReads { get; private set; }
+
     public IReadOnlyList<CatalogHabit> Habits
     {
         get
@@ -88,6 +91,7 @@ public sealed class FakeCatalogHabitStore : ICatalogHabitStore
     {
         lock (_gate)
         {
+            PublishedListReads++;
             return Task.FromResult<IReadOnlyList<CatalogHabit>>(_habits.Where(h => h.State == CatalogHabitState.Published).ToList());
         }
     }

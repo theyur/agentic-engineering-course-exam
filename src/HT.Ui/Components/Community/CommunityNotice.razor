@@ -1,0 +1,49 @@
+@using HT.Application.Community
+@using HT.Domain.Accounts
+@* design/pages/PageCommunity, "Slice 9 state" (HP-002, US4-AS5; contracts/host.md "Community page"): the Notice of the
+   Community page for its audience, static, one whole text with its action on the right:
+   - a participant in a band: YouTakePartAs(name, band) with the secondary "Change in Profile" (/profile?tab=community);
+   - a participant in no band: YouTakePartNotInABand(name) with the secondary "Change in Profile";
+   - a registered user who does not take part: "You do not take part." with the primary "Take part" (/profile?tab=community);
+   - an anonymous visitor: "Register and opt in to appear here." with the primary "Register" (/register);
+   - an administrator: no Notice.
+   A registered user whose participation read was refused (no view) gets no Notice either. Whether the user is in a band
+   is the view's (ParticipationView.Band, from CommunityService); the component computes no band or qualification
+   (HP-008), and every text comes from CommunityTexts (HP-006). *@
+@if (Audience is null)
+{
+    <Notice>
+        <ChildContent>@CommunityTexts.RegisterAndOptIn</ChildContent>
+        <Action><HtButton Href="/register" Small="true">@CommunityTexts.Register</HtButton></Action>
+    </Notice>
+}
+else if (Audience == Role.RegisteredUser && Participation is { } participation)
+{
+    if (participation is { TakesPart: true, PublicDisplayName: { } name })
+    {
+        <Notice>
+            <ChildContent>@(participation.Band is { } band ? CommunityTexts.YouTakePartAs(name, band) : CommunityTexts.YouTakePartNotInABand(name))</ChildContent>
+            <Action><HtButton Href="@ProfileCommunityTab" Variant="HtButton.ButtonVariant.Secondary" Small="true">@CommunityTexts.ChangeInProfile</HtButton></Action>
+        </Notice>
+    }
+    else
+    {
+        <Notice>
+            <ChildContent>@CommunityTexts.YouDoNotTakePart</ChildContent>
+            <Action><HtButton Href="@ProfileCommunityTab" Small="true">@CommunityTexts.TakePart</HtButton></Action>
+        </Notice>
+    }
+}
+
+@code {
+    /// <summary>The Profile's Community tab, where participation is changed (HP-003).</summary>
+    public const string ProfileCommunityTab = "/profile?tab=community";
+
+    /// <summary>The signed-in user's role, or null for an anonymous visitor.</summary>
+    [Parameter]
+    public Role? Audience { get; set; }
+
+    /// <summary>A registered user's own participation, as <c>CommunityService.GetParticipationAsync</c> gave it; null otherwise.</summary>
+    [Parameter]
+    public ParticipationView? Participation { get; set; }
+}

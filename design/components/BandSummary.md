@@ -16,3 +16,5 @@ The last part of the preview shows BandSummary as slice 9 builds it for the visi
 - Then the sentence "Last 30 days · people who opted in · names listed alphabetically, never ranked." (`ht-muted`).
 - With no participant the component still shows, with "0 participants" in each band (HP-004).
 - No names and no figure of any one participant. Every text comes from `CommunityTexts` (HP-006); the component computes no band and no count (HP-008).
+
+Settled in the build (T061): the preview's inline style of the sentence is not copied. The component is a `div.ht-card.ht-stack` holding the `.ht-bands` and the sentence as a `p.ht-card__sub` (13px, muted), so it uses only `design/` tokens and `ht-` classes.

@@ -175,6 +175,21 @@ public sealed class CommunityService
     }
 
     /// <summary>
+    /// Everything the Community page shows of the community (HP-002), the same for every audience (FR-011): the bands,
+    /// the band summary and the catalog habit performance list from one <see cref="ICommunityStore.ReadParticipantsAsync"/>
+    /// and one <see cref="ICatalogHabitStore.ListPublishedAsync"/>. Each part equals what
+    /// <see cref="GetBandsAsync"/>, <see cref="GetBandSummaryAsync"/> and <see cref="GetCatalogHabitPerformanceListAsync"/>
+    /// give at the same time.
+    /// </summary>
+    public async Task<CommunityResult> GetCommunityAsync(CancellationToken cancellationToken)
+    {
+        var figures = await ReadFiguresAsync(cancellationToken).ConfigureAwait(false);
+        var habits = await _catalog.ListPublishedAsync(cancellationToken).ConfigureAwait(false);
+        return CommunityResult.Found(new CommunityView(
+            BandsOf(figures), SummaryOf(figures), PerformanceListOf(figures, habits)));
+    }
+
+    /// <summary>
     /// The one computation of every community view (research R-05): the clock read once, one
     /// <see cref="ICommunityStore.ReadParticipantsAsync"/> from <see cref="Rolling30DayWindow.RecordsFrom"/> of the
     /// read's UTC date, every participant's goals through <see cref="CountedResults.Of"/> into one

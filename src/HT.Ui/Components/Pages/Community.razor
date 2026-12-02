@@ -1,0 +1,95 @@
+@page "/community"
+@using HT.Application.Community
+@using HT.Domain.Accounts
+@using HT.Ui.Account
+@using HT.Ui.Components.Community
+@inject CommunityService CommunityService
+@inject ActingUserAccessor ActingUsers
+@* design/pages/PageCommunity, "Slice 9 state" (HP-002, HP-007, HP-008, US4-AS4, US4-AS5; contracts/host.md "Community
+   page"). Static, for every audience: anonymous visitors, registered users and administrators. One
+   CommunityService.GetCommunityAsync per render, the same for every audience (FR-011), plus GetParticipationAsync for a
+   registered user, for the Notice only. In order: the head; the CommunityNotice (none for an administrator); a
+   two-column grid with the card "Consistency Bands" ("{n} participants · names in alphabetical order" and the BandList
+   island, given the four BandViews as parameters, research R-09) and the card "How bands work" with its four rules;
+   the section "Catalog habit performance" with its sentence and a DataTable (Catalog habit, Band, Contributors, one row
+   per Published habit in the view's name order), or "No catalog habits yet." in a card in place of the table. The
+   design preview's inline spacing is given by ht-stack. Every text comes from the views or CommunityTexts (HP-006);
+   the page computes no band, qualification or minimum: whether a row has a band is the view's IsSufficient. *@
+<PageTitle>@CommunityTexts.CommunityHeading · Habit Tracker</PageTitle>
+
+@if (_community is { } community)
+{
+    <div class="ht-container">
+        <div class="ht-page-head"><div><h1>@CommunityTexts.CommunityHeading</h1><span class="ht-muted">@CommunityTexts.CommunitySubline</span></div></div>
+        <div class="ht-stack">
+            <CommunityNotice Audience="_audience" Participation="_participation" />
+            <div class="ht-grid-2">
+                <section class="ht-card">
+                    <h2 class="ht-card__title">@CommunityTexts.ConsistencyBandsTitle</h2>
+                    <p class="ht-card__sub">@community.Bands.ParticipantsText</p>
+                    <BandList Bands="community.Bands.Bands" />
+                </section>
+                <aside class="ht-card">
+                    <h2 class="ht-card__title">@CommunityTexts.HowBandsWorkTitle</h2>
+                    @foreach (var rule in CommunityTexts.HowBandsWorkRules)
+                    {
+                        <div class="ht-goal">@rule</div>
+                    }
+                </aside>
+            </div>
+        </div>
+        <section class="ht-section">
+            <div class="ht-section__head"><h2>@CommunityTexts.CatalogHabitPerformanceTitle</h2></div>
+            <div class="ht-stack">
+                <p class="ht-muted">@CommunityTexts.PerformanceSentence</p>
+                @if (community.Performance.Count == 0)
+                {
+                    <div class="ht-card"><p class="ht-card__sub">@CommunityTexts.NoCatalogHabitsYet</p></div>
+                }
+                else
+                {
+                    <DataTable Columns="Columns" Label="@CommunityTexts.CatalogHabitPerformanceTitle">
+                        @foreach (var entry in community.Performance)
+                        {
+                            <tr @key="entry.Habit">
+                                <td><b>@entry.HabitName</b></td>
+                                @if (entry.IsSufficient)
+                                {
+                                    <td><span class="ht-num">@entry.BandText</span></td>
+                                }
+                                else
+                                {
+                                    <td><span class="ht-muted">@entry.BandText</span></td>
+                                }
+                                <td>@entry.ContributorsText</td>
+                            </tr>
+                        }
+                    </DataTable>
+                }
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    private static readonly IReadOnlyList<string> Columns =
+        [CommunityTexts.CatalogHabitColumn, CommunityTexts.BandColumn, CommunityTexts.ContributorsColumn];
+
+    private CommunityView? _community;
+    private Role? _audience;
+    private ParticipationView? _participation;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actingUser = await ActingUsers.GetAsync();
+        _audience = actingUser.IsAnonymous ? null : actingUser.Role;
+        if (_audience == Role.RegisteredUser)
+        {
+            // The Notice only: a refusal (the account is gone) gives no view and so no Notice.
+            var participation = await CommunityService.GetParticipationAsync(actingUser, CancellationToken.None);
+            _participation = participation.Outcome == ParticipationReadOutcome.Found ? participation.Participation : null;
+        }
+
+        _community = (await CommunityService.GetCommunityAsync(CancellationToken.None)).Community;
+    }
+}

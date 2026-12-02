@@ -27,3 +27,9 @@ In order:
 4. The section "Catalog habit performance": the sentence "Combined results of participants with goals based on each catalog habit. Shown only with 5 or more contributors." (`ht-muted`), then a DataTable (`table.ht-table`, `aria-label="Catalog habit performance"`) with the headers Catalog habit, Band, Contributors (`th scope="col"`). One row per Published catalog habit in name order [D-7]: the name in bold, the band in a `.ht-num` and "{n} contributors" from 5 contributors; "Insufficient community data" (`ht-muted`) and "fewer than 5" below. A habit with no contributor and one with 1 to 4 give the same row. With no Published catalog habit, a Card with "No catalog habits yet." (`ht-card__sub`) replaces the table.
 
 Every text comes from `CommunityTexts` (HP-006). The page reads the community once per render (`GetCommunityAsync`), plus the acting user's participation for a registered user, and computes no band, qualification or minimum (HP-008). No percentage, result count, streak, email or goal of any participant appears.
+
+Settled in the build (T061, T062):
+
+- The Notice is `CommunityNotice` (`Components/Community`), given the role (none for an anonymous visitor) and the registered user's `ParticipationView`. A registered user whose participation read is refused (the account is gone after sign-in) has no view and gets no Notice, as an administrator.
+- The preview's inline spacing is not copied: the Notice and the two-column grid sit in an `ht-stack`, and the performance section's sentence (`p.ht-muted`) and its table or "No catalog habits yet." card sit in another, so the page uses only `design/` tokens and `ht-` classes.
+- A row's band cell is `.ht-num` when the view's `IsSufficient` is true and `.ht-muted` otherwise; the texts are the view's `BandText` and `ContributorsText`.

@@ -1,20 +1,26 @@
 @page "/"
 @using HT.Application.Accounts
+@using HT.Application.Community
 @using HT.Application.Goals
 @using HT.Application.Habits
 @using HT.Application.Reports
 @using HT.Domain.Accounts
 @using HT.Ui.Account
+@using HT.Ui.Components.Community
 @using HT.Ui.Components.Goals
 @using HT.Ui.Components.Reports
 @using Microsoft.AspNetCore.Components.Authorization
 @inject CatalogService Catalog
 @inject ReportService Reports
 @inject ProfileService Profiles
+@inject CommunityService CommunityService
 @inject ActingUserAccessor ActingUsers
 @* One address for both Homes (HP-009). Static: the services are injected directly. The visitor Home: the hero,
    "How it works" and "Popular in the catalog" with the wording of design/pages/PageHomeVisitor, slice 2 state
-   (HP-012, ADR 0008), and in the hero slice 6's ExampleGoalCard, with or without Published habits (HP-004, D-3). *@
+   (HP-012, ADR 0008), and in the hero slice 6's ExampleGoalCard, with or without Published habits (HP-004, D-3).
+   Slice 9 (HP-004, US4-AS6, design/pages/PageHomeVisitor "Slice 9 state"): the last section "Community", after
+   "Popular in the catalog", with "Open Consistency Bands →" (/community) and the BandSummary from
+   CommunityService.GetBandSummaryAsync, shown also with no participant ("0 participants" each). *@
 <PageTitle>Habit Tracker</PageTitle>
 
 <AuthorizeView>
@@ -99,6 +105,13 @@
                     </div>
                 </section>
             }
+            @if (_bandSummary is { } bandSummary)
+            {
+                <section class="ht-section">
+                    <div class="ht-section__head"><h2>@CommunityTexts.CommunityHeading</h2><a href="/community">@CommunityTexts.OpenConsistencyBands</a></div>
+                    <BandSummary Summary="bandSummary" />
+                </section>
+            }
         </div>
     </NotAuthorized>
 </AuthorizeView>
@@ -107,6 +120,7 @@
     private HomePreviewResult? _preview;
     private DashboardResult? _dashboard;
     private HomeHeadingResult? _heading;
+    private BandSummaryView? _bandSummary;
 
     /// <summary>The dashboard's goals that are not paused, in its order: the "Active goals" card (slice 7 HP-005, FR-019).</summary>
     private static IReadOnlyList<DashboardGoal> ActiveGoals(Dashboard dashboard) =>
@@ -121,6 +135,7 @@
         if (user?.Identity?.IsAuthenticated != true)
         {
             _preview = await Catalog.GetHomePreviewAsync(CancellationToken.None);
+            _bandSummary = (await CommunityService.GetBandSummaryAsync(CancellationToken.None)).Summary;
         }
         else
         {

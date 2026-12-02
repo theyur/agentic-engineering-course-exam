@@ -4,7 +4,7 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @inject NavigationManager Navigation
 @using HT.Domain.Accounts
-@* design/components/TopNav and MobileNav, slice 4 (HP-009): "Catalog" for every audience, "Admin" for
+@* design/components/TopNav and MobileNav, slice 4 (HP-009) and slice 9 (HP-001): "Catalog" and "Community" for every audience, "Admin" for
    administrators, and "Goals" and "+ New goal" for registered users only (FR-021); no links of later slices
    (ADR 0008). The only interactive component: it
    holds the state of the avatar menu and the narrow-screen menu. Each closes on Esc, on a click outside (the
@@ -17,6 +17,7 @@
             {
                 <nav class="ht-nav__links" aria-label="Main">
                     <a href="/catalog" aria-current="@CatalogCurrent" @onclick="ChooseItemAsync">Catalog</a>
+                    <a href="/community" aria-current="@CommunityCurrent" @onclick="ChooseItemAsync">Community</a>
                 </nav>
                 <div class="ht-nav__end">
                     <a class="ht-btn ht-btn--ghost ht-hide-sm" href="/sign-in">Sign in</a>
@@ -33,6 +34,7 @@
                         <a href="/goals" aria-current="@GoalsCurrent" @onclick="ChooseItemAsync">Goals</a>
                     }
                     <a href="/catalog" aria-current="@CatalogCurrent" @onclick="ChooseItemAsync">Catalog</a>
+                    <a href="/community" aria-current="@CommunityCurrent" @onclick="ChooseItemAsync">Community</a>
                     @if (_isAdministrator)
                     {
                         <a href="/admin" aria-current="@AdminCurrent" @onclick="ChooseItemAsync">Admin</a>
@@ -67,6 +69,7 @@
             @if (_email is null)
             {
                 <a href="/catalog" aria-current="@CatalogCurrent" @onclick="ChooseItemAsync"><HtIcon Name="layout-grid" />Catalog</a>
+                <a href="/community" aria-current="@CommunityCurrent" @onclick="ChooseItemAsync"><HtIcon Name="users" />Community</a>
                 <a href="/sign-in" @onclick="ChooseItemAsync">Sign in</a>
                 <a href="/register" @onclick="ChooseItemAsync">Register</a>
             }
@@ -78,6 +81,7 @@
                     <a href="/goals" aria-current="@GoalsCurrent" @onclick="ChooseItemAsync"><HtIcon Name="flag" />Goals</a>
                 }
                 <a href="/catalog" aria-current="@CatalogCurrent" @onclick="ChooseItemAsync"><HtIcon Name="layout-grid" />Catalog</a>
+                <a href="/community" aria-current="@CommunityCurrent" @onclick="ChooseItemAsync"><HtIcon Name="users" />Community</a>
                 @if (_isAdministrator)
                 {
                     <a href="/admin" aria-current="@AdminCurrent" @onclick="ChooseItemAsync"><HtIcon Name="shield" />Admin</a>
@@ -141,6 +145,9 @@
 
     // The catalog pages: the public catalog, a habit's details, and "My custom habits" with the custom habit form.
     private string? CatalogCurrent => IsIn("catalog") || IsIn("custom-habits") ? "page" : null;
+
+    // The Community page and its sub-paths (slice 9 HP-001).
+    private string? CommunityCurrent => IsIn("community") ? "page" : null;
 
     // The Admin page and the administrator's catalog habit form.
     private string? AdminCurrent => IsIn("admin") ? "page" : null;
