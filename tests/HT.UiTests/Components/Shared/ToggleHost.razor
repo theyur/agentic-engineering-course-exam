@@ -1,0 +1,26 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using HT.Ui.Components.Shared
+@* Hosts a Toggle inside a static SSR EditForm, as ParticipationForm does (slice 9). *@
+<EditForm Model="Input" method="post" FormName="toggle-host">
+    <Toggle Id="takes-part" Label="Take part" Help="@Help" @bind-Value="Input.TakesPart" />
+</EditForm>
+
+@code {
+    [Parameter]
+    public string? Help { get; set; }
+
+    [Parameter]
+    public bool Value { get; set; }
+
+    private ToggleInput Input { get; set; } = new();
+
+    protected override void OnParametersSet() => Input.TakesPart = Value;
+
+    /// <summary>The value the Toggle holds now.</summary>
+    public bool Current => Input.TakesPart;
+
+    private sealed class ToggleInput
+    {
+        public bool TakesPart { get; set; }
+    }
+}

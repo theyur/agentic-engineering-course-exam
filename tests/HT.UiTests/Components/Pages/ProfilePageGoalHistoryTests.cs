@@ -108,7 +108,7 @@ public sealed class ProfilePageGoalHistoryTests : BunitContext
         var cut = RenderAt("/profile?tab=history");
 
         Assert.Equal(
-            [("Account", "/profile", null), ("Goal history", "/profile?tab=history", "page"), ("Custom habits", "/profile?tab=custom-habits", null)],
+            [("Account", "/profile", null), ("Community", "/profile?tab=community", null), ("Goal history", "/profile?tab=history", "page"), ("Custom habits", "/profile?tab=custom-habits", null)],
             TabsOf(cut));
         var table = cut.Find(".ht-tabs + .ht-table-wrap > table.ht-table");
         Assert.Equal("Goal history", table.GetAttribute("aria-label"));
@@ -127,7 +127,10 @@ public sealed class ProfilePageGoalHistoryTests : BunitContext
             }));
         Assert.All(table.QuerySelectorAll("tbody tr"), row => Assert.Equal(["ht-muted"], row.QuerySelectorAll("td")[4].ClassList));
         Assert.Empty(cut.FindAll("h2.ht-card__title"));
-        Assert.DoesNotContain("Community", cut.Markup, StringComparison.Ordinal);
+        // Slice 9 (T045, changed on purpose): "Community" is now a tab; its content is not on the Goal history tab.
+        Assert.Single(cut.FindAll("a.ht-tab"), a => a.TextContent == "Community");
+        Assert.DoesNotContain("What others can see", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Take part in community comparison", cut.Markup, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -149,7 +152,7 @@ public sealed class ProfilePageGoalHistoryTests : BunitContext
         var cut = RenderAt("/profile");
 
         Assert.Equal(
-            [("Account", "/profile", "page"), ("Goal history", "/profile?tab=history", null), ("Custom habits", "/profile?tab=custom-habits", null)],
+            [("Account", "/profile", "page"), ("Community", "/profile?tab=community", null), ("Goal history", "/profile?tab=history", null), ("Custom habits", "/profile?tab=custom-habits", null)],
             TabsOf(cut));
         Assert.Equal("Account", cut.Find("h2.ht-card__title").TextContent);
         Assert.Empty(cut.FindAll("table"));

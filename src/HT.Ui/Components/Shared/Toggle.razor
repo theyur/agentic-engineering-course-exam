@@ -1,0 +1,47 @@
+@using System.Diagnostics.CodeAnalysis
+@inherits InputBase<bool>
+@* design/components/Toggle, "Slice 9 state (form variant)": a native checkbox with role="switch" and class="ht-toggle",
+   bound to a bool of an EditForm, so it posts its value (name, value="true") with a static SSR form and needs no
+   script. Its visible label names the input (for), and its help is read through aria-describedby. On by :checked, the
+   focus ring by :focus-visible (css/ht-components.css). The state is never shown by colour alone: the knob moves, and
+   role="switch" gives the on/off state to assistive technology. *@
+<div class="ht-toggle-field">
+    <div class="ht-toggle-field__text">
+        <label class="ht-field__label" for="@Id">@Label</label>
+        @if (Help is not null)
+        {
+            <span class="ht-field__help" id="@HelpId">@Help</span>
+        }
+    </div>
+    <input type="checkbox"
+           role="switch"
+           class="ht-toggle"
+           id="@Id"
+           name="@NameAttributeValue"
+           value="true"
+           checked="@CurrentValue"
+           aria-describedby="@(Help is null ? null : HelpId)"
+           @onchange="Changed" />
+</div>
+
+@code {
+    /// <summary>The input's id; the help gets an id derived from it.</summary>
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>The visible label.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>What turning it on or off means.</summary>
+    [Parameter]
+    public string? Help { get; set; }
+
+    private string HelpId => Id + "-help";
+
+    private void Changed(ChangeEventArgs change) => CurrentValue = change.Value is true || (change.Value is string text && bool.TryParse(text, out var on) && on);
+
+    /// <summary>A checkbox has no text value; the form binds the posted value to the model directly.</summary>
+    protected override bool TryParseValueFromString(string? value, out bool result, [NotNullWhen(false)] out string? validationErrorMessage) =>
+        throw new NotSupportedException("The Toggle binds its value from the checkbox's checked state.");
+}

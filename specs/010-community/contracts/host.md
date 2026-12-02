@@ -71,6 +71,21 @@ One `GetCommunityAsync` call per render, plus `GetParticipationAsync` for a regi
 - Right card, "What others can see": "Your public name in one Consistency Band", "An anonymous share in catalog habit
   statistics", "Never: your goals, records, notes or custom habits". Then "Your band now" with the band, or "Not in a
   band yet", or "You do not take part." while off.
+- Settled in the build (T042 to T044):
+  - `Toggle.razor` (`Components/Shared`) derives from `InputBase<bool>` and writes the native input itself, so it posts
+    `name="Input.TakesPart"` with `value="true"` as the design markup has it (the framework's `InputCheckbox` writes
+    `value="True"`). Unchecked, it posts nothing and the form reads "off".
+  - `TextField` gains the parameter `KeepsHelp` (default false, so every earlier form is unchanged). With it, a refusal
+    is shown after the help, not in place of it, and `aria-describedby` names the help's id, then the error's
+    (`community-name-help community-name-error`), as the design's refusal states show.
+  - `ParticipationForm` takes `ActingUser`, `Participation` (the page's `ParticipationView`) and `OnSaved`; after a save
+    the page reads the participation again, so the form and the right card show the stored values. A not-signed-in
+    refusal goes to `/sign-in?returnUrl=%2Fprofile%3Ftab%3Dcommunity`. `NotForAdministrators` (never reachable, since
+    an administrator's Profile has no form) would show under the field.
+  - The right card's three lines are written whole from `CommunityTexts.WhatOthersCanSeeLines`, without the bold first
+    words of the design preview (`<b>Your public name</b> …`): the texts are one constant per line and the page builds
+    no text (HP-006). In a band the last line is `div.ht-goal.ht-inline` with the `.ht-muted` label, a spacer and the
+    `.ht-num` band; in no band the label and the sentence in a `p.ht-card__sub`; while off only the `.ht-muted` line.
 
 ## Visitor Home (`design/pages/PageHomeVisitor`, slice-9 state; HP-004)
 

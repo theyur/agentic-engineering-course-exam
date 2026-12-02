@@ -252,6 +252,7 @@ public sealed partial class ProfilePageTests(HostFixture host)
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Contains("<nav class=\"ht-tabs\" aria-label=\"Profile sections\">"
             + "<a class=\"ht-tab\" href=\"/profile\" aria-current=\"page\">Account</a>"
+            + "<a class=\"ht-tab\" href=\"/profile?tab=community\">Community</a>"
             + "<a class=\"ht-tab\" href=\"/profile?tab=history\">Goal history</a>"
             + "<a class=\"ht-tab\" href=\"/profile?tab=custom-habits\">Custom habits</a></nav>", html, StringComparison.Ordinal);
         AssertEmailRow(html, "tabs.profile@example.com");
@@ -306,6 +307,7 @@ public sealed partial class ProfilePageTests(HostFixture host)
     [InlineData("/profile")]
     [InlineData("/profile?tab=custom-habits")]
     [InlineData("/profile?tab=history")]
+    [InlineData("/profile?tab=community")]
     public async Task HP_008_an_administrators_Profile_stays_Account_only_without_Tabs(string path)
     {
         var email = $"admin.profile.{Guid.NewGuid():N}@example.com";
@@ -324,6 +326,10 @@ public sealed partial class ProfilePageTests(HostFixture host)
         // Slice 8 (HP-006, FR-023): no Goal history, also for ?tab=history.
         Assert.DoesNotContain("Goal history", html, StringComparison.Ordinal);
         Assert.DoesNotContain("No ended goals yet.", html, StringComparison.Ordinal);
+        // Slice 9 (HP-003, T046): no Community tab or content, also for ?tab=community.
+        Assert.DoesNotContain("href=\"/profile?tab=community\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Take part in community comparison", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("What others can see", html, StringComparison.Ordinal);
     }
 
     // ---- slice 8: the Goal history tab (HP-006, US4-AS7, T099) ----
@@ -363,6 +369,7 @@ public sealed partial class ProfilePageTests(HostFixture host)
             var text = WebUtility.HtmlDecode(html);
             Assert.Contains("<nav class=\"ht-tabs\" aria-label=\"Profile sections\">"
                 + "<a class=\"ht-tab\" href=\"/profile\">Account</a>"
+                + "<a class=\"ht-tab\" href=\"/profile?tab=community\">Community</a>"
                 + "<a class=\"ht-tab\" href=\"/profile?tab=history\" aria-current=\"page\">Goal history</a>"
                 + "<a class=\"ht-tab\" href=\"/profile?tab=custom-habits\">Custom habits</a></nav>", text, StringComparison.Ordinal);
             Assert.Contains("<table class=\"ht-table\" aria-label=\"Goal history\">", text, StringComparison.Ordinal);
@@ -380,7 +387,9 @@ public sealed partial class ProfilePageTests(HostFixture host)
             Assert.True(first >= 0, "Row A is in the table.");
             Assert.True(flat.IndexOf(rowB, StringComparison.Ordinal) > first, "Row B comes after row A.");
             Assert.DoesNotContain("Change password", text, StringComparison.Ordinal);
-            Assert.DoesNotContain("Community", text, StringComparison.Ordinal);
+            // Slice 9 (T046, changed on purpose): "Community" is now a tab; its content is not on the Goal history tab.
+            Assert.DoesNotContain("What others can see", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("Take part in community comparison", text, StringComparison.Ordinal);
         }
     }
 

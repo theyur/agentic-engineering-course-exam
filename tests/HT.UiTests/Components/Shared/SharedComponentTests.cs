@@ -38,6 +38,34 @@ public sealed class SharedComponentTests : BunitContext
         Assert.Empty(cut.FindAll(".ht-field__help"));
     }
 
+    [Fact]
+    public void TextField_that_keeps_its_help_adds_the_error_after_it_and_both_to_aria_describedby()
+    {
+        // Slice 9 (design/pages/PageProfile, slice 9 state): the error's id is added after the help's.
+        var cut = Render<TextFieldHost>(p => p
+            .Add(x => x.Help, "Shown in Consistency Bands.")
+            .Add(x => x.Error, "Enter a public display name.")
+            .Add(x => x.KeepsHelp, true));
+
+        var input = cut.Find("input#email");
+        Assert.Equal("email-help email-error", input.GetAttribute("aria-describedby"));
+        Assert.Equal("true", input.GetAttribute("aria-invalid"));
+        Assert.Equal(
+            [("ht-field__help", "Shown in Consistency Bands."), ("ht-field__error", "Enter a public display name.")],
+            cut.FindAll("label.ht-field > span[id]").Select(s => (s.ClassName!, s.TextContent)));
+    }
+
+    [Fact]
+    public void TextField_that_keeps_its_help_has_only_the_help_without_an_error()
+    {
+        var cut = Render<TextFieldHost>(p => p
+            .Add(x => x.Help, "Shown in Consistency Bands.")
+            .Add(x => x.KeepsHelp, true));
+
+        Assert.Equal("email-help", cut.Find("input#email").GetAttribute("aria-describedby"));
+        Assert.Empty(cut.FindAll(".ht-field__error"));
+    }
+
     [Theory]
     [InlineData("ana@example.com", "A")]
     [InlineData("yuri@example.com", "Y")]

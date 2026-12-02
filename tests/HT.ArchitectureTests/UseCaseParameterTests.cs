@@ -166,6 +166,43 @@ public sealed class UseCaseParameterTests
         Assert.False(Takes(consentScopedRead, typeof(AccountId)));
     }
 
+    [Fact]
+    public void The_participation_members_of_CommunityService_take_the_acting_user_first_and_the_cancellation_token_last()
+    {
+        // Slice 9 (T038, FR-005, contracts/application-api.md "CommunityService"): reading and saving one's own
+        // participation are async, the acting user first and the token last.
+        string[] participation = [nameof(CommunityService.GetParticipationAsync), nameof(CommunityService.SaveParticipationAsync)];
+        var methods = PublicMethods(typeof(CommunityService)).Where(m => participation.Contains(m.Name)).ToList();
+        Assert.Equal(participation.Order(StringComparer.Ordinal), methods.Select(m => m.Name).Order(StringComparer.Ordinal));
+
+        var offenders = methods
+            .Where(m => m.GetParameters() is not [{ } first, .., { } last]
+                || first.ParameterType != typeof(ActingUser)
+                || last.ParameterType != typeof(CancellationToken)
+                || !typeof(Task).IsAssignableFrom(m.ReturnType))
+            .Select(m => m.Name)
+            .ToList();
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void No_public_member_of_CommunityService_takes_an_account_identifier()
+    {
+        // Slice 9 (T038, FR-005, D-8): the participation members act on the acting user's own account only, and the view
+        // members take no acting user at all; no member takes an AccountId, for any role. The constructors are checked
+        // too.
+        var methods = PublicMethods(typeof(CommunityService)).Cast<MethodBase>()
+            .Concat(typeof(CommunityService).GetConstructors())
+            .ToList();
+        Assert.NotEmpty(methods);
+
+        var offenders = methods
+            .Where(m => m.GetParameters().Any(p => p.ParameterType == typeof(AccountId) || Nullable.GetUnderlyingType(p.ParameterType) == typeof(AccountId)))
+            .Select(m => m.Name)
+            .ToList();
+        Assert.Empty(offenders);
+    }
+
     [Theory]
     [MemberData(nameof(SignedInServices))]
     public void Every_public_method_takes_the_acting_user_first_and_no_account_identifier(Type service)

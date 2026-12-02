@@ -156,6 +156,7 @@ public sealed class PublicSurfaceTests
     [InlineData("HT.Application.Community", "BandSummaryResult")]
     [InlineData("HT.Application.Community", "CatalogHabitPerformanceListResult")]
     [InlineData("HT.Application.Community", "CommunityResult")]
+    [InlineData("HT.Application.Community", "CommunityService")]
     public void TheNewRecordingTypesHaveNoNodaTimeTypeInTheirSignatures(string ns, string typeName)
     {
         var types = new[] { ArchitectureModel.Domain, ArchitectureModel.Application }
