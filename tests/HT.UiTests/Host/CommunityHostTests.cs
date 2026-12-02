@@ -242,7 +242,7 @@ public sealed partial class CommunityHostTests(HostFixture host)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
-    [GeneratedRegex(@">s+<")]
+    [GeneratedRegex(@">\s+<")]
     private static partial Regex BetweenTagsPattern();
 
     [GeneratedRegex("<!--.*?-->", RegexOptions.Singleline)]
