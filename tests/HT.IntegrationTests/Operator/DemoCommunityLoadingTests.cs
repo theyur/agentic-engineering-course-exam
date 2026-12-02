@@ -53,6 +53,15 @@ public sealed class DemoCommunityLoadingTests(SeedDatabaseFixture database)
         DemoGoalChangeService.DemoEmail,
     ];
 
+    /// <summary>The bands the loaded demo community shows: each band's label with its members' public display names, in order.</summary>
+    private static readonly (string Label, string[] Names)[] ExpectedBands =
+    [
+        ("90%+", ["Demo Ada", "Demo Ben"]),
+        ("70%+", ["Demo Cleo", "Demo Dan"]),
+        ("50%+", ["Demo Eva"]),
+        ("Below 50%", ["Demo Finn"]),
+    ];
+
     private static CancellationToken None => CancellationToken.None;
 
     /// <summary>The seven weekdays of the week of Monday 23 November 2026, at 10:00 UTC.</summary>
@@ -85,12 +94,7 @@ public sealed class DemoCommunityLoadingTests(SeedDatabaseFixture database)
 
         var bands = (await WithAsync<CommunityService, CommunityBandsResult>(services, s => s.GetBandsAsync(None))).Bands;
         Assert.Equal(
-            [
-                ("90%+", new[] { "Demo Ada", "Demo Ben" }),
-                ("70%+", new[] { "Demo Cleo", "Demo Dan" }),
-                ("50%+", new[] { "Demo Eva" }),
-                ("Below 50%", new[] { "Demo Finn" }),
-            ],
+            ExpectedBands,
             bands.Bands.Select(b => (b.Label, b.Names.ToArray())));
         Assert.Equal(6, bands.Participants);
 

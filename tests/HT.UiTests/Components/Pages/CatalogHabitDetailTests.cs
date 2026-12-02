@@ -191,7 +191,7 @@ public sealed class CatalogHabitDetailTests : BunitContext
         Assert.Equal(["Walking, 3 times a week"], cut.FindAll(".ht-goal__name").Select(a => a.TextContent));
     }
 
-    public static TheoryData<string?> Audiences => new() { (string?)null, "RegisteredUser", "Administrator" };
+    public static TheoryData<string?> Audiences => new() { null, "RegisteredUser", "Administrator" };
 
     [Theory]
     [MemberData(nameof(Audiences))]

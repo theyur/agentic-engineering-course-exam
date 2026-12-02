@@ -119,7 +119,7 @@ public sealed class CatalogHabitDetailHostTests(HostFixture host)
         await Arranged.WaitAsync();
         try
         {
-            return _walking ??= await host.ArrangeCatalogHabitAsync(Definition("Ui-De Walking"), CatalogHabitState.Published);
+            return _walking ??= await host.ArrangeCatalogHabitAsync(Definition("Ui-De Walking"));
         }
         finally
         {

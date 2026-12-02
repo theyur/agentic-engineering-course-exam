@@ -176,7 +176,7 @@ public sealed class ParticipationWorkflowTests(DatabaseFixture database)
         Assert.True(Email.TryParse(email, out var parsed));
         await using var scope = services.CreateAsyncScope();
         var created = await scope.ServiceProvider.GetRequiredService<IAccountStore>()
-            .CreateAsync(parsed, Role.Administrator, HabitAccounts.Password, HT.IntegrationTests.Accounts.TestProfiles.Utc, None);
+            .CreateAsync(parsed, Role.Administrator, HabitAccounts.Password, Accounts.TestProfiles.Utc, None);
         var account = created.Account ?? throw new InvalidOperationException("The test email is taken.");
         return ActingUser.ForAccount(account.Id, account.Role);
     }

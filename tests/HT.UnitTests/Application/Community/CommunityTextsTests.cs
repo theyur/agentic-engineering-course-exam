@@ -1,7 +1,6 @@
 using HT.Application.Community;
 using HT.Application.Habits;
 using HT.Domain.Community;
-using Xunit;
 
 namespace HT.UnitTests.Application.Community;
 

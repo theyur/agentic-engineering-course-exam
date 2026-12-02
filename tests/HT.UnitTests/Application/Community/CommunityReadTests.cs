@@ -36,7 +36,7 @@ public sealed class CommunityReadTests
         _world.TenCounted(_world.NonParticipant("s9-community-outsider@example.com"), 10);
     }
 
-    private async Task<CommunityView> ReadAsync(CommunityService service)
+    private static async Task<CommunityView> ReadAsync(CommunityService service)
     {
         var result = await service.GetCommunityAsync(CancellationToken.None);
         Assert.Equal(CommunityViewOutcome.Found, result.Outcome);

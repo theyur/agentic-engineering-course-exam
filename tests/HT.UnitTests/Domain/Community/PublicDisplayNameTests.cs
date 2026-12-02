@@ -168,4 +168,21 @@ public class PublicDisplayNameTests
         Assert.Null(CommunityParticipation.None.Name);
         Assert.Equal(new CommunityParticipation(false, null), CommunityParticipation.None);
     }
+
+    [Fact]
+    public void The_hash_code_is_the_ordinal_hash_code_of_the_key()
+    {
+        var name = Name("Anna K.");
+
+        Assert.Equal(StringComparer.Ordinal.GetHashCode("ANNA K."), name.GetHashCode());
+    }
+
+    [Fact]
+    public void The_default_name_has_hash_code_0_and_an_empty_text()
+    {
+        var name = default(PublicDisplayName);
+
+        Assert.Equal(0, name.GetHashCode());
+        Assert.Equal(string.Empty, name.ToString());
+    }
 }

@@ -1,7 +1,6 @@
 using HT.Application.Community;
 using HT.Domain.Community;
 using HT.Domain.Habits;
-using Xunit;
 
 namespace HT.UnitTests.Application.Community;
 
@@ -61,9 +60,61 @@ public sealed class CommunityViewEqualityTests
     {
         Assert.NotSame(first, second);
         Assert.Equal(first, second);
-        Assert.True(first.Equals((object)second));
+        Assert.True(first.Equals(second));
         Assert.Equal(first.GetHashCode(), second.GetHashCode());
     }
+
+    /// <summary>
+    /// A view changed in one part is unequal and hashes differently. Two different views could share a hash code by
+    /// chance, but for these fixed values (one process, one hash seed) a shared code means that part is not hashed.
+    /// </summary>
+    private static void AssertUnequalWithOtherHash<T>(T first, params T[] changed)
+        where T : class
+    {
+        foreach (var other in changed)
+        {
+            Assert.NotEqual(first, other);
+            Assert.NotEqual(first.GetHashCode(), other.GetHashCode());
+        }
+    }
+
+    [Fact]
+    public void BandViewsChangedInAnyOneFieldAreUnequalAndHashDifferently()
+    {
+        var band = Band(ConsistencyBand.NinetyPlus, "Anna K.", "Bohdan");
+
+        AssertUnequalWithOtherHash(
+            band,
+            band with { Band = ConsistencyBand.SeventyPlus },
+            band with { Label = CommunityTexts.BandLabel(ConsistencyBand.SeventyPlus) },
+            band with { Names = ["Anna K.", "Chen W."] },
+            band with { Count = 3 },
+            band with { CountText = CommunityTexts.Participants(3) });
+    }
+
+    [Fact]
+    public void CommunityBandsViewsChangedInAnyOnePartAreUnequalAndHashDifferently()
+    {
+        var bands = Bands(FourBands());
+
+        AssertUnequalWithOtherHash(
+            bands,
+            Bands(FourBands("Olga")),
+            bands with { Participants = 5 },
+            bands with { ParticipantsText = CommunityTexts.ParticipantsInAlphabeticalOrder(5) });
+    }
+
+    [Fact]
+    public void BandSummaryViewsWithAChangedCountHashDifferently() =>
+        AssertUnequalWithOtherHash(new BandSummaryView(FourCounts()), new BandSummaryView(FourCounts(first: 3)));
+
+    [Fact]
+    public void CommunityViewsChangedInAnyOnePartAreUnequalAndHashDifferently() =>
+        AssertUnequalWithOtherHash(
+            Community(),
+            Community(bands: FourBands("Olga")),
+            Community(counts: FourCounts(first: 3)),
+            Community(performance: Performance(yogaContributors: 6)));
 
     [Fact]
     public void BandViewsWithEqualDistinctNameListsAreEqual() =>

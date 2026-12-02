@@ -61,7 +61,8 @@ public static class ConsistencyBands
             }
 
             var counted = new BigInteger(consistency.Counted);
-            common = common / BigInteger.GreatestCommonDivisor(common, counted) * counted;
+            // Stryker disable once Arithmetic : any common multiple of the counted values gives the same exact mean, and BigInteger cannot overflow, so common * gcd * counted gives the same band
+            common =common / BigInteger.GreatestCommonDivisor(common, counted) * counted;
         }
 
         var sum = BigInteger.Zero;

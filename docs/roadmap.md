@@ -1,6 +1,6 @@
 ---
 status: living
-updated_at: "2026-11-28"
+updated_at: "2026-12-02"
 ---
 
 # Roadmap — Habit Tracker

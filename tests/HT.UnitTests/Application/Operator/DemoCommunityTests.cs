@@ -25,7 +25,16 @@ public sealed class DemoCommunityTests
         DayOfWeek.Saturday, DayOfWeek.Sunday,
     ];
 
-    private static readonly Dictionary<string, HabitId> Habits = new(StringComparer.Ordinal)
+    /// <summary>FR-031's bands at any run time: each band with its members' public display names, in order.</summary>
+    private static readonly (ConsistencyBand Band, string[] Names)[] ExpectedBands =
+    [
+        (ConsistencyBand.NinetyPlus, ["Demo Ada", "Demo Ben"]),
+        (ConsistencyBand.SeventyPlus, ["Demo Cleo", "Demo Dan"]),
+        (ConsistencyBand.FiftyPlus, ["Demo Eva"]),
+        (ConsistencyBand.BelowFifty, ["Demo Finn"]),
+    ];
+
+    private static readonly Dictionary<string, HabitId> Habits =new(StringComparer.Ordinal)
     {
         ["Yoga"] = new HabitId(Guid.Parse("8d1c0000-0000-4000-8000-000000000001")),
         ["Reading"] = new HabitId(Guid.Parse("8d1c0000-0000-4000-8000-000000000002")),
@@ -152,12 +161,7 @@ public sealed class DemoCommunityTests
             ],
             participants.Select(p => (p.Name.Value, p.Results.Count(r => r.IsMet), p.Results.Count)));
         Assert.Equal(
-            [
-                (ConsistencyBand.NinetyPlus, new[] { "Demo Ada", "Demo Ben" }),
-                (ConsistencyBand.SeventyPlus, new[] { "Demo Cleo", "Demo Dan" }),
-                (ConsistencyBand.FiftyPlus, new[] { "Demo Eva" }),
-                (ConsistencyBand.BelowFifty, new[] { "Demo Finn" }),
-            ],
+            ExpectedBands,
             figures.Bands.Select(b => (b.Band, b.Names.Select(n => n.Value).ToArray())));
         Assert.Equal(6, figures.InABand);
         Assert.Null(CommunityFigures.BandOf(participants.Single(p => p.Name.Value == "Demo Gia")));

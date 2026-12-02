@@ -3,7 +3,6 @@ using HT.Application.Community;
 using HT.Domain.Accounts;
 using HT.Domain.Community;
 using HT.Domain.Exemptions;
-using HT.Domain.Records;
 using HT.Persistence.Goals;
 using HT.Persistence.Habits;
 using HT.Persistence.Identity;

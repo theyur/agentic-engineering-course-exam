@@ -1,4 +1,3 @@
-using HT.Application.Accounts;
 using HT.Application.Community;
 using HT.Domain.Accounts;
 using HT.Domain.Community;
@@ -237,7 +236,7 @@ public sealed class CatalogHabitPerformanceReadTests
         Assert.Empty(result.Performance);
     }
 
-    public static TheoryData<CatalogHabitState?> NotPublished => new() { (CatalogHabitState?)null, CatalogHabitState.Draft, CatalogHabitState.Unpublished };
+    public static TheoryData<CatalogHabitState?> NotPublished => new() { null, CatalogHabitState.Draft, CatalogHabitState.Unpublished };
 
     [Theory]
     [MemberData(nameof(NotPublished))]

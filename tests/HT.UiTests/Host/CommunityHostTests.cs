@@ -76,7 +76,7 @@ public sealed partial class CommunityHostTests(HostFixture host)
             var created = await scope.ServiceProvider.GetRequiredService<IDemoHistoryStore>().CreateDemoHistoryAccountAsync(
                 email, Password, new DemoAccountProfile(null, NamedTimeZone.Utc, host.Clock.GetUtcNow()), [goal], CancellationToken.None);
             Assert.Equal(CreateDemoAccountOutcome.Created, created);
-            var account = await scope.ServiceProvider.GetRequiredService<HT.Application.Accounts.IAccountStore>().FindByEmailAsync(email, CancellationToken.None);
+            var account = await scope.ServiceProvider.GetRequiredService<Application.Accounts.IAccountStore>().FindByEmailAsync(email, CancellationToken.None);
             Assert.NotNull(account);
             var saved = await scope.ServiceProvider.GetRequiredService<CommunityService>().SaveParticipationAsync(
                 ActingUser.ForAccount(account.Id, Role.RegisteredUser), true, name, CancellationToken.None);
