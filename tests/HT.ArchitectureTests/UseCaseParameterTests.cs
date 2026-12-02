@@ -1,5 +1,6 @@
 using System.Reflection;
 using HT.Application.Accounts;
+using HT.Application.Community;
 using HT.Application.Exemptions;
 using HT.Application.Goals;
 using HT.Application.Habits;
@@ -16,7 +17,8 @@ namespace HT.ArchitectureTests;
 /// public catalog takes no acting user, or the acting user first for its goal information (slice 4 research R-09);
 /// use cases for signed-in users take the acting user first and never an
 /// account identifier; the custom-habit port and the goal port take the owner first, and the record port the owner
-/// and then the goal (slice 5 research R-13).
+/// and then the goal (slice 5 research R-13). Slice 9: the community port takes the owner first, except its
+/// consent-scoped read, the named exception of ADR 0030.
 /// </summary>
 public sealed class UseCaseParameterTests
 {
@@ -134,6 +136,34 @@ public sealed class UseCaseParameterTests
             .Select(m => m.Name)
             .ToList();
         Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Every_method_of_the_community_port_takes_the_owner_first_except_the_consent_scoped_read()
+    {
+        // Slice 9 (ADR 0030, plan Constitution Check V): the three owner members act only on the given owner's row, so
+        // they take the owner first. ReadParticipantsAsync takes no owner: it is the named exception of ADR 0030, the one
+        // consent-scoped read across accounts, which the Application rules fence to CommunityService. No other member is
+        // excepted by analogy.
+        var methods = typeof(ICommunityStore).GetMethods();
+        string[] members =
+        [
+            nameof(ICommunityStore.ReadParticipantAsync),
+            nameof(ICommunityStore.ReadParticipantsAsync),
+            nameof(ICommunityStore.ReadParticipationAsync),
+            nameof(ICommunityStore.TrySaveParticipationAsync),
+        ];
+        Assert.Equal(members, methods.Select(m => m.Name).Order(StringComparer.Ordinal));
+
+        var offenders = methods
+            .Where(m => m.Name != nameof(ICommunityStore.ReadParticipantsAsync))
+            .Where(m => m.GetParameters() is not [{ } first, ..] || first.ParameterType != typeof(AccountId))
+            .Select(m => m.Name)
+            .ToList();
+        Assert.Empty(offenders);
+
+        var consentScopedRead = Assert.Single(methods, m => m.Name == nameof(ICommunityStore.ReadParticipantsAsync));
+        Assert.False(Takes(consentScopedRead, typeof(AccountId)));
     }
 
     [Theory]

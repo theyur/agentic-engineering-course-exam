@@ -1,4 +1,5 @@
 using HT.Domain.Accounts;
+using HT.Domain.Community;
 using HT.Domain.Exemptions;
 using HT.Domain.Goals;
 using HT.Domain.Habits;
@@ -15,7 +16,8 @@ namespace HT.Persistence;
 
 /// <summary>
 /// Identity's user tables (no role tables, research R-02), the habit tables of slice 2, the goal tables of slice 4 and
-/// the record and note tables of slice 5 and the excusal and pause tables of slice 7.
+/// the record and note tables of slice 5 and the excusal and pause tables of slice 7; slice 9's participation columns on
+/// the user table.
 /// </summary>
 internal sealed class HtDbContext(DbContextOptions<HtDbContext> options)
     : IdentityUserContext<HtUser, Guid>(options)
@@ -25,6 +27,9 @@ internal sealed class HtDbContext(DbContextOptions<HtDbContext> options)
 
     /// <summary>The length of a named time zone column (data-model.md "Tables").</summary>
     public const int TimeZoneMaxLength = 64;
+
+    /// <summary>Slice 9 (data-model.md "Tables"): the filtered unique index on the public display name's key.</summary>
+    public const string PublicDisplayNameKeyIndex = "IX_AspNetUsers_PublicDisplayNameKey";
 
     public DbSet<CatalogHabitRow> CatalogHabits => Set<CatalogHabitRow>();
 
@@ -73,6 +78,21 @@ internal sealed class HtDbContext(DbContextOptions<HtDbContext> options)
             user.Property(u => u.Name).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
             user.Property(u => u.CreatedAt).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
             user.Property(u => u.GoalsRevision).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+
+            // Slice 9 (data-model.md "Tables", research R-01): consent and the kept public display name with its key,
+            // written at insert and then only by the community store's conditional statement, so a stale user saved by
+            // Identity's full-row update never rolls participation back. One account per key, also for a former
+            // participant (D-5, HP-010).
+            user.Property(u => u.TakesPartInCommunity).HasDefaultValue(false);
+            user.Property(u => u.PublicDisplayName).HasMaxLength(PublicDisplayName.MaxLength);
+            user.Property(u => u.PublicDisplayNameKey).HasMaxLength(PublicDisplayName.MaxLength).UseCollation(BinaryCollation);
+            user.HasIndex(u => u.PublicDisplayNameKey)
+                .IsUnique()
+                .HasDatabaseName(PublicDisplayNameKeyIndex)
+                .HasFilter("[PublicDisplayNameKey] IS NOT NULL");
+            user.Property(u => u.TakesPartInCommunity).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+            user.Property(u => u.PublicDisplayName).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+            user.Property(u => u.PublicDisplayNameKey).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
         });
 
         // No check constraints and no default values: the rules live in HT.Domain (data-model.md, ADR 0011).

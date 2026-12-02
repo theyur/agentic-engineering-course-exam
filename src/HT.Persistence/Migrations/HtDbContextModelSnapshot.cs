@@ -322,6 +322,15 @@ namespace HT.Persistence.Migrations
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("bit");
 
+                    b.Property<string>("PublicDisplayName")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("PublicDisplayNameKey")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -332,6 +341,11 @@ namespace HT.Persistence.Migrations
 
                     b.Property<DateTimeOffset?>("SignInBlockedSince")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("TakesPartInCommunity")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("TimeZone")
                         .HasMaxLength(64)
@@ -353,6 +367,11 @@ namespace HT.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("UserNameIndex")
                         .HasFilter("[NormalizedUserName] IS NOT NULL");
+
+                    b.HasIndex("PublicDisplayNameKey")
+                        .IsUnique()
+                        .HasDatabaseName("IX_AspNetUsers_PublicDisplayNameKey")
+                        .HasFilter("[PublicDisplayNameKey] IS NOT NULL");
 
                     b.ToTable("AspNetUsers", (string)null);
                 });

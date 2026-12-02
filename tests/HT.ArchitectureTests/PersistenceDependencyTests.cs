@@ -40,6 +40,23 @@ public sealed class PersistenceDependencyTests
     }
 
     /// <summary>
+    /// Slice 9 (research R-04, R-10, ADR 0030): the community store is internal, so the consent-scoped read is reached
+    /// only through <c>ICommunityStore</c>, which the Application rules fence to <c>CommunityService</c> (ADR 0010). The
+    /// named type must exist, so a rename cannot make the rule pass on nothing.
+    /// </summary>
+    [Fact]
+    public void TheCommunityStoreIsInternal()
+    {
+        var community = ArchitectureModel.Persistence.GetTypes()
+            .Where(t => t.Namespace == "HT.Persistence.Community" && !t.IsNested)
+            .ToList();
+
+        Assert.Contains(community, t => t.FullName == "HT.Persistence.Community.CommunityStore");
+        Assert.All(community, t => Assert.False(t.IsPublic, $"{t.FullName} is public."));
+        Assert.DoesNotContain(ArchitectureModel.Persistence.GetExportedTypes(), t => t.Namespace == "HT.Persistence.Community");
+    }
+
+    /// <summary>
     /// Slice 6 (research R-09, R-14), slice 7 (research R-08) and slice 8 (research R-09): the shared demo account writer,
     /// the demo report store, the demo pause store and the demo goal-change store are internal, so the demo report data
     /// is written only through <c>IDemoReportStore</c>, the demo pause data only through <c>IDemoPauseStore</c> and the

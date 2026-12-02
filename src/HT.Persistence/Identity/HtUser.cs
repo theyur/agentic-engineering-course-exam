@@ -36,4 +36,23 @@ public sealed class HtUser : IdentityUser<Guid>
     /// the goal store.
     /// </summary>
     public int GoalsRevision { get; set; }
+
+    /// <summary>
+    /// Slice 9 (FR-001, research R-01): the consent to community comparison; false by default, also for every account
+    /// created before slice 9. Written at insert and afterwards only by the community store's conditional statement,
+    /// never by Identity's full-row update.
+    /// </summary>
+    public bool TakesPartInCommunity { get; set; }
+
+    /// <summary>
+    /// Slice 9 (FR-002, FR-003): the kept public display name, trimmed, as entered; null until the first opt-in, and kept
+    /// when participation is turned off. Written at insert and by the community store only.
+    /// </summary>
+    public string? PublicDisplayName { get; set; }
+
+    /// <summary>
+    /// Slice 9 (research R-01): the name's key, upper-cased with the invariant culture, under a filtered unique index;
+    /// null exactly when <see cref="PublicDisplayName"/> is null. Written at insert and by the community store only.
+    /// </summary>
+    public string? PublicDisplayNameKey { get; set; }
 }

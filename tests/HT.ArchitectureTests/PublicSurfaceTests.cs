@@ -36,7 +36,7 @@ public sealed class PublicSurfaceTests
     /// ending types of <c>HT.Domain.Goals</c> join them with specs/009-goal-changes (research R-12), with the use cases,
     /// views and results of <c>HT.Application.Goals</c> and <c>HT.Application.Reports</c> and the demo goal-change types
     /// of <c>HT.Application.Operator</c> (research R-09). The community types of <c>HT.Domain.Community</c> join them with
-    /// specs/010-community (research R-10).
+    /// specs/010-community (research R-10), with the community port and its facts of <c>HT.Application.Community</c>.
     /// </summary>
     [Theory]
     [InlineData("HT.Domain.Records", "RecordValue")]
@@ -133,6 +133,10 @@ public sealed class PublicSurfaceTests
     [InlineData("HT.Domain.Community", "BandMembers")]
     [InlineData("HT.Domain.Community", "CatalogHabitPerformance")]
     [InlineData("HT.Domain.Community", "CommunityFigures")]
+    [InlineData("HT.Application.Community", "ICommunityStore")]
+    [InlineData("HT.Application.Community", "CommunityParticipantFacts")]
+    [InlineData("HT.Application.Community", "CommunityGoalFacts")]
+    [InlineData("HT.Application.Community", "ParticipationWriteOutcome")]
     public void TheNewRecordingTypesHaveNoNodaTimeTypeInTheirSignatures(string ns, string typeName)
     {
         var types = new[] { ArchitectureModel.Domain, ArchitectureModel.Application }

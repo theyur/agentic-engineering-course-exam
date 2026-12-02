@@ -1,4 +1,5 @@
 using ArchUnitNET.xUnit;
+using HT.Application.Community;
 using HT.Application.Goals;
 using HT.Application.Operator;
 using Xunit;
@@ -89,6 +90,19 @@ public sealed class ApplicationDependencyTests
             .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Operator\.IDemoGoalChangeStore$")
             .Should().NotDependOnAny(Types(true).That().Are(typeof(IDemoGoalChangeStore)))
             .Because("the demo goal-change port writes private settings versions, attempts, endings, records and notes without an acting user; only demo goal-change loading may use it (ADR 0013, ADR 0026, slice 8 research R-09)")
+            .Check(ArchitectureModel.Architecture);
+    }
+
+    [Fact]
+    public void OnlyTheCommunityServiceMayDependOnTheCommunityStorePort()
+    {
+        // Nested types (async state machines, closures) belong to their service, so the name allows a nested suffix. The
+        // port's facts and ParticipationWriteOutcome do not depend on the port, so only the port itself is let through.
+        Types().That().ResideInAssembly(ArchitectureModel.Application)
+            .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Community\.CommunityService([+/].*)?$")
+            .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Community\.ICommunityStore$")
+            .Should().NotDependOnAny(Types(true).That().Are(typeof(ICommunityStore)))
+            .Because("the community port's consent-scoped read returns private facts of several owners without an acting user; only the community service may use it, and its facts never leave that service (ADR 0030, slice 9 research R-04)")
             .Check(ArchitectureModel.Architecture);
     }
 

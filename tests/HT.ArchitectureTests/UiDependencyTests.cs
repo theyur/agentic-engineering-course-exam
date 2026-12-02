@@ -1,5 +1,6 @@
 using ArchUnitNET.xUnit;
 using HT.Application.Accounts;
+using HT.Application.Community;
 using HT.Application.Goals;
 using HT.Application.Habits;
 using HT.Application.Operator;
@@ -124,6 +125,15 @@ public sealed class UiDependencyTests
         Types().That().ResideInAssembly(ArchitectureModel.Ui)
             .Should().NotDependOnAny(Types(true).That().Are(typeof(IDemoGoalChangeStore)))
             .Because("the port writes private demo settings versions, attempts, endings, records and notes without an acting user; the host reaches it only through DemoGoalChangeService (ADR 0010, ADR 0013, ADR 0026, slice 8 research R-09)")
+            .Check(ArchitectureModel.Architecture);
+    }
+
+    [Fact]
+    public void NoUiTypeMayDependOnTheCommunityStorePort()
+    {
+        Types().That().ResideInAssembly(ArchitectureModel.Ui)
+            .Should().NotDependOnAny(Types(true).That().Are(typeof(ICommunityStore)))
+            .Because("the port's consent-scoped read returns private facts of several owners without an acting user; the host reaches community data only through CommunityService's views (ADR 0010, ADR 0030, slice 9 research R-04)")
             .Check(ArchitectureModel.Architecture);
     }
 
