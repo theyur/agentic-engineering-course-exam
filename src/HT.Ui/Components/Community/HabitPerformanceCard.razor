@@ -1,0 +1,27 @@
+@using HT.Application.Community
+@* design/pages/PageHabitDetail, "Slice 9 state" (HP-005, HP-007, US3-AS12; contracts/host.md "Catalog habit page"):
+   the catalog habit page's community card, static, given the habit's CatalogHabitPerformanceView. The eyebrow
+   "Community · last 30 days", the title "Catalog habit performance", then with a band and a contributor count
+   "{band} band · {n} contributors" (HabitBandLine) as one whole text in a .ht-num, or "Insufficient community data" in
+   ht-muted with no band and no count, and the sentence. Every text comes from CommunityTexts (HP-006); the card computes
+   no band, count or minimum (HP-008): whether a band shows is the view's. *@
+<aside class="ht-card">
+    <div class="ht-eyebrow">@CommunityTexts.HabitCardEyebrow</div>
+    <h2 class="ht-card__title">@CommunityTexts.CatalogHabitPerformanceTitle</h2>
+    <div class="ht-inline">
+        @if (Performance is { Band: { } band, Contributors: { } contributors })
+        {
+            <span class="ht-num">@CommunityTexts.HabitBandLine(band, contributors)</span>
+        }
+        else
+        {
+            <span class="ht-muted">@CommunityTexts.InsufficientCommunityData</span>
+        }
+    </div>
+    <p class="ht-card__sub">@CommunityTexts.HabitCardSentence</p>
+</aside>
+
+@code {
+    [Parameter, EditorRequired]
+    public CatalogHabitPerformanceView Performance { get; set; } = null!;
+}

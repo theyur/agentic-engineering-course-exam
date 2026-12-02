@@ -1,9 +1,12 @@
 @page "/catalog/{Id:guid}"
+@using HT.Application.Community
 @using HT.Application.Habits
 @using HT.Domain.Habits
 @using HT.Ui.Account
+@using HT.Ui.Components.Community
 @using HT.Ui.Habits
 @inject CatalogService CatalogService
+@inject CommunityService Community
 @inject ActingUserAccessor ActingUsers
 @inject NavigationManager Navigation
 @* design/pages/PageHabitDetail, slice 2 state (US2-AS6, US2-AS7, HP-005, HP-006). Static. A Draft, an Unpublished
@@ -12,10 +15,15 @@
    Slice 4 state (HP-006): the details are read as the acting user. When they carry goal information (a registered
    user), the head adds "Use this habit", the Tag "You track this · N goals" when N is at least 1, each suggested
    starting goal "Start with this", and "Your goals on this habit" lists the user's goals when there are any, each
-   name linking to its goal page. Visitors and administrators keep the slice 2 state. *@
+   name linking to its goal page. Visitors and administrators keep the slice 2 state.
+   Slice 9 state (HP-005, US3-AS12): only once the details are found is the habit's performance read
+   (CommunityService.GetCatalogHabitPerformanceAsync), so a habit that is not Published is refused before the card is
+   read (plan "Spec discrepancies" 1). HabitPerformanceCard shows in the right column for every audience; the
+   two-column grid shows whenever the card does, with the left column empty when the habit has no suggestions and the
+   user no goals on it. A habit that stops being Published between the two reads shows the Not found page too. *@
 <PageTitle>@(_details?.Name ?? "Catalog habit") · Habit Tracker</PageTitle>
 
-@if (_details is { } habit)
+@if (_details is { } habit && _performance is { } performance)
 {
     <div class="ht-container">
         <BackLink Href="/catalog" Text="Catalog" />
@@ -45,49 +53,48 @@
         {
             <p class="ht-lead">@habit.Description</p>
         }
-        @if (habit.SuggestedStartingGoals.Count > 0 || habit.Goals is { Count: > 0 })
-        {
-            <div class="ht-grid-2">
-                <div class="ht-stack">
-                    @if (habit.SuggestedStartingGoals.Count > 0)
-                    {
-                        <section class="ht-card">
-                            <h2 class="ht-card__title">Suggested starting goals</h2>
-                            <p class="ht-card__sub">Examples to adjust, not prescribed targets.</p>
-                            @foreach (var goal in habit.SuggestedStartingGoals)
-                            {
-                                <div class="ht-row">
-                                    <div class="ht-row__main">
-                                        <div class="ht-row__name">@goal.Text</div>
-                                        <div class="ht-row__meta">@goal.Kind</div>
-                                    </div>
-                                    @if (habit.GoalCount is not null)
-                                    {
-                                        <HtButton Variant="HtButton.ButtonVariant.Secondary" Small="true"
-                                                  Href="@CatalogGoalLinks.NewGoal(habit.Id, goal.Position)">Start with this</HtButton>
-                                    }
+        <div class="ht-grid-2">
+            <div class="ht-stack">
+                @if (habit.SuggestedStartingGoals.Count > 0)
+                {
+                    <section class="ht-card">
+                        <h2 class="ht-card__title">Suggested starting goals</h2>
+                        <p class="ht-card__sub">Examples to adjust, not prescribed targets.</p>
+                        @foreach (var goal in habit.SuggestedStartingGoals)
+                        {
+                            <div class="ht-row">
+                                <div class="ht-row__main">
+                                    <div class="ht-row__name">@goal.Text</div>
+                                    <div class="ht-row__meta">@goal.Kind</div>
                                 </div>
-                            }
-                        </section>
-                    }
-                    @if (habit.Goals is { Count: > 0 } goals)
-                    {
-                        <section class="ht-card">
-                            <h2 class="ht-card__title">Your goals on this habit</h2>
-                            @foreach (var goal in goals)
-                            {
-                                <div class="ht-goal"><a class="ht-goal__name" href="@($"/goals/{goal.Id.Value:D}")">@goal.Name</a></div>
-                            }
-                        </section>
-                    }
-                </div>
+                                @if (habit.GoalCount is not null)
+                                {
+                                    <HtButton Variant="HtButton.ButtonVariant.Secondary" Small="true"
+                                              Href="@CatalogGoalLinks.NewGoal(habit.Id, goal.Position)">Start with this</HtButton>
+                                }
+                            </div>
+                        }
+                    </section>
+                }
+                @if (habit.Goals is { Count: > 0 } goals)
+                {
+                    <section class="ht-card">
+                        <h2 class="ht-card__title">Your goals on this habit</h2>
+                        @foreach (var goal in goals)
+                        {
+                            <div class="ht-goal"><a class="ht-goal__name" href="@($"/goals/{goal.Id.Value:D}")">@goal.Name</a></div>
+                        }
+                    </section>
+                }
             </div>
-        }
+            <HabitPerformanceCard Performance="performance" />
+        </div>
     </div>
 }
 
 @code {
     private CatalogHabitDetails? _details;
+    private CatalogHabitPerformanceView? _performance;
     private bool _isVisitor;
 
     [Parameter]
@@ -96,14 +103,23 @@
     protected override async Task OnInitializedAsync()
     {
         var actingUser = await ActingUsers.GetAsync();
-        var result = await CatalogService.GetDetailsAsync(actingUser, new HabitId(Id), CancellationToken.None);
+        var habitId = new HabitId(Id);
+        var result = await CatalogService.GetDetailsAsync(actingUser, habitId, CancellationToken.None);
         if (result.Outcome != CatalogHabitDetailsOutcome.Found)
         {
             Navigation.NotFound();
             return;
         }
 
+        var performance = await Community.GetCatalogHabitPerformanceAsync(habitId, CancellationToken.None);
+        if (performance.Outcome != CatalogHabitPerformanceOutcome.Found)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
         _details = result.Details;
+        _performance = performance.Performance;
         _isVisitor = actingUser.IsAnonymous;
     }
 }

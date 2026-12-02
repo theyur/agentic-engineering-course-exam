@@ -2,6 +2,7 @@ using HT.Application.Accounts;
 using HT.Application.Habits;
 using HT.Domain.Accounts;
 using HT.Domain.Community;
+using HT.Domain.Habits;
 
 namespace HT.Application.Community;
 
@@ -142,6 +143,38 @@ public sealed class CommunityService
     }
 
     /// <summary>
+    /// The catalog habit performance list (FR-012 to FR-015), the same for every audience (FR-011): one entry per
+    /// Published catalog habit in name order (<see cref="HabitName.Order"/>), from the same computation as the bands.
+    /// With at least five contributors, the band label and "{n} contributors"; below, "Insufficient community data" and
+    /// "fewer than 5" with no band and no count, so a habit with no contributor and one with 1 to 4 give equal entries
+    /// (D-7). Goals on a catalog habit that is not Published still count in their owners' bands, but that habit has no
+    /// entry.
+    /// </summary>
+    public async Task<CatalogHabitPerformanceListResult> GetCatalogHabitPerformanceListAsync(CancellationToken cancellationToken)
+    {
+        var figures = await ReadFiguresAsync(cancellationToken).ConfigureAwait(false);
+        var habits = await _catalog.ListPublishedAsync(cancellationToken).ConfigureAwait(false);
+        return CatalogHabitPerformanceListResult.Found(PerformanceListOf(figures, habits));
+    }
+
+    /// <summary>
+    /// One catalog habit's performance (FR-012), the same for every audience (FR-011): for a Published catalog habit
+    /// its entry exactly as in <see cref="GetCatalogHabitPerformanceListAsync"/>; for a Draft, Unpublished, custom or
+    /// unknown identifier "This catalog habit does not exist.", before any participant is read.
+    /// </summary>
+    public async Task<CatalogHabitPerformanceResult> GetCatalogHabitPerformanceAsync(HabitId habit, CancellationToken cancellationToken)
+    {
+        var published = await _catalog.FindPublishedAsync(habit, cancellationToken).ConfigureAwait(false);
+        if (published is null)
+        {
+            return CatalogHabitPerformanceResult.NotFound;
+        }
+
+        var figures = await ReadFiguresAsync(cancellationToken).ConfigureAwait(false);
+        return CatalogHabitPerformanceResult.Found(PerformanceOf(figures, published));
+    }
+
+    /// <summary>
     /// The one computation of every community view (research R-05): the clock read once, one
     /// <see cref="ICommunityStore.ReadParticipantsAsync"/> from <see cref="Rolling30DayWindow.RecordsFrom"/> of the
     /// read's UTC date, every participant's goals through <see cref="CountedResults.Of"/> into one
@@ -185,6 +218,39 @@ public sealed class CommunityService
                     members.Names.Count,
                     CommunityTexts.Participants(members.Names.Count)))
                 .ToList());
+
+    private static List<CatalogHabitPerformanceView> PerformanceListOf(
+        CommunityFigures figures, IReadOnlyList<CatalogHabit> habits) =>
+        habits
+            .OrderBy(habit => habit.Definition.Name, HabitName.Order)
+            .Select(habit => PerformanceOf(figures, habit))
+            .ToList();
+
+    /// <summary>
+    /// One habit's entry: the Domain's <see cref="CommunityFigures.PerformanceOf"/>, which applies the 5-contributor
+    /// minimum, mapped to its texts.
+    /// </summary>
+    private static CatalogHabitPerformanceView PerformanceOf(CommunityFigures figures, CatalogHabit habit)
+    {
+        var performance = figures.PerformanceOf(habit.Id);
+        return performance is { Band: { } band, Contributors: { } contributors }
+            ? new CatalogHabitPerformanceView(
+                habit.Id,
+                habit.Definition.Name.Value,
+                true,
+                band,
+                contributors,
+                CommunityTexts.BandLabel(band),
+                CommunityTexts.Contributors(contributors))
+            : new CatalogHabitPerformanceView(
+                habit.Id,
+                habit.Definition.Name.Value,
+                false,
+                null,
+                null,
+                CommunityTexts.InsufficientCommunityData,
+                CommunityTexts.FewerThanFive);
+    }
 
     private static ParticipationView NotTakingPart(string? name) => new(false, name, null, null);
 
