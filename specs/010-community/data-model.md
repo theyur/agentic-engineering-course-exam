@@ -173,7 +173,9 @@ each view.
 
 Each result has a private constructor and internal factories. A refusal changes nothing and carries no input value.
 The four view results follow `HomePreviewResult`: they cannot fail, and ADR 0005 still gives them a result type.
-`CommunityViewOutcome` is one enum with the single value `Found`, shared by the four.
+`CommunityViewOutcome` is one enum with the single value `Found`, shared by the four. The other outcome enums are
+`ParticipationReadOutcome`, `ParticipationSaveOutcome` and `CatalogHabitPerformanceOutcome`, with the values above in
+check order (tasks T035).
 
 ### `CommunityTexts` (static class)
 

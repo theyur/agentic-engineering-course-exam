@@ -36,7 +36,7 @@ public sealed class PublicSurfaceTests
     /// ending types of <c>HT.Domain.Goals</c> join them with specs/009-goal-changes (research R-12), with the use cases,
     /// views and results of <c>HT.Application.Goals</c> and <c>HT.Application.Reports</c> and the demo goal-change types
     /// of <c>HT.Application.Operator</c> (research R-09). The community types of <c>HT.Domain.Community</c> join them with
-    /// specs/010-community (research R-10), with the community port and its facts of <c>HT.Application.Community</c>.
+    /// specs/010-community (research R-10), with the community port and its facts, the texts, the views and the results of <c>HT.Application.Community</c>.
     /// </summary>
     [Theory]
     [InlineData("HT.Domain.Records", "RecordValue")]
@@ -137,6 +137,25 @@ public sealed class PublicSurfaceTests
     [InlineData("HT.Application.Community", "CommunityParticipantFacts")]
     [InlineData("HT.Application.Community", "CommunityGoalFacts")]
     [InlineData("HT.Application.Community", "ParticipationWriteOutcome")]
+    [InlineData("HT.Application.Community", "CommunityTexts")]
+    [InlineData("HT.Application.Community", "ParticipationView")]
+    [InlineData("HT.Application.Community", "BandView")]
+    [InlineData("HT.Application.Community", "CommunityBandsView")]
+    [InlineData("HT.Application.Community", "BandCount")]
+    [InlineData("HT.Application.Community", "BandSummaryView")]
+    [InlineData("HT.Application.Community", "CatalogHabitPerformanceView")]
+    [InlineData("HT.Application.Community", "CommunityView")]
+    [InlineData("HT.Application.Community", "ParticipationReadResult")]
+    [InlineData("HT.Application.Community", "ParticipationReadOutcome")]
+    [InlineData("HT.Application.Community", "ParticipationSaveResult")]
+    [InlineData("HT.Application.Community", "ParticipationSaveOutcome")]
+    [InlineData("HT.Application.Community", "CatalogHabitPerformanceResult")]
+    [InlineData("HT.Application.Community", "CatalogHabitPerformanceOutcome")]
+    [InlineData("HT.Application.Community", "CommunityViewOutcome")]
+    [InlineData("HT.Application.Community", "CommunityBandsResult")]
+    [InlineData("HT.Application.Community", "BandSummaryResult")]
+    [InlineData("HT.Application.Community", "CatalogHabitPerformanceListResult")]
+    [InlineData("HT.Application.Community", "CommunityResult")]
     public void TheNewRecordingTypesHaveNoNodaTimeTypeInTheirSignatures(string ns, string typeName)
     {
         var types = new[] { ArchitectureModel.Domain, ArchitectureModel.Application }

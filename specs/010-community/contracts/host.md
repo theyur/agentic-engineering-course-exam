@@ -97,6 +97,40 @@ four "How bands work" rules, the performance sentence, "No catalog habits yet.",
 card's texts and `HabitBandLine`, the Profile tab's labels, helps and "What others can see" lines. Pages build none of
 them.
 
+The member names (settled by tasks T033), beside those of application-api.md:
+
+| Member | Text |
+|---|---|
+| `CommunityHeading` | Community (the page's `heading-1` and the visitor Home's section head) |
+| `CommunitySubline` | Last 30 days · only people who opted in |
+| `YouTakePartAs(name, band)` | You take part as {name} · your band now: {band label} |
+| `YouTakePartNotInABand(name)` | You take part as {name} · not in a band yet: you need at least 10 finalized results in the last 30 days. |
+| `YouDoNotTakePart` | You do not take part. (the Notice, and the Profile's "What others can see" while off) |
+| `RegisterAndOptIn` | Register and opt in to appear here. |
+| `ChangeInProfile` · `TakePart` · `Register` | Change in Profile · Take part · Register (the Notices' actions) |
+| `ConsistencyBandsTitle` | Consistency Bands |
+| `ParticipantsInAlphabeticalOrder(n)` | `Participants(n)` + " · names in alphabetical order": "{n} participants · names in alphabetical order", and "1 participant · names in alphabetical order" for one (HP-002 gives only the plural) |
+| `MoreNames(n)` | + {n} more |
+| `NoOneInThisBandYet` | No one in this band yet. |
+| `HowBandsWorkTitle` | How bands work |
+| `RuleWhatABandShows`, `RuleMinimumResults`, `RuleOwnCommitments`, `RuleAlphabeticalAndPrivate`; `HowBandsWorkRules` (the four, in order) | the four rules of `design/pages/PageCommunity.md`, "Slice 9 state" |
+| `CatalogHabitPerformanceTitle` | Catalog habit performance (the section's title, its table's `aria-label` and the habit card's title) |
+| `PerformanceSentence` | Combined results of participants with goals based on each catalog habit. Shown only with 5 or more contributors. |
+| `CatalogHabitColumn` · `BandColumn` · `ContributorsColumn` | Catalog habit · Band · Contributors |
+| `NoCatalogHabitsYet` | No catalog habits yet. |
+| `OpenConsistencyBands` | Open Consistency Bands → |
+| `HomeSentence` | Last 30 days · people who opted in · names listed alphabetically, never ranked. |
+| `HabitCardEyebrow` | Community · last 30 days |
+| `HabitCardSentence` | Combined results of people who opted in and have goals on this habit. Shown only with 5 or more contributors. |
+| `HabitBandLine(band, n)` | {band label} band · {n} contributors |
+| `TakePartLabel` · `TakePartHelp` | Take part in community comparison · Off by default. When you stop, you are removed from bands and statistics; your private history stays. |
+| `PublicDisplayNameLabel` · `PublicDisplayNameHelp` | Public display name · Shown in Consistency Bands. Your email is never shown. |
+| `WhatOthersCanSeeTitle` | What others can see |
+| `OthersSeeYourName`, `OthersSeeInCatalogHabitStatistics`, `OthersNeverSee`; `WhatOthersCanSeeLines` (the three, in order) | the three lines of HP-003 |
+
+"Your band now" is `YourBandNow`, followed by `BandLabel(band)` in a band or by the view's `NotInABandYet` sentence in
+no band (`design/pages/PageProfile.md`, "Slice 9 state").
+
 ## Accessibility (HP-007)
 
 - Each band is named in words, never by color alone.
