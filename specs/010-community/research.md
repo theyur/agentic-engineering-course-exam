@@ -350,7 +350,9 @@ counts are shared by four pages and the use case results. Rejected for everythin
      the key also gives `DisplayNameTaken`, and an email violation `EmailTaken`. Today the shared helper
      `DemoAccountWriter.CreateUserAsync` maps every unique-index violation to "email taken" (null). It changes to tell
      the two apart by the violated index's name (`IX_AspNetUsers_PublicDisplayNameKey`). The existing demo entries
-     never set a name, so their behaviour stays the same;
+     never set a name, so their behaviour stays the same. Any other database fault of that insert now becomes an
+     exception that names the SQL error number only, with no inner exception, as the writer's goal faults already do
+     (tasks T073, 2026-12-02: the insert carries the name, so its fault must name no value, HP-011);
   3. writes the goals through the existing generic path (Published habits only, attempt 1, version 1 in the profile's
      zone), then commits.
 
@@ -519,8 +521,17 @@ is the only control that needs state in the browser.
     async flow (an `AsyncLocal` marker). It needs no change to `AddHtPersistence` or the internal `HtDbContext`, so
     ADR 0010 holds;
   - demo community loading on a reset database at a fixed run date: the figures of FR-031; again ("already exists");
-    a taken "demo ada", both found by the key check and raised by the unique index at insert (the shared helper's index
-    tell-apart); an existing `demo9@example.com`;
+    a taken "demo ada", found by the key check; an existing `demo9@example.com`. Corrected in tasks T076 (2026-12-02):
+    a name taken "at insert" is not staged. The key check holds an `UPDLOCK, HOLDLOCK` range lock until the commit, so
+    another session's insert of the same key waits for it and a concurrent writer meets the key check, never the unique
+    index; the at-insert path stays as a defensive mapping. Staging it would need a seam inside the internal writer,
+    which `InternalsVisibleTo` and `AddHtPersistence` rule out (ADR 0010), and a test trigger on `AspNetUsers` would
+    conflict with the `OUTPUT` clause EF uses to read back database-default columns at insert. The index tell-apart is
+    the one `HabitMapping` overload: the concurrent participation saves reach it through `CommunityStore` (the display
+    name's index), and two concurrent demo writers of one email, through `IDemoCommunityStore` and `IDemoHistoryStore`,
+    reach the shared helper's email branch (the other index); each pair gives one `Created` and one `EmailTaken`, never
+    `DisplayNameTaken`. Two concurrent demo community writers of one name give one `Created` and one `DisplayNameTaken`
+    (the key check under its lock);
   - a timing test: the Community page's use case with the demo data and with 100 synthetic participants of 3 goals
     each reads in under 2 seconds (SC-007);
   - log capture: no note, custom habit name or recorded amount in any log of a community read or write (HP-011).

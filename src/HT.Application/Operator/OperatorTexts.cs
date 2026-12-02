@@ -18,4 +18,7 @@ public static class OperatorTexts
     public const string DemoCustomHabitsAdded = "demo custom habits added";
     public const string DemoGoalsAdded = "demo goals added";
     public const string DemoRecordsAdded = "demo records added";
+
+    /// <summary>Slice 9 (FR-031): the result of a demo community account whose public display name another account holds.</summary>
+    public const string DemoDisplayNameTaken = "public display name already taken";
 }

@@ -157,6 +157,15 @@ public sealed class PublicSurfaceTests
     [InlineData("HT.Application.Community", "CatalogHabitPerformanceListResult")]
     [InlineData("HT.Application.Community", "CommunityResult")]
     [InlineData("HT.Application.Community", "CommunityService")]
+    [InlineData("HT.Application.Operator", "DemoParticipantAccount")]
+    [InlineData("HT.Application.Operator", "DemoCommunity")]
+    [InlineData("HT.Application.Operator", "IDemoCommunityStore")]
+    [InlineData("HT.Application.Operator", "CreateDemoCommunityAccountOutcome")]
+    [InlineData("HT.Application.Operator", "DemoCommunityService")]
+    [InlineData("HT.Application.Operator", "DemoCommunityLoadingResult")]
+    [InlineData("HT.Application.Operator", "DemoCommunityLoadingOutcome")]
+    [InlineData("HT.Application.Operator", "DemoCommunityAccountResult")]
+    [InlineData("HT.Application.Operator", "DemoCommunityAccountOutcome")]
     public void TheNewRecordingTypesHaveNoNodaTimeTypeInTheirSignatures(string ns, string typeName)
     {
         var types = new[] { ArchitectureModel.Domain, ArchitectureModel.Application }

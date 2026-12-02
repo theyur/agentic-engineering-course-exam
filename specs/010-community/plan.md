@@ -276,7 +276,10 @@ docs/operations/hosted-demo.md, docs/roadmap.md, README.md   # demo8 to demo15, 
      - the integration tests: migration, concurrent names, kept and freed names, a password change that does not roll
        participation back, participation across sign-in, the store read's fields and statement count (a
        `DiagnosticListener` subscription, R-10), the community views against FR-016 over the real store (HP-010),
-       demo community loading with a name taken at insert, log capture and the SC-007 timing test.
+       demo community loading with a name taken by the key check, log capture and the SC-007 timing test. (Corrected
+       in tasks T076, 2026-12-02: the name is taken by the key check under its `UPDLOCK, HOLDLOCK` range lock, so a
+       concurrent writer waits for it and never reaches the unique index; the at-insert path is defensive and not
+       staged, because staging it needs a seam inside the internal writer that ADR 0010 rules out. See research R-10.)
 5. **Host**:
    - the "Demo community loading" startup step (HP-009);
    - `StartupLogTests` and `StartupTasksDemoTests` updated to expect `demo8@example.com` to `demo15@example.com`

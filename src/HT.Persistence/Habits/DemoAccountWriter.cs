@@ -1,6 +1,7 @@
 using System.Data.Common;
 using HT.Application.Operator;
 using HT.Domain.Accounts;
+using HT.Domain.Community;
 using HT.Domain.Goals;
 using HT.Domain.Habits;
 using HT.Persistence.Goals;
@@ -17,8 +18,9 @@ namespace HT.Persistence.Habits;
 /// and <see cref="DemoReportStore"/> (slice 6 FR-032, research R-09), and by <see cref="DemoPauseStore"/> (slice 7
 /// FR-031, research R-08), which also writes each goal's excusals and pauses after its records and notes, and by
 /// <see cref="DemoGoalChangeStore"/> (slice 8 FR-031, research R-09), which writes each goal's attempts with their endings
-/// and per-attempt versions in place of version 1 and attempt 1, so the ports write in exactly the same way (ADR 0013,
-/// ADR 0021, ADR 0023, ADR 0026). Each of its members is one transaction on the scoped context,
+/// and per-attempt versions in place of version 1 and attempt 1, and by <see cref="DemoCommunityStore"/> (slice 9 FR-031,
+/// research R-07), which also checks and writes the account's public display name and participation, so the ports write
+/// in exactly the same way (ADR 0013, ADR 0021, ADR 0023, ADR 0026, ADR 0029). Each of its members is one transaction on the scoped context,
 /// which Identity's user manager uses too: the demo account is inserted with its profile, then each goal whose catalog
 /// habit, looked up by name key under the key-range locks of goal creation, is in one of the goal's accepted states,
 /// with settings version 1 in the profile's zone and attempt 1 from its start date, its records in list order (one
@@ -53,7 +55,7 @@ internal sealed class DemoAccountWriter
         DemoAccountProfile profile,
         IReadOnlyList<DemoHistoryGoal> goals,
         CancellationToken cancellationToken) =>
-        CreateAsync(
+        WithoutNameAsync(
             email,
             password,
             profile,
@@ -73,7 +75,7 @@ internal sealed class DemoAccountWriter
         DemoAccountProfile profile,
         IReadOnlyList<DemoPauseGoal> goals,
         CancellationToken cancellationToken) =>
-        CreateAsync(
+        WithoutNameAsync(
             email,
             password,
             profile,
@@ -98,7 +100,7 @@ internal sealed class DemoAccountWriter
         DemoAccountProfile profile,
         IReadOnlyList<DemoGoalChangeGoal> goals,
         CancellationToken cancellationToken) =>
-        CreateAsync(
+        WithoutNameAsync(
             email,
             password,
             profile,
@@ -108,14 +110,61 @@ internal sealed class DemoAccountWriter
             cancellationToken);
 
     /// <summary>
+    /// Slice 9 (FR-031, research R-07): the demo community account with these goals and their records, in one
+    /// transaction. With a <paramref name="publicDisplayName"/>, the name's key is checked first under UPDLOCK, HOLDLOCK
+    /// until the end of the transaction, so no other session can take it in between; a held key gives
+    /// <see cref="CreateDemoCommunityAccountOutcome.DisplayNameTaken"/> with nothing written. The account takes part under
+    /// the name, or does not take part and has no name when none is given. A violation of the name's unique index at
+    /// insert also gives <see cref="CreateDemoCommunityAccountOutcome.DisplayNameTaken"/>, and one of the email's
+    /// <see cref="CreateDemoCommunityAccountOutcome.EmailTaken"/>; either rolls the whole account back.
+    /// </summary>
+    public Task<CreateDemoCommunityAccountOutcome> CreateParticipantAsync(
+        Email email,
+        string password,
+        DemoAccountProfile profile,
+        PublicDisplayName? publicDisplayName,
+        IReadOnlyList<DemoHistoryGoal> goals,
+        CancellationToken cancellationToken) =>
+        CreateAsync(
+            email,
+            password,
+            profile,
+            publicDisplayName,
+            goals,
+            static goal => (goal.Goal.CatalogHabitName, goal.Goal.AcceptedStates),
+            (owner, habit, goal, ct) => WriteGoalAsync(owner, habit, goal, profile, ct),
+            cancellationToken);
+
+    /// <summary>
+    /// The entries of slices 5 to 8, which never set a public display name: the one transaction with no name, so no
+    /// name key is checked or written and their outcomes stay <c>Created</c> and <c>EmailTaken</c>.
+    /// </summary>
+    private async Task<CreateDemoAccountOutcome> WithoutNameAsync<TGoal>(
+        Email email,
+        string password,
+        DemoAccountProfile profile,
+        IReadOnlyList<TGoal> goals,
+        Func<TGoal, (string? HabitName, IReadOnlySet<CatalogHabitState> AcceptedStates)> habitOf,
+        Func<AccountId, Guid, TGoal, CancellationToken, Task> writeGoal,
+        CancellationToken cancellationToken)
+        where TGoal : class =>
+        await CreateAsync(email, password, profile, null, goals, habitOf, writeGoal, cancellationToken).ConfigureAwait(false) switch
+        {
+            CreateDemoCommunityAccountOutcome.Created => CreateDemoAccountOutcome.Created,
+            CreateDemoCommunityAccountOutcome.EmailTaken => CreateDemoAccountOutcome.EmailTaken,
+            _ => throw new InvalidOperationException(_failure + ": a demo account with no public display name was refused for one."),
+        };
+
+    /// <summary>
     /// The one transaction: the account, then each goal of <paramref name="goals"/> whose catalog habit, as
     /// <paramref name="habitOf"/> names it with the goal's accepted states, qualifies, written by
     /// <paramref name="writeGoal"/> for the new owner and that habit.
     /// </summary>
-    private async Task<CreateDemoAccountOutcome> CreateAsync<TGoal>(
+    private async Task<CreateDemoCommunityAccountOutcome> CreateAsync<TGoal>(
         Email email,
         string password,
         DemoAccountProfile profile,
+        PublicDisplayName? publicDisplayName,
         IReadOnlyList<TGoal> goals,
         Func<TGoal, (string? HabitName, IReadOnlySet<CatalogHabitState> AcceptedStates)> habitOf,
         Func<AccountId, Guid, TGoal, CancellationToken, Task> writeGoal,
@@ -130,9 +179,15 @@ internal sealed class DemoAccountWriter
         {
             // Disposed without a commit, the transaction rolls back: the account, every goal, record and note, or nothing.
             await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-            if (await CreateUserAsync(email, password, profile).ConfigureAwait(false) is not { } owner)
+            if (publicDisplayName is { } name && await IsNameHeldAsync(name, cancellationToken).ConfigureAwait(false))
             {
-                return CreateDemoAccountOutcome.EmailTaken;
+                return CreateDemoCommunityAccountOutcome.DisplayNameTaken;
+            }
+
+            var (created, refusal) = await CreateUserAsync(email, password, profile, publicDisplayName).ConfigureAwait(false);
+            if (created is not { } owner)
+            {
+                return refusal;
             }
 
             // Identity's user manager tracks the new user; the goals below must not write it again.
@@ -149,7 +204,7 @@ internal sealed class DemoAccountWriter
             }
 
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-            return CreateDemoAccountOutcome.Created;
+            return CreateDemoCommunityAccountOutcome.Created;
         }
         finally
         {
@@ -157,8 +212,33 @@ internal sealed class DemoAccountWriter
         }
     }
 
-    /// <summary>The new registered user with the profile, written at insert only as account creation does; null when the email is taken.</summary>
-    private async Task<AccountId?> CreateUserAsync(Email email, string password, DemoAccountProfile profile)
+    /// <summary>
+    /// Slice 9 (research R-07): whether any account holds the key of <paramref name="name"/>, read under UPDLOCK, HOLDLOCK
+    /// on the name's filtered unique index until the end of the transaction, so another session's check or insert of the
+    /// same key waits for this transaction. Only the count is read.
+    /// </summary>
+    private async Task<bool> IsNameHeldAsync(PublicDisplayName name, CancellationToken cancellationToken)
+    {
+        var key = name.Key;
+        var counts = await WriteAsync(() => _db.Database.SqlQuery<int>(
+                    $"SELECT COUNT(*) AS [Value] FROM [AspNetUsers] WITH (UPDLOCK, HOLDLOCK) WHERE [PublicDisplayNameKey] IS NOT NULL AND [PublicDisplayNameKey] = {key}")
+                .ToListAsync(cancellationToken))
+            .ConfigureAwait(false);
+        return counts is not [0];
+    }
+
+    /// <summary>
+    /// The new registered user with the profile, written at insert only as account creation does, taking part under
+    /// <paramref name="publicDisplayName"/> when one is given and not taking part with no name otherwise; or no owner with
+    /// the refusal. A violation of the name's unique index (<see cref="HtDbContext.PublicDisplayNameKeyIndex"/>), told
+    /// apart by the violated index's name, gives <see cref="CreateDemoCommunityAccountOutcome.DisplayNameTaken"/>; any
+    /// other unique-index violation, or Identity's duplicate user name, is the email's and gives
+    /// <see cref="CreateDemoCommunityAccountOutcome.EmailTaken"/>, as before slice 9. Without a name the name's filtered
+    /// index holds no key of the new row, so the earlier entries' results stay the same. Any other database fault of the
+    /// insert names the SQL error number only, with no inner exception, so no name or value reaches a log (HP-011).
+    /// </summary>
+    private async Task<(AccountId? Owner, CreateDemoCommunityAccountOutcome Refusal)> CreateUserAsync(
+        Email email, string password, DemoAccountProfile profile, PublicDisplayName? publicDisplayName)
     {
         var user = new HtUser
         {
@@ -169,6 +249,9 @@ internal sealed class DemoAccountWriter
             Name = profile.Name,
             TimeZone = profile.TimeZone.Id,
             CreatedAt = profile.CreatedAt,
+            TakesPartInCommunity = publicDisplayName is not null,
+            PublicDisplayName = publicDisplayName?.Value,
+            PublicDisplayNameKey = publicDisplayName?.Key,
         };
 
         IdentityResult result;
@@ -176,18 +259,28 @@ internal sealed class DemoAccountWriter
         {
             result = await _users.CreateAsync(user, password).ConfigureAwait(false);
         }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is SqlException sql && HabitMapping.IsUniqueIndexViolation(sql, HtDbContext.PublicDisplayNameKeyIndex))
+        {
+            return (null, CreateDemoCommunityAccountOutcome.DisplayNameTaken);
+        }
         catch (DbUpdateException exception) when (HabitMapping.IsUniqueIndexViolation(exception))
         {
-            return null;
+            return (null, CreateDemoCommunityAccountOutcome.EmailTaken);
+        }
+        catch (DbUpdateException exception)
+        {
+            var number = exception.InnerException is SqlException sql ? sql.Number : 0;
+            throw new InvalidOperationException($"{_failure}: the demo account could not be written (SQL error {number}).");
         }
 
         if (result.Succeeded)
         {
-            return new AccountId(user.Id);
+            return (new AccountId(user.Id), CreateDemoCommunityAccountOutcome.Created);
         }
 
         return result.Errors.Any(e => e.Code == DuplicateUserNameCode)
-            ? null
+            ? (null, CreateDemoCommunityAccountOutcome.EmailTaken)
             : throw new InvalidOperationException(
                 _failure + ": " + string.Join(", ", result.Errors.Select(e => e.Code)));
     }
