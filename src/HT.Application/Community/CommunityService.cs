@@ -119,6 +119,73 @@ public sealed class CommunityService
         };
     }
 
+    /// <summary>
+    /// The four Consistency Bands (FR-006 to FR-009), the same for every audience (FR-011): in band order, each with its
+    /// label, its participants' public display names in alphabetical order ignoring case, their number and its text, and
+    /// the number of participants in a band with "{n} participants · names in alphabetical order". A participant with
+    /// fewer than 10 counted results, and an account that does not take part, appear nowhere.
+    /// </summary>
+    public async Task<CommunityBandsResult> GetBandsAsync(CancellationToken cancellationToken)
+    {
+        var figures = await ReadFiguresAsync(cancellationToken).ConfigureAwait(false);
+        return CommunityBandsResult.Found(BandsOf(figures));
+    }
+
+    /// <summary>
+    /// The band summary (FR-010), the same for every audience (FR-011): four counts in the order 90%+, 70%+, 50%+,
+    /// Below 50%, each with "1 participant" or "{n} participants", counting only participants in a band.
+    /// </summary>
+    public async Task<BandSummaryResult> GetBandSummaryAsync(CancellationToken cancellationToken)
+    {
+        var figures = await ReadFiguresAsync(cancellationToken).ConfigureAwait(false);
+        return BandSummaryResult.Found(SummaryOf(figures));
+    }
+
+    /// <summary>
+    /// The one computation of every community view (research R-05): the clock read once, one
+    /// <see cref="ICommunityStore.ReadParticipantsAsync"/> from <see cref="Rolling30DayWindow.RecordsFrom"/> of the
+    /// read's UTC date, every participant's goals through <see cref="CountedResults.Of"/> into one
+    /// <see cref="CommunityParticipant"/> each, and <see cref="CommunityFigures.Of"/> over them. The facts do not leave
+    /// this method; only the figures do.
+    /// </summary>
+    private async Task<CommunityFigures> ReadFiguresAsync(CancellationToken cancellationToken)
+    {
+        var now = _clock.GetUtcNow();
+        var recordsFrom = Rolling30DayWindow.RecordsFrom(DateOnly.FromDateTime(now.UtcDateTime));
+        var facts = await _community.ReadParticipantsAsync(recordsFrom, cancellationToken).ConfigureAwait(false);
+        var participants = facts
+            .Select(participant => new CommunityParticipant(
+                participant.Name,
+                participant.Goals
+                    .SelectMany(goal => CountedResults.Of(goal.Goal, goal.Records, goal.Exemptions, now))
+                    .ToList()))
+            .ToList();
+        return CommunityFigures.Of(participants);
+    }
+
+    private static CommunityBandsView BandsOf(CommunityFigures figures) =>
+        new(
+            figures.Bands
+                .Select(members => new BandView(
+                    members.Band,
+                    CommunityTexts.BandLabel(members.Band),
+                    members.Names.Select(name => name.Value).ToList(),
+                    members.Names.Count,
+                    CommunityTexts.Participants(members.Names.Count)))
+                .ToList(),
+            figures.InABand,
+            CommunityTexts.ParticipantsInAlphabeticalOrder(figures.InABand));
+
+    private static BandSummaryView SummaryOf(CommunityFigures figures) =>
+        new(
+            figures.Bands
+                .Select(members => new BandCount(
+                    members.Band,
+                    CommunityTexts.BandLabel(members.Band),
+                    members.Names.Count,
+                    CommunityTexts.Participants(members.Names.Count)))
+                .ToList());
+
     private static ParticipationView NotTakingPart(string? name) => new(false, name, null, null);
 
     /// <summary>The access checks of FR-002 steps 1 and 2 and FR-005, in order (as <c>GoalService</c> checks them).</summary>

@@ -1,0 +1,57 @@
+@rendermode InteractiveServer
+@using HT.Application.Community
+@using HT.Domain.Community
+@* design/components/BandList, "Slice 9 state" (HP-002, HP-007, research R-09; contracts/host.md "Community page"): the
+   slice's one Interactive Server island, given the four BandViews as its only parameter. It reads nothing itself, so
+   the page reads the community once per render, and its parameter stays JSON-serializable (strings, ints, an enum,
+   lists). One .ht-bandlist__row per band, in the given order, its label in words; the band's first 6 names in the given
+   (alphabetical) order, separated by ", "; the rest are in the markup from the first render (the prerender included), in
+   a span with the id that the "+ N more" button's aria-controls names and the hidden attribute until the button is
+   pressed. The button stays after the names and hides them again on a second press (the disclosure pattern). A band of
+   6 or fewer names has no button; an empty band reads "No one in this band yet.". Every text comes from CommunityTexts
+   (HP-006); the component computes no band, qualification or count. *@
+@foreach (var band in Bands)
+{
+    var shown = band.Names.Take(ShownNames);
+    var rest = band.Names.Skip(ShownNames).ToList();
+    var expanded = _expanded.Contains(band.Band);
+    <div class="ht-bandlist__row">
+        <b>@band.Label</b>
+        @if (band.Names.Count == 0)
+        {
+            <div class="ht-muted">@CommunityTexts.NoOneInThisBandYet</div>
+        }
+        else if (rest.Count == 0)
+        {
+            <div>@string.Join(NameSeparator, shown)</div>
+        }
+        else
+        {
+            <div>@string.Join(NameSeparator, shown)<span id="@RestId(band.Band)" hidden="@(!expanded)">@(NameSeparator + string.Join(NameSeparator, rest))</span> <HtButton Variant="HtButton.ButtonVariant.Ghost" Small="true" aria-expanded="@(expanded ? "true" : "false")" aria-controls="@RestId(band.Band)" @onclick="() => Toggle(band.Band)">@CommunityTexts.MoreNames(rest.Count)</HtButton></div>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>The names a band shows before its "+ N more" button (design/components/BandList, "Slice 9 state").</summary>
+    private const int ShownNames = 6;
+
+    private const string NameSeparator = ", ";
+
+    private readonly HashSet<ConsistencyBand> _expanded = [];
+
+    /// <summary>The four bands in band order, as the page's one <c>CommunityService</c> read gives them; the component reads nothing itself.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<BandView> Bands { get; set; } = [];
+
+    /// <summary>The id of the element that holds a band's names after its first 6.</summary>
+    private static string RestId(ConsistencyBand band) => "bandlist-" + band.ToString().ToLowerInvariant() + "-rest";
+
+    private void Toggle(ConsistencyBand band)
+    {
+        if (!_expanded.Remove(band))
+        {
+            _expanded.Add(band);
+        }
+    }
+}
