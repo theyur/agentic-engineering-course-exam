@@ -371,6 +371,117 @@ public sealed class PageReaderTests
         Assert.Null(PageReader.ReadTableText(html, "Goal history"));
     }
 
+    /// <summary>
+    /// The Community page's "Consistency Bands" card as Community.razor and the prerendered BandList island write it
+    /// (T062): a band with more than 6 names and its hidden rest, a band of fewer, an empty band and the last band, with
+    /// the island's markers and the "How bands work" card after it.
+    /// </summary>
+    private const string CommunityBandsHtml = """
+        <div class="ht-grid-2"><section class="ht-card"><h2 class="ht-card__title">Consistency Bands</h2>
+        <p class="ht-card__sub">9 participants &#xB7; names in alphabetical order</p>
+        <!--Blazor:{"type":"server","prerenderId":"a1","key":{"locationHash":"b2","formattedComponentKey":""},"sequence":0,"descriptor":"c3"}--><div class="ht-bandlist__row"><b>90%&#x2B;</b>
+                <div>Ada, Ben, Cleo, Dan, Demo Ada, Demo Ben<span id="bandlist-ninetyplus-rest" hidden>, Eve, Zoe &amp; Co</span> <button type="button" class="ht-btn ht-btn--ghost ht-btn--sm" aria-expanded="false" aria-controls="bandlist-ninetyplus-rest">&#x2B; 2 more</button></div></div>
+            <div class="ht-bandlist__row"><b>70%&#x2B;</b>
+                <div>Demo Cleo</div></div>
+            <div class="ht-bandlist__row"><b>50%&#x2B;</b>
+                <div class="ht-muted">No one in this band yet.</div></div>
+            <div class="ht-bandlist__row"><b>Below 50%</b>
+                <div>Demo Finn, Gus</div></div><!--Blazor:{"prerenderId":"a1"}--></section>
+        <aside class="ht-card"><h2 class="ht-card__title">How bands work</h2><div class="ht-goal">No ranks: names are listed alphabetically.</div></aside></div>
+        """;
+
+    [Fact]
+    public void ReadBands_maps_each_band_label_to_its_names_including_those_behind_more()
+    {
+        var bands = PageReader.ReadBands(CommunityBandsHtml);
+
+        Assert.Equal(["90%+", "70%+", "50%+", "Below 50%"], bands.Keys);
+        Assert.Equal(["Ada", "Ben", "Cleo", "Dan", "Demo Ada", "Demo Ben", "Eve", "Zoe & Co"], bands["90%+"]);
+        Assert.Equal(["Demo Cleo"], bands["70%+"]);
+        Assert.Empty(bands["50%+"]);
+        Assert.Equal(["Demo Finn", "Gus"], bands["Below 50%"]);
+    }
+
+    [Theory]
+    [InlineData("""<p>90%+</p><div class="ht-bandlist">Demo Ada</div>""")]
+    [InlineData("""<div class="ht-bandlist__rows"><b>90%+</b><div>Demo Ada</div></div>""")]
+    [InlineData("""<div class="ht-bandlist__row"><div>Demo Ada</div></div>""")]
+    [InlineData("""<div class="ht-bandlist__row"><b>90%+</b><div>Demo Ada</div>""")]
+    public void ReadBands_is_empty_without_a_closed_labelled_band_row(string html)
+    {
+        Assert.Empty(PageReader.ReadBands(html));
+    }
+
+    [Fact]
+    public void ReadPerformance_maps_each_catalog_habit_row_to_its_band_and_contributors_cells()
+    {
+        // The section "Catalog habit performance" as Community.razor writes it (T062), after another table: a habit with a
+        // band, one with insufficient data, and one whose name has an entity.
+        const string html = """
+            <table class="ht-table" aria-label="Goal history"><tbody><tr><td>Yoga</td><td>Below 50%</td><td>1 contributors</td></tr></tbody></table>
+            <section class="ht-section"><div class="ht-section__head"><h2>Catalog habit performance</h2></div><div class="ht-stack">
+            <p class="ht-muted">Combined results of participants with goals based on each catalog habit. Shown only with 5 or more contributors.</p>
+            <div class="ht-table-wrap"><table class="ht-table" aria-label="Catalog habit performance"><thead><tr><th scope="col">Catalog habit</th><th scope="col">Band</th><th scope="col">Contributors</th></tr></thead>
+            <tbody><tr><td><b>Reading</b></td><td><span class="ht-num">50%&#x2B;</span></td><td>6 contributors</td></tr>
+            <tr><td><b>Tea &amp; tidy</b></td><td><span class="ht-num">70%&#x2B;</span></td><td>12 contributors</td></tr>
+            <tr><td><b>Walking</b></td><td><span class="ht-muted">Insufficient community data</span></td><td>fewer than 5</td></tr>
+            <tr><td><b>Yoga</b></td><td><span class="ht-num">90%&#x2B;</span></td><td>5 contributors</td></tr></tbody></table></div></div></section>
+            """;
+
+        var rows = PageReader.ReadPerformance(html);
+
+        Assert.Equal(["Reading", "Tea & tidy", "Walking", "Yoga"], rows.Keys);
+        Assert.Equal(new PerformanceRow("50%+", "6 contributors"), rows["Reading"]);
+        Assert.Equal(new PerformanceRow("Insufficient community data", "fewer than 5"), rows["Walking"]);
+        Assert.Equal(new PerformanceRow("90%+", "5 contributors"), rows["Yoga"]);
+    }
+
+    [Theory]
+    [InlineData("""<div class="ht-card"><p class="ht-card__sub">No catalog habits yet.</p></div>""")]
+    [InlineData("""<table class="ht-table" aria-label="Catalog habit performance overview"><tr><td>Yoga</td><td>90%+</td><td>5 contributors</td></tr></table>""")]
+    [InlineData("""<table class="ht-table" aria-label="Catalog habit performance"><tr><td>Yoga</td><td>90%+</td><td>5 contributors</td></tr>""")]
+    [InlineData("""<table class="ht-table" aria-label="Catalog habit performance"><tr><td>Yoga</td><td>90%+</td></tr></table>""")]
+    public void ReadPerformance_is_empty_without_a_closed_table_of_that_label_with_three_cells(string html)
+    {
+        Assert.Empty(PageReader.ReadPerformance(html));
+    }
+
+    [Fact]
+    public void ReadBandNow_reads_the_band_after_your_band_now_in_the_what_others_can_see_card()
+    {
+        // The Profile's Community tab as Profile.razor writes it for a participant in a band (T044), after a card that
+        // has its own .ht-num element.
+        const string html = """
+            <div class="ht-grid-2"><section class="ht-card"><h2 class="ht-card__title">Community</h2><span class="ht-num">Below 50%</span></section>
+            <section class="ht-card"><h2 class="ht-card__title">What others can see</h2>
+            <div class="ht-goal">Your public name in one Consistency Band</div>
+            <div class="ht-goal">An anonymous share in catalog habit statistics</div>
+            <div class="ht-goal">Never: your goals, records, notes or custom habits</div>
+            <div class="ht-goal ht-inline">
+                <span class="ht-muted">Your band now</span><span class="ht-spacer"></span><span class="ht-num">90%&#x2B;</span>
+            </div></section></div>
+            """;
+
+        Assert.Equal("90%+", PageReader.ReadBandNow(html));
+    }
+
+    [Theory]
+    // Profile.razor for a participant in no band and for one who does not take part (T044).
+    [InlineData("""
+        <section class="ht-card"><h2 class="ht-card__title">What others can see</h2><div class="ht-goal">
+        <span class="ht-muted">Your band now</span>
+        <p class="ht-card__sub">Not in a band yet: you need at least 10 finalized results in the last 30 days.</p></div></section>
+        <section class="ht-card"><h2 class="ht-card__title">Account</h2><span class="ht-num">90%+</span></section>
+        """)]
+    [InlineData("""<section class="ht-card"><h2 class="ht-card__title">What others can see</h2><div class="ht-goal"><span class="ht-muted">You do not take part.</span></div></section>""")]
+    [InlineData("""<section class="ht-card"><h2 class="ht-card__title">Community</h2><span class="ht-muted">Your band now</span><span class="ht-num">90%+</span></section>""")]
+    [InlineData("""<section class="ht-card"><h2 class="ht-card__title">What others can see</h2><span class="ht-num">90%+</span><span class="ht-muted">Your band now</span></section>""")]
+    [InlineData("""<section class="ht-card"><h2 class="ht-card__title">What others can see</h2><span class="ht-muted">Your band now</span><span class="ht-num">90%+</span>""")]
+    public void ReadBandNow_is_null_without_a_band_after_your_band_now_in_that_card(string html)
+    {
+        Assert.Null(PageReader.ReadBandNow(html));
+    }
+
     [Fact]
     public void ReadAssetUrls_returns_stylesheets_and_scripts_in_document_order_without_inline_scripts()
     {

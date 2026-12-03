@@ -28,3 +28,16 @@ The last part of the preview shows the page for registered users as slice 4 buil
 - "Suggested starting goals": each row adds secondary "Start with this" (→ `/goals/new?habit={id}&kind=catalog&suggestion={n}`, counted from 1).
 - "Your goals on this habit", only when the user has goals on it: each goal's name links to its goal page, in name order. No consistency or streak (slice 6).
 - No community card (slice 9).
+
+## Slice 9 state
+
+The last part of the preview shows the page as slice 9 builds it (HP-005, US3-AS12, contracts/host.md "Catalog habit page", ADR 0008). The full preview's card sentence said "Combined consistency of people who opted in …"; it is replaced everywhere by the spec's sentence, because "consistency" names one goal's figure (constitution I).
+
+- The card "Catalog habit performance" in the right column for every audience: visitors, registered users and administrators. Everything else is slice 4's for registered users and slice 2's for visitors and administrators.
+  1. the eyebrow "Community · last 30 days" and the title "Catalog habit performance" (`h2.ht-card__title`);
+  2. from 5 contributors, "{band} band · {n} contributors" ("90%+ band · 5 contributors", `HabitBandLine`) as one whole text in a `.ht-num`; below 5, "Insufficient community data" in `ht-muted`, with no band and no count (FR-015, FR-017);
+  3. the sentence "Combined results of people who opted in and have goals on this habit. Shown only with 5 or more contributors." (`ht-card__sub`).
+- The card is shown also when the habit has no suggested starting goals and the user has no goals on it: the two-column grid shows whenever the card does, with the left column empty then.
+- A Draft, an Unpublished or an unknown habit still shows the Not found page (slice 2), refused before the card is read, so no page of this slice shows "This catalog habit does not exist." (plan "Spec discrepancies" 1). A habit unpublished between the details read and the card read also shows the Not found page, never the page without its card (T055).
+- The preview's inline sizes on the card (`margin-top:2px` on the title, `margin:8px 0` on the line, `font-size:22px` on the `.ht-num`) are preview-only, as on the Profile's "Your band now": the built card uses `ht-eyebrow`, `ht-card__title`, `ht-inline`, `ht-num` / `ht-muted` and `ht-card__sub` only (T055).
+- The card's figures come from `GetCatalogHabitPerformanceAsync`, every text from `CommunityTexts` (HP-006); the page computes no band, count or minimum (HP-008).

@@ -26,6 +26,12 @@ Research R-06. Decides whether a deployment or refresh succeeded (HP-017, SC-005
 > `IDemoGoalChangeStore` in the coverage rule, and the `PageReader` readers `ReadAttemptLines` and `ReadTableText`
 > (slice 8 HP-012, `specs/009-goal-changes/contracts/host.md` "Smoke check"). Checks 1 to 8 are unchanged.
 
+> **Slice 9 (ADR 0029).** [ADR 0029](../../../docs/adr/0029-demo-community-loading.md) adds demo community loading
+> (`demo8@example.com` to `demo15@example.com`). This contract gains a check 10 `demo community demo8@example.com`, the
+> sixth demo data port `IDemoCommunityStore` in the coverage rule, and the `PageReader` readers `ReadBands`,
+> `ReadPerformance` (with its `PerformanceRow` records) and `ReadBandNow` (slice 9 HP-012,
+> `specs/010-community/contracts/host.md` "Smoke check"). Checks 1 to 9 are unchanged.
+
 ## Invocation
 
 ```text
@@ -60,6 +66,7 @@ with its own cookies on every call.
 | 7 | `demo report demo5@example.com` (slice 6) | `DemoReportService.DemoEmail` signs in with the demo password, `GET /goals` shows the 3 names of `DemoReport.GoalNames`, the page of "Strength training, 2 times a week" has the stat label "Streak, weeks", and `GET /` has "Missed this week" among its tile labels and "Missed" among its status chips: 6 expected texts |
 | 8 | `demo pause demo6@example.com` (slice 7) | `DemoPauseService.DemoEmail` signs in with the demo password, the page of "Meditation, 10 min daily", reached through its link on `GET /goals`, has "Excused" among its status chips, and `GET /goals?tab=paused` shows the goal "Drinking water, 8 glasses a day" with a meta text that starts "Paused until" in the same goal item: 3 expected texts |
 | 9 | `demo goal changes demo7@example.com` (slice 8) | `DemoGoalChangeService.DemoEmail` signs in with the demo password, `GET /goals?tab=ended` shows the goal "Sugar, at most 1 sweet a day", the page of "Meditation, 5 min daily", reached through its link on `GET /goals`, has an attempt line that starts "Attempt 2 · started", the page of "Reading, 20 min daily" has in its Settings card the row "From …" with "25 min daily", and `GET /profile?tab=history` has the table "Goal history" with "Abandoned" in it: 4 expected texts |
+| 10 | `demo community demo8@example.com` (slice 9) | As an anonymous visitor, `GET /community` shows "Demo Ada" in "90%+", "Demo Cleo" in "70%+", "Demo Eva" in "50%+" and "Demo Finn" in "Below 50%" among the Consistency Bands, and in the table "Catalog habit performance" "Yoga" with "90%+" and "5 contributors", "Reading" with "50%+" and "6 contributors", and "Walking" with "Insufficient community data"; then `DemoCommunity.FirstEmail` signs in with the demo password and `GET /profile?tab=community` shows "90%+" after "Your band now": 8 expected texts |
 
 - Sign-in: `GET /sign-in`, read the antiforgery token and the `sign-in` handler, `POST /sign-in` with
   `Input.Email` and `Input.Password`, and expect a redirect that is not back to `/sign-in`.
@@ -130,6 +137,27 @@ with its own cookies on every call.
     (`PageReader.ReadTableText`: the first `table.ht-table` whose `aria-label` is the label, up to its `</table>`, each tag
     made one space, entities decoded and white space runs made one space) must hold "Abandoned" (ordinal), the outcome
     of "Meditation"'s ended attempt 1. Another table's words or a chip outside the table do not count.
+- Check 10 (slice 9 HP-012):
+  - The names and their bands come from `DemoCommunity.ExpectedBands`, the habits and their figures from
+    `DemoCommunity.ExpectedPerformance`, demo8's band from `DemoCommunity.SignInBand`, and every text from
+    `CommunityTexts` (`BandLabel`, `Contributors`, `InsufficientCommunityData`, `YourBandNow`, and the titles
+    `CatalogHabitPerformanceTitle` and `WhatOthersCanSeeTitle`), so no text is typed in the tool. Every expected text is
+    matched whole and ordinally.
+  - Parts 1 to 4, on `GET /community` with a client that has not signed in: each name must be one of the names of the
+    row of its band (`PageReader.ReadBands`: for each `div.ht-bandlist__row`, up to its own `</div>`, the text of its
+    first `<b>`, the band label, mapped to the rest of the row's text without the "+ N more" button and the "No one in
+    this band yet." line, split at ", "). The names behind "+ N more" are in the markup from the first render and count;
+    a name in another band does not.
+  - Parts 5 to 7, on the same page: the row of the table "Catalog habit performance" whose first cell equals the habit
+    name (`PageReader.ReadPerformance`: each body row with at least three cells, its first cell's text mapped to its
+    second and third, each tag made one space, entities decoded and white space runs made one space) must have the band
+    cell `CommunityTexts.BandLabel(band)` and the contributors cell `CommunityTexts.Contributors(n)`, or, for a habit with
+    neither ("Walking"), the band cell `CommunityTexts.InsufficientCommunityData`.
+  - Part 8: `DemoCommunity.FirstEmail` signs in with another client, and on `GET /profile?tab=community`
+    `PageReader.ReadBandNow` (in the card titled "What others can see", found as `ReadCardText` finds a card, the text of
+    the first element with the class `ht-num` after the element whose text is "Your band now", or null) must equal
+    `CommunityTexts.BandLabel(DemoCommunity.SignInBand)`. A participant in no band, or one who does not take part, has
+    no such element, and a `.ht-num` in another card does not count.
 - Timings, reported for SC-001 and never failing a check (one sample is not SC-001's 9 of 10):
   - `first`: the duration of the first request of check 1, from sending to the full response, whether it
     succeeded or not; when it did not succeed and a retry was needed, the line says `first <ms> ms (retried)`
@@ -139,12 +167,12 @@ with its own cookies on every call.
     every stylesheet and script the page links (`<link rel="stylesheet" href>`, `<script src>`), fetched one
     after another with that account's cookie, as a signed-in browser without a cache does (slice 1 research
     R-09: no-store, one security-stamp lookup per request). It does not include opening the interactive
-    circuit. Checks 6, 7, 8 and 9 do not measure it.
+    circuit. Checks 6, 7, 8, 9 and 10 do not measure it.
 
 ## Coverage rule
 
 All demo data is written through the demo data ports `IDemoDataStore` (ADR 0013, slice 2 research R-09),
-`IDemoHistoryStore` (slice 5, ADR 0018), `IDemoReportStore` (slice 6, ADR 0021), `IDemoPauseStore` (slice 7, ADR 0023) and `IDemoGoalChangeStore` (slice 8, ADR 0026). Every data parameter of every method of each port (all parameters but
+`IDemoHistoryStore` (slice 5, ADR 0018), `IDemoReportStore` (slice 6, ADR 0021), `IDemoPauseStore` (slice 7, ADR 0023), `IDemoGoalChangeStore` (slice 8, ADR 0026) and `IDemoCommunityStore` (slice 9, ADR 0029). Every data parameter of every method of each port (all parameters but
 the `CancellationToken`) has an entry in the smoke check's public coverage map `SmokeCheckCoverage`, keyed by
 port, method name, parameter name and parameter type, with the check that verifies it:
 
@@ -172,8 +200,13 @@ port, method name, parameter name and parameter type, with the check that verifi
 | `IDemoGoalChangeStore` | `CreateDemoGoalChangeAccountAsync` | `password` | `string` | 9 demo goal changes: the sign-in |
 | `IDemoGoalChangeStore` | `CreateDemoGoalChangeAccountAsync` | `profile` | `DemoAccountProfile` | 9 demo goal changes: the sign-in |
 | `IDemoGoalChangeStore` | `CreateDemoGoalChangeAccountAsync` | `goals` | `IReadOnlyList<DemoGoalChangeGoal>` | 9 demo goal changes: the ended goal on the Ended tab, the attempt line and the later settings row on goal pages, and an Abandoned outcome in the Goal history |
+| `IDemoCommunityStore` | `CreateDemoCommunityAccountAsync` | `email` | `Email` | 10 demo community: the sign-in |
+| `IDemoCommunityStore` | `CreateDemoCommunityAccountAsync` | `password` | `string` | 10 demo community: the sign-in |
+| `IDemoCommunityStore` | `CreateDemoCommunityAccountAsync` | `profile` | `DemoAccountProfile` | 10 demo community: the sign-in |
+| `IDemoCommunityStore` | `CreateDemoCommunityAccountAsync` | `publicDisplayName` | `PublicDisplayName?` | 10 demo community: the names in their bands, and the Profile's band |
+| `IDemoCommunityStore` | `CreateDemoCommunityAccountAsync` | `goals` | `IReadOnlyList<DemoHistoryGoal>` | 10 demo community: the bands and the catalog habit performance of Yoga, Reading and Walking |
 
-That is 22 entries (10 until slice 5, 14 until slice 6, 18 until slice 7). A test (research R-11) reflects over every port and fails when a method or a data parameter has no entry, or an
+That is 27 entries (10 until slice 5, 14 until slice 6, 18 until slice 7, 22 until slice 8). A test (research R-11) reflects over every port and fails when a method or a data parameter has no entry, or an
 entry no longer matches a parameter of its port. A slice that adds demo data adds a method or a parameter to a
 port, adds a port, or changes a parameter's type, so its build of this test fails until it extends the check (a
 new port is also added to the test's list of ports). A slice that ships before this slice is implemented is
@@ -182,7 +215,7 @@ covered by the tasks gate instead (plan, Gates): the test does not exist yet the
 ## Output
 
 One line per check, in order. Every check runs, also after an earlier one failed (a failed `home` does not stop
-checks 2–9):
+checks 2–10):
 
 - a check with a list of expected names (`catalog`, `demo <email>`): `PASS <name> (<found> of <expected>)` or
   `FAIL <name>: <reason>`, where `<found>` counts the expected names present on the page, not the cards shown;
@@ -239,6 +272,16 @@ checks 2–9):
 
   No goal name, note, ending note, outcome, figure, date, goal path, attempt line, row or table text read from a page or
   other page content is printed;
+- `demo community demo8@example.com` (slice 9), in check 9's form: `PASS demo community demo8@example.com (8 of 8)` when
+  every part holds, otherwise `FAIL demo community demo8@example.com: <reason>`. Every page that can be reached is still
+  read; the reason is the first failing part's, in this order:
+  - `GET /community gave status <code>`;
+  - `<k> of 4 band names on the Community page shown` (parts 1 to 4);
+  - `<k> of 3 catalog habit rows on the Community page shown` (parts 5 to 7);
+  - `the sign-in was refused`;
+  - `GET /profile?tab=community gave status <code>`, or `0 of 1 band lines on the Profile shown`.
+
+  No public display name, habit name, band, count, page content or other figure is printed;
 - a check without a list (`home`, `https-redirect`, `administrator`): `PASS <name>` or `FAIL <name>: <reason>`;
 - check 2 with `--skip-http-redirect`: `SKIP https-redirect`;
 - a check that signs in and gets no response fails with `no response (<error>)` or `no response in time`.
@@ -277,7 +320,9 @@ starting a process:
   (slice 6), each the decoded texts of its leaf elements in document order; `ReadGoalMetas(html)` (slice 7), which
   returns `GoalMeta` records (the goal item's name, and its meta text without chips or null); `ReadAttemptLines(html)`,
   the decoded texts of the attempt lines in document order, and `ReadTableText(html, label)`, the text of the labelled
-  table or null (slice 8);
+  table or null (slice 8); `ReadBands(html)`, the band labels mapped to their names, `ReadPerformance(html)`, which
+  maps each catalog habit to a `PerformanceRow` record (band cell, contributors cell), and `ReadBandNow(html)`, the band
+  on the Profile's Community tab or null (slice 9);
 - `SmokeCheckCoverage`, whose `Entries` are `CoverageEntry` records (port type, method, parameter, parameter
   type, check).
 

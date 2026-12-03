@@ -74,6 +74,19 @@ internal static class HabitMapping
     public static bool IsUniqueIndexViolation(DbUpdateException exception) =>
         exception.InnerException is SqlException { Number: 2601 or 2627 };
 
+    /// <summary>
+    /// Slice 9 (research R-01): a unique-index violation (SQL errors 2601 and 2627) of the index named
+    /// <paramref name="indexName"/>, for a statement such as <c>ExecuteUpdate</c> that throws the <see cref="SqlException"/>
+    /// itself, or for a <see cref="DbUpdateException"/>'s inner exception. Only the error number and the index name are
+    /// compared; the message's duplicate value is never read out.
+    /// </summary>
+    internal static bool IsUniqueIndexViolation(SqlException exception, string indexName)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        ArgumentException.ThrowIfNullOrEmpty(indexName);
+        return exception.Number is 2601 or 2627 && exception.Message.Contains(indexName, StringComparison.Ordinal);
+    }
+
     private static SuggestedStartingGoalRow ToRow(SuggestedStartingGoal goal, int position, bool isMarked) => new()
     {
         Position = position,

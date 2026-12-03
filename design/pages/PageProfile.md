@@ -55,3 +55,24 @@ The last part of the preview shows Profile as slice 8 builds it (HP-006, US4-AS3
 - Account and Custom habits: unchanged (slice 4 and slice 2).
 - An administrator's Profile keeps its Account content without Tabs (slice 4), and has no Goal history; `?tab=history` is ignored there (FR-023).
 - Every text comes from `ReportText`, `GoalChangeTexts` and `DateTexts` (HP-008); the page builds none.
+
+## Slice 9 state
+
+The last part of the preview shows Profile as slice 9 builds it (HP-003, US1-AS14, contracts/host.md "Profile, Community tab", ADR 0008).
+
+- Header: slice 4's, unchanged.
+- Registered users: the link Tabs (`nav.ht-tabs`, `aria-label="Profile sections"`) read Account · Community · Goal history · Custom habits: "Account" (`/profile`), "Community" (`/profile?tab=community`), "Goal history" (`/profile?tab=history`) and "Custom habits" (`/profile?tab=custom-habits`). No counts. `?tab=community` shows the Community tab.
+- Community tab, in a two-column grid:
+  - Left card: one static form (`FormName="community"`) with
+    1. the Toggle "Take part in community comparison" in its form variant (`components/Toggle.md`, "Slice 9 state"): a native `input type="checkbox"` with `role="switch"` and `class="ht-toggle"`, its visible label, and the help "Off by default. When you stop, you are removed from bands and statistics; your private history stays." through `aria-describedby`. It is off for a new account. The full preview above shows a `button` Toggle beside "Save"; `components/Toggle.md` asks for a checkbox inside a form with "Save", so slice 9 uses the form variant (plan "Spec discrepancies" 2);
+    2. the TextField "Public display name" with the help "Shown in Consistency Bands. Your email is never shown." through `aria-describedby`, pre-filled with the kept name (empty for a new account; still filled after turning participation off);
+    3. primary "Save" (submit) and secondary "Cancel", a link to `/profile?tab=community` that restores the saved values.
+  - After Save: the outcome as a Notice (`role="status"`) above the form, inside the card: "You take part in community comparison." or "You no longer take part. Your private history stays.".
+  - Refusals, one at a time, under the name field as `ht-field__error`, with `aria-invalid="true"` on the input and the error's `id` added to its `aria-describedby` after the help: "Enter a public display name.", "The public display name can have at most 30 characters.", "The public display name cannot contain @.", "This public display name is already taken.". Nothing changes on a refusal. A not-signed-in refusal sends the user to sign in.
+  - Right card "What others can see": "Your public name in one Consistency Band", "An anonymous share in catalog habit statistics", "Never: your goals, records, notes or custom habits", then one of three forms (settled here, T004):
+    - taking part, in a band: "Your band now" (`ht-muted`) with the band in a `.ht-num` element ("90%+"), as in the full preview;
+    - taking part, in no band: "Your band now" with "Not in a band yet: you need at least 10 finalized results in the last 30 days." (`ht-card__sub`), the participation view's band text; no `.ht-num` element;
+    - not taking part: "You do not take part." (`ht-muted`) alone, with no "Your band now".
+- Account, Goal history and Custom habits: unchanged (slices 4, 8 and 2).
+- An administrator's Profile keeps its Account content without Tabs (slice 4) and has no Community tab; `?tab=community` is ignored there.
+- Every text comes from `CommunityTexts` (HP-006); the page computes no band or qualification (HP-008). The figures come from one `GetParticipationAsync`.

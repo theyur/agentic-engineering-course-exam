@@ -17,13 +17,13 @@
                Value="@Value"
                ValueChanged="@ValueChanged"
                ValueExpression="@ValueExpression" />
+    @if (ShowsHelp)
+    {
+        <span class="ht-field__help" id="@HelpId">@Help</span>
+    }
     @if (HasError)
     {
         <span class="ht-field__error" id="@ErrorId">@Error@ErrorContent</span>
-    }
-    else if (Help is not null)
-    {
-        <span class="ht-field__help" id="@HelpId">@Help</span>
     }
 </label>
 
@@ -43,7 +43,14 @@
     [Parameter]
     public string? Help { get; set; }
 
-    /// <summary>The error text; shown in place of the help text.</summary>
+    /// <summary>
+    /// Keeps the help under the field when there is an error, with the error after it and both ids in
+    /// <c>aria-describedby</c> (slice 9, the Profile's Community tab). Off by default: the error replaces the help.
+    /// </summary>
+    [Parameter]
+    public bool KeepsHelp { get; set; }
+
+    /// <summary>The error text; shown in place of the help text, or after it with <see cref="KeepsHelp"/>.</summary>
     [Parameter]
     public string? Error { get; set; }
 
@@ -106,5 +113,14 @@
 
     private string ErrorId => Id + "-error";
 
-    private string? DescribedBy => HasError ? ErrorId : Help is not null ? HelpId : null;
+    // With KeepsHelp, an error is added after the help (design/pages/PageProfile, slice 9 state); otherwise it replaces it.
+    private bool ShowsHelp => Help is not null && (!HasError || KeepsHelp);
+
+    private string? DescribedBy => (ShowsHelp, HasError) switch
+    {
+        (true, true) => HelpId + " " + ErrorId,
+        (false, true) => ErrorId,
+        (true, false) => HelpId,
+        _ => null,
+    };
 }

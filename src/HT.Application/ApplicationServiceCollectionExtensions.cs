@@ -1,4 +1,5 @@
 using HT.Application.Accounts;
+using HT.Application.Community;
 using HT.Application.Exemptions;
 using HT.Application.Goals;
 using HT.Application.Habits;
@@ -28,6 +29,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<DemoReportService>();
         services.AddScoped<DemoPauseService>();
         services.AddScoped<DemoGoalChangeService>();
+        services.AddScoped<DemoCommunityService>();
         // Slice 8 (research R-08): the catalog names goals at one time read, so the host builds it with the clock and
         // never falls back to the two-argument constructor. Only the clock is passed; the stores are resolved by the
         // constructor that takes it, so this file names no store port.
@@ -42,6 +44,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<AttemptService>();
         services.AddScoped<ExcusalService>();
         services.AddScoped<PauseService>();
+        services.AddScoped<CommunityService>();
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton(InstallationTimeZone.From(null));
         return services;

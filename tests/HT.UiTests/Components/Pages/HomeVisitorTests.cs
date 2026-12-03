@@ -1,8 +1,16 @@
 using Bunit;
 using Bunit.TestDoubles;
+using HT.Domain.Accounts;
+using HT.Domain.Community;
+using HT.Domain.Exemptions;
+using HT.Domain.Goals;
 using HT.Domain.Habits;
+using HT.Domain.Records;
+using HT.Domain.Time;
 using HT.Ui.Components.Pages;
 using HT.UnitTests.Fakes;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using static HT.UnitTests.Fakes.HabitSamples;
 
 namespace HT.UiTests.Components.Pages;
@@ -10,7 +18,8 @@ namespace HT.UiTests.Components.Pages;
 /// <summary>
 /// Slice 1 US5-AS8, AS9, HP-011, amended by slice 2 HP-012 (US5-AS2): the visitor Home shows the hero with
 /// "Register free" and "Browse the catalog", "How it works" and "Popular in the catalog", and, since slice 6 HP-004, the
-/// hero's example GoalStats card, and nothing else.
+/// hero's example GoalStats card, and, since slice 9 HP-004 (US4-AS6), the last section "Community" with the band summary,
+/// and nothing else.
 /// </summary>
 public sealed class HomeVisitorTests : BunitContext
 {
@@ -52,7 +61,8 @@ public sealed class HomeVisitorTests : BunitContext
     {
         var cut = Render<Home>();
 
-        Assert.Equal("How it works", Assert.Single(cut.FindAll(".ht-section__head h2")).TextContent);
+        // Slice 9 (T064, on purpose): the section "Community" is now the last one, also with no Published habit.
+        Assert.Equal(["How it works", "Community"], cut.FindAll(".ht-section__head h2").Select(h => h.TextContent));
         var steps = cut.FindAll(".ht-step");
         Assert.Equal(["1", "2", "3"], steps.Select(s => s.QuerySelector(".ht-step__n")!.TextContent));
         Assert.Equal(["Pick a habit", "Record what happened", "See your consistency"], steps.Select(s => s.QuerySelector("h3")!.TextContent));
@@ -67,13 +77,12 @@ public sealed class HomeVisitorTests : BunitContext
 
     /// <summary>
     /// Amended by slice 6 HP-004: the example card is part of the hero, not of the catalog preview, so only the
-    /// catalog preview (and slice 9's community parts) are absent.
+    /// catalog preview is absent. Slice 9 (T064, on purpose): the community parts are no longer absent; the section
+    /// "Community" shows with or without Published habits (HP-004).
     /// </summary>
     [Theory]
     [InlineData("Popular in the catalog")]
-    [InlineData("Community")]
-    [InlineData("participants")]
-    [InlineData("Consistency Bands")]
+    [InlineData("See all")]
     public void US5_AS8_HP_012_with_no_Published_habit_nothing_else_from_the_preview_is_shown(string absent)
     {
         _store.Add(Catalog("Hv Draft", CatalogHabitState.Draft));
@@ -82,7 +91,8 @@ public sealed class HomeVisitorTests : BunitContext
         var cut = Render<Home>();
 
         Assert.DoesNotContain(absent, cut.Markup.Replace("Community comparison is opt-in.", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
-        Assert.Empty(cut.FindAll(".ht-habit, .ht-grid-4, .ht-bands"));
+        Assert.Empty(cut.FindAll(".ht-habit, .ht-grid-4"));
+        Assert.Single(cut.FindAll(".ht-bands"));
     }
 
     [Theory]
@@ -131,7 +141,7 @@ public sealed class HomeVisitorTests : BunitContext
 
         var cut = Render<Home>();
 
-        Assert.Equal(["How it works", "Popular in the catalog"], cut.FindAll(".ht-section__head h2").Select(h => h.TextContent));
+        Assert.Equal(["How it works", "Popular in the catalog", "Community"], cut.FindAll(".ht-section__head h2").Select(h => h.TextContent));
         var seeAll = cut.Find(".ht-section__head a");
         Assert.Equal("See all 5 →", seeAll.TextContent);
         Assert.Equal("/catalog", seeAll.GetAttribute("href"));
@@ -169,5 +179,64 @@ public sealed class HomeVisitorTests : BunitContext
         Assert.Empty(cut.FindAll(".ht-hero"));
         Assert.DoesNotContain("Register free", cut.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Popular in the catalog", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Open Consistency Bands", cut.Markup, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll(".ht-bands"));
+    }
+
+    [Fact]
+    public void US4_AS6_the_last_section_Community_links_to_the_bands_and_shows_the_band_summary_counts()
+    {
+        var yoga = _store.Add(Catalog("Hv Yoga"));
+        var community = this.AddCommunity();
+        // 10 counted results each, read at Monday 30 November 2026, 12:00 UTC: Met in 10, 8, 7 and 3 of them.
+        foreach (var (name, met) in new[] { ("Hv Anna", 10), ("Hv Chen", 8), ("Hv Dmytro", 7), ("Hv Kai", 3) })
+        {
+            SeedParticipant(community, yoga.Id, name, met);
+        }
+
+        var cut = Render<Home>();
+
+        var section = cut.FindAll("section.ht-section")[^1];
+        Assert.Equal("Community", section.QuerySelector(".ht-section__head h2")!.TextContent);
+        var open = section.QuerySelector(".ht-section__head a")!;
+        Assert.Equal("Open Consistency Bands →", open.TextContent);
+        Assert.Equal("/community", open.GetAttribute("href"));
+        Assert.Equal(["90%+", "70%+", "50%+", "Below 50%"], section.QuerySelectorAll(".ht-band__name").Select(b => b.TextContent));
+        Assert.Equal(
+            ["1 participant", "2 participants", "0 participants", "1 participant"],
+            section.QuerySelectorAll(".ht-band__count").Select(c => c.TextContent));
+        Assert.Equal(
+            "Last 30 days · people who opted in · names listed alphabetically, never ranked.",
+            section.QuerySelector("p.ht-card__sub")!.TextContent);
+        Assert.DoesNotContain("Hv Anna", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HP_004_the_Community_section_shows_with_no_participant_with_0_participants_each()
+    {
+        var cut = Render<Home>();
+
+        var section = cut.FindAll("section.ht-section")[^1];
+        Assert.Equal("Community", section.QuerySelector(".ht-section__head h2")!.TextContent);
+        Assert.Equal(4, section.QuerySelectorAll(".ht-band").Length);
+        Assert.All(section.QuerySelectorAll(".ht-band__count"), count => Assert.Equal("0 participants", count.TextContent));
+    }
+
+    /// <summary>A participant with one daily yes/no goal on <paramref name="habit"/> from 18 November, Met on its first <paramref name="met"/> of 10 dates; sets the read time.</summary>
+    private void SeedParticipant(FakeCommunityStore community, HabitId habit, string name, int met)
+    {
+        var start = new DateOnly(2026, 11, 18);
+        Assert.True(GoalTarget.TryCreate(new GoalTargetFields
+        {
+            BuildOrReduce = BuildOrReduce.Build, Measurement = Measurement.YesNo, ScheduleKind = ScheduleKind.Times, Times = 1, Period = SchedulePeriod.Day,
+        }, out var target, out _));
+        Assert.True(PublicDisplayName.TryCreate(name, out var publicName, out _));
+        var owner = new AccountId(Guid.NewGuid());
+        community.AddAccount(owner, Role.RegisteredUser, new CommunityParticipation(true, publicName));
+        var goal = new Goal(new GoalId(Guid.NewGuid()), owner, new GoalHabit(habit, HabitKind.Catalog), start, null,
+            new GoalAttempt(1, start), [new GoalSettingsVersion(new GoalSettings(target, NamedTimeZone.Utc), start)]);
+        var yes = RecordValue.FromAnswer(YesNoAnswer.Yes);
+        community.AddGoal(owner, goal, [.. Enumerable.Range(0, met).Select(day => new GoalRecord(new RecordId(Guid.NewGuid()), start.AddDays(day), yes))], GoalExemptions.None);
+        ((FakeTimeProvider)Services.GetRequiredService<TimeProvider>()).SetUtcNow(new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero));
     }
 }

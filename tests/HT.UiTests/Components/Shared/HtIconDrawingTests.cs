@@ -37,6 +37,13 @@ public sealed class HtIconDrawingTests : BunitContext
         Assert.Empty(HabitIcon.All.Select(i => i.Name).Except(HtIcon.KnownNames, StringComparer.Ordinal));
     }
 
+    [Theory]
+    [InlineData("users")] // The MobileNav icon of "Community" (slice 9 HP-001).
+    public void The_navigation_icons_are_known(string name)
+    {
+        Assert.Contains(name, HtIcon.KnownNames);
+    }
+
     [Fact]
     public void Every_known_name_is_listed_once()
     {

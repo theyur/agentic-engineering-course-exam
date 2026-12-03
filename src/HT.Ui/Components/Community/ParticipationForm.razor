@@ -1,0 +1,113 @@
+@using HT.Application.Community
+@using HT.Domain.Accounts
+@inject CommunityService Community
+@inject NavigationManager Navigation
+@* design/pages/PageProfile, "Slice 9 state" (HP-003, HP-007, research R-09): the left card of the Profile's Community
+   tab. One static SSR form (FormName="community"): the Toggle "Take part in community comparison" (its form variant, a
+   native checkbox with role="switch") with its help, the TextField "Public display name" with its help, pre-filled with
+   the kept name, primary "Save" and secondary "Cancel" (a link to /profile?tab=community, which restores the saved
+   values). Save calls SaveParticipationAsync with the acting user. A save shows its text as a Notice role="status"
+   above the form and raises OnSaved, so the page reads the participation again; a name refusal shows under the field,
+   after its help, with aria-invalid="true" and the error's id added to aria-describedby, and the posted values kept;
+   a not-signed-in refusal sends the user to sign in. Every text comes from CommunityTexts. *@
+<section class="ht-card">
+    <EditForm Model="Input" method="post" FormName="@FormName" OnSubmit="SubmitAsync" class="ht-stack" novalidate>
+        @if (_saved is { } saved)
+        {
+            <Notice Role="status">@saved</Notice>
+        }
+        <Toggle Id="community-takes-part"
+                Label="@CommunityTexts.TakePartLabel"
+                Help="@CommunityTexts.TakePartHelp"
+                @bind-Value="Input.TakesPart" />
+        <TextField Id="community-name"
+                   Label="@CommunityTexts.PublicDisplayNameLabel"
+                   AutoComplete="off"
+                   Help="@CommunityTexts.PublicDisplayNameHelp"
+                   KeepsHelp="true"
+                   Error="@_error"
+                   @bind-Value="Input.PublicDisplayName" />
+        <div class="ht-inline">
+            <HtButton Type="submit">Save</HtButton>
+            <HtButton Variant="HtButton.ButtonVariant.Secondary" Href="@CancelAddress">Cancel</HtButton>
+        </div>
+    </EditForm>
+</section>
+
+@code {
+    /// <summary>The form's name, distinct from the other forms of the page.</summary>
+    public const string FormName = "community";
+
+    /// <summary>Cancel's address: the Community tab again, which shows the saved values.</summary>
+    public const string CancelAddress = "/profile?tab=community";
+
+    private const string SignInAddress = "/sign-in?returnUrl=%2Fprofile%3Ftab%3Dcommunity";
+
+    [SupplyParameterFromForm(FormName = FormName)]
+    private ParticipationInput Input { get; set; } = default!;
+
+    /// <summary>The signed-in registered user whose participation the form shows and saves.</summary>
+    [Parameter, EditorRequired]
+    public ActingUser ActingUser { get; set; } = ActingUser.Anonymous;
+
+    /// <summary>The stored participation as the page read it, shown before a post and after a save.</summary>
+    [Parameter, EditorRequired]
+    public ParticipationView Participation { get; set; } = default!;
+
+    /// <summary>Raised once after a save.</summary>
+    [Parameter]
+    public EventCallback OnSaved { get; set; }
+
+    private string? _saved;
+    private string? _error;
+
+    // Before a post, and after a save, the form shows the stored values as the page read them; after a refusal it keeps
+    // the posted values.
+    protected override void OnParametersSet()
+    {
+        Input ??= FromStored();
+        if (_saved is not null)
+        {
+            ShowStored();
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        _saved = null;
+        _error = null;
+
+        var result = await Community.SaveParticipationAsync(ActingUser, Input.TakesPart, Input.PublicDisplayName, CancellationToken.None);
+        switch (result.Outcome)
+        {
+            case ParticipationSaveOutcome.Saved:
+                _saved = result.Message;
+                await OnSaved.InvokeAsync();
+                ShowStored();
+                return;
+            case ParticipationSaveOutcome.NotSignedIn:
+                Navigation.NavigateTo(SignInAddress);
+                return;
+            default:
+                // The four name refusals, and NotForAdministrators, which the page never offers the form for.
+                _error = result.Message;
+                return;
+        }
+    }
+
+    private ParticipationInput FromStored() =>
+        new() { TakesPart = Participation.TakesPart, PublicDisplayName = Participation.PublicDisplayName };
+
+    private void ShowStored()
+    {
+        Input.TakesPart = Participation.TakesPart;
+        Input.PublicDisplayName = Participation.PublicDisplayName;
+    }
+
+    private sealed class ParticipationInput
+    {
+        public bool TakesPart { get; set; }
+
+        public string? PublicDisplayName { get; set; }
+    }
+}

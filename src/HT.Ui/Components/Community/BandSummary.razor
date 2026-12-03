@@ -1,0 +1,22 @@
+@using HT.Application.Community
+@* design/components/BandSummary, "Slice 9 state" (HP-004, HP-006, FR-010, US4-AS6; contracts/host.md "Visitor Home"):
+   the visitor Home's band summary, static, given the BandSummaryView of CommunityService.GetBandSummaryAsync. A card
+   with .ht-bands, one .ht-band per given count in the given (band) order, each named in words (.ht-band__name) with its
+   count text (.ht-band__count, "1 participant" or "{n} participants"), then the Home sentence. It is shown also with no
+   participant ("0 participants" each). No names. Every text comes from the view or CommunityTexts (HP-006); the
+   component computes no band and no count (HP-008). *@
+<div class="ht-card ht-stack">
+    <div class="ht-bands">
+        @foreach (var band in Summary.Bands)
+        {
+            <div class="ht-band"><span class="ht-band__name">@band.Label</span><span class="ht-band__count">@band.CountText</span></div>
+        }
+    </div>
+    <p class="ht-card__sub">@CommunityTexts.HomeSentence</p>
+</div>
+
+@code {
+    /// <summary>The four counts in band order, as the use case gives them.</summary>
+    [Parameter, EditorRequired]
+    public BandSummaryView Summary { get; set; } = null!;
+}

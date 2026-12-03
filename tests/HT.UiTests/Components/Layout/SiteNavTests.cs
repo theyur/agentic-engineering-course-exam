@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
 using HT.Ui.Components.Layout;
+using HT.Ui.Components.Shared;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
@@ -17,9 +18,9 @@ public sealed class SiteNavTests : BunitContext
 {
     private const string Email = "ana@example.com";
 
-    // Links of later slices (ADR 0008); none of them may appear in slice 4 ("Catalog" and "Admin" came with slice 2,
-    // "Goals" and "New goal" with slice 4).
-    private static readonly string[] LaterLinks = ["Community", "Send feedback"];
+    // Links of later slices (ADR 0008); none of them may appear yet ("Catalog" and "Admin" came with slice 2, "Goals"
+    // and "New goal" with slice 4, "Community" with slice 9).
+    private static readonly string[] LaterLinks = ["Send feedback"];
 
     // The slice 4 links, for registered users only (HP-009, FR-021).
     private static readonly string[] GoalLinks = ["Goals", "New goal"];
@@ -33,7 +34,7 @@ public sealed class SiteNavTests : BunitContext
     }
 
     [Fact]
-    public void US5_AS1_a_visitor_sees_the_product_name_catalog_sign_in_and_register_only()
+    public void US5_AS1_a_visitor_sees_the_product_name_catalog_community_sign_in_and_register_only()
     {
         var cut = Render<SiteNav>();
 
@@ -43,17 +44,16 @@ public sealed class SiteNavTests : BunitContext
         Assert.Equal(["Sign in", "Register"], Texts(cut.FindAll(".ht-nav__end > a")));
         Assert.Equal("/sign-in", cut.Find(".ht-nav__end > a.ht-btn--ghost").GetAttribute("href"));
         Assert.Equal("/register", cut.Find(".ht-nav__end > a.ht-btn--primary").GetAttribute("href"));
-        var catalog = Assert.Single(cut.FindAll(".ht-nav__links a"));
-        Assert.Equal("Catalog", catalog.TextContent);
-        Assert.Equal("/catalog", catalog.GetAttribute("href"));
+        Assert.Equal(["Catalog", "Community"], Texts(cut.FindAll(".ht-nav__links a")));
+        Assert.Equal(["/catalog", "/community"], cut.FindAll(".ht-nav__links a").Select(a => a.GetAttribute("href")));
         Assert.Equal("Main", cut.Find("nav.ht-nav__links").GetAttribute("aria-label"));
         Assert.Empty(cut.FindAll(".ht-avatar"));
         AssertAbsent(cut, [.. LaterLinks, .. GoalLinks, "Admin", "Today", "Profile", "Sign out"]);
     }
 
     [Theory]
-    [InlineData("RegisteredUser", new[] { "Today", "Goals", "Catalog" }, new[] { "/", "/goals", "/catalog" })]
-    [InlineData("Administrator", new[] { "Today", "Catalog", "Admin" }, new[] { "/", "/catalog", "/admin" })]
+    [InlineData("RegisteredUser", new[] { "Today", "Goals", "Catalog", "Community" }, new[] { "/", "/goals", "/catalog", "/community" })]
+    [InlineData("Administrator", new[] { "Today", "Catalog", "Community", "Admin" }, new[] { "/", "/catalog", "/community", "/admin" })]
     public void US5_AS2_AS3_a_signed_in_user_sees_the_links_of_the_role_and_the_avatar_menu_with_profile_and_sign_out(
         string role, string[] links, string[] hrefs)
     {
@@ -98,7 +98,7 @@ public sealed class SiteNavTests : BunitContext
 
         var menu = cut.Find("#" + SiteNav.MobileMenuId);
         Assert.Equal(
-            ["Today", "Goals", "Catalog", "hr", "New goal", "Profile", "Sign out"],
+            ["Today", "Goals", "Catalog", "Community", "hr", "New goal", "Profile", "Sign out"],
             menu.Children.Select(c => c.TagName == "HR" ? "hr" : c.TextContent.Trim()));
         Assert.Single(menu.QuerySelectorAll("a[href='/goals'] svg.ht-icon"));
         var newGoal = Assert.Single(menu.QuerySelectorAll("a[href='/goals/new']"));
@@ -163,22 +163,22 @@ public sealed class SiteNavTests : BunitContext
     }
 
     [Fact]
-    public void US5_AS4_the_narrow_menu_of_a_visitor_lists_catalog_sign_in_and_register()
+    public void US5_AS4_the_narrow_menu_of_a_visitor_lists_catalog_community_sign_in_and_register()
     {
         var cut = Render<SiteNav>();
         var wide = Texts(cut.FindAll(".ht-nav__links a, .ht-nav__end > a"));
 
         cut.Find(MobileButton).Click();
 
-        Assert.Equal(["Catalog", "Sign in", "Register"], wide);
+        Assert.Equal(["Catalog", "Community", "Sign in", "Register"], wide);
         Assert.Equal(wide, Texts(cut.FindAll(MobileItems)));
-        Assert.Equal(["/catalog", "/sign-in", "/register"], cut.FindAll($"#{SiteNav.MobileMenuId} a").Select(a => a.GetAttribute("href")));
+        Assert.Equal(["/catalog", "/community", "/sign-in", "/register"], cut.FindAll($"#{SiteNav.MobileMenuId} a").Select(a => a.GetAttribute("href")));
         Assert.Single(cut.FindAll($"#{SiteNav.MobileMenuId} a[href='/catalog'] svg.ht-icon"));
     }
 
     [Theory]
-    [InlineData("RegisteredUser", new[] { "Today", "Goals", "Catalog", "New goal", "Profile", "Sign out" })]
-    [InlineData("Administrator", new[] { "Today", "Catalog", "Admin", "Profile", "Sign out" })]
+    [InlineData("RegisteredUser", new[] { "Today", "Goals", "Catalog", "Community", "New goal", "Profile", "Sign out" })]
+    [InlineData("Administrator", new[] { "Today", "Catalog", "Community", "Admin", "Profile", "Sign out" })]
     public void US5_AS4_the_narrow_menu_of_a_signed_in_user_lists_the_same_items_as_the_wide_navigation(string role, string[] items)
     {
         SignIn(role);
@@ -207,8 +207,8 @@ public sealed class SiteNavTests : BunitContext
 
         cut.Find(MobileButton).Click();
 
-        string[] links = role == "Administrator" ? ["Today", "Catalog", "Admin"] : ["Today", "Goals", "Catalog"];
-        string[] hrefs = role == "Administrator" ? ["/", "/catalog", "/admin"] : ["/", "/goals", "/catalog"];
+        string[] links = role == "Administrator" ? ["Today", "Catalog", "Community", "Admin"] : ["Today", "Goals", "Catalog", "Community"];
+        string[] hrefs = role == "Administrator" ? ["/", "/catalog", "/community", "/admin"] : ["/", "/goals", "/catalog", "/community"];
         var children = cut.Find("#" + SiteNav.MobileMenuId).Children.Select(c => c.TagName == "HR" ? "hr" : c.TextContent.Trim()).ToList();
         Assert.Equal(links, children.TakeWhile(c => c != "hr"));
         foreach (var href in hrefs)
@@ -268,6 +268,64 @@ public sealed class SiteNavTests : BunitContext
         var cut = Render<SiteNav>();
 
         Assert.Equal("page", cut.Find(".ht-nav__links a").GetAttribute("aria-current"));
+    }
+
+    // Slice 9 HP-001 (contracts/host.md "Navigation"): "Community" after "Catalog" for every audience, before "Admin".
+    [Theory]
+    [InlineData(null, "/community", "Community")]
+    [InlineData(null, "/community/bands", "Community")]
+    [InlineData(null, "/communityx", null)]
+    [InlineData(null, "/catalog", "Catalog")]
+    [InlineData("RegisteredUser", "/community", "Community")]
+    [InlineData("RegisteredUser", "/community?tab=bands", "Community")]
+    [InlineData("RegisteredUser", "/community/bands", "Community")]
+    [InlineData("RegisteredUser", "/communityx", null)]
+    [InlineData("RegisteredUser", "/profile", null)]
+    [InlineData("Administrator", "/community", "Community")]
+    [InlineData("Administrator", "/community/bands", "Community")]
+    [InlineData("Administrator", "/communityx", null)]
+    [InlineData("Administrator", "/admin", "Admin")]
+    public void HP_001_community_is_marked_current_on_the_community_page_and_its_sub_paths_in_both_menus(
+        string? role, string path, string? current)
+    {
+        if (role is not null)
+        {
+            SignIn(role);
+        }
+
+        Services.GetRequiredService<NavigationManager>().NavigateTo(path);
+        var cut = Render<SiteNav>();
+        string[] expected = current is null ? [] : [current];
+
+        Assert.Equal(expected, Texts(cut.FindAll(".ht-nav__links a[aria-current=page]")));
+        cut.Find(MobileButton).Click();
+        Assert.Equal(expected, Texts(cut.FindAll($"#{SiteNav.MobileMenuId} a[aria-current=page]")));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("RegisteredUser")]
+    [InlineData("Administrator")]
+    public void HP_001_every_audience_has_one_community_link_in_each_menu_the_narrow_one_with_the_users_icon(string? role)
+    {
+        if (role is not null)
+        {
+            SignIn(role);
+        }
+
+        var cut = Render<SiteNav>();
+
+        var wide = Assert.Single(cut.FindAll(".ht-nav__links a[href='/community']"));
+        Assert.Equal("Community", wide.TextContent);
+        Assert.Null(wide.GetAttribute("aria-current"));
+        Assert.Equal("Community", Texts(cut.FindAll(".ht-nav__links a")).SkipWhile(t => t != "Catalog").Skip(1).First());
+
+        cut.Find(MobileButton).Click();
+
+        var narrow = Assert.Single(cut.FindAll($"#{SiteNav.MobileMenuId} a[href='/community']"));
+        Assert.Equal("Community", narrow.TextContent.Trim());
+        var icon = Assert.Single(narrow.QuerySelectorAll("svg.ht-icon"));
+        Assert.Equal(Render<HtIcon>(p => p.Add(x => x.Name, "users")).Find("svg").InnerHtml, icon.InnerHtml);
     }
 
     [Theory]

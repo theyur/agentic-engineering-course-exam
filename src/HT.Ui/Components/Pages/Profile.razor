@@ -2,16 +2,19 @@
 @attribute [Authorize]
 @using System.Globalization
 @using HT.Application.Accounts
+@using HT.Application.Community
 @using HT.Application.Habits
 @using HT.Application.Reports
 @using HT.Domain.Accounts
 @using HT.Ui.Account
 @using HT.Ui.Components.Account
+@using HT.Ui.Components.Community
 @using Microsoft.AspNetCore.Authorization
 @inject ActingUserAccessor ActingUsers
 @inject ProfileService Profiles
 @inject CustomHabitService CustomHabits
 @inject AttemptService Attempts
+@inject CommunityService Community
 @inject AccountSession AccountSession
 @inject NavigationManager Navigation
 @* design/pages/PageProfile. Slice 2 state for registered users (HP-008, US4-AS14): the header, then the link
@@ -28,7 +31,12 @@
    bold, a link to /goals/{id}/attempts/{n}, or to /goals/{id} for the goal's latest attempt), Attempt, Ended
    (DateTexts.ShortDate), Outcome (ReportText.OutcomeText as a Tag) and Note (td.ht-muted: the ending note, or "—"); with
    no ended attempt, a Card with ReportText.NoEndedGoalsYet in place of the table. An administrator's Profile keeps its
-   Account content without Tabs and ignores the tab (FR-023). *@
+   Account content without Tabs and ignores the tab (FR-023). Slice 9 (HP-003; design/pages/PageProfile, slice 9 state):
+   registered users get the tab "Community" after "Account" (?tab=community), so the tabs read Account · Community ·
+   Goal history · Custom habits. It reads the participation (CommunityService.GetParticipationAsync) only when that tab
+   is shown: the left card is ParticipationForm, the right card "What others can see" its three lines, then "Your band
+   now" with the band in a .ht-num element, or "Your band now" with the view's whole "Not in a band yet: …" sentence,
+   or "You do not take part." alone while off. An administrator's Profile ignores ?tab=community. *@
 <PageTitle>Profile · Habit Tracker</PageTitle>
 
 @if (_profile is { } profile)
@@ -99,6 +107,36 @@
                 </DataTable>
             }
         }
+        else if (_participation is { } participation)
+        {
+            <div class="ht-grid-2">
+                <ParticipationForm ActingUser="_actingUser" Participation="participation" OnSaved="ParticipationSavedAsync" />
+                <section class="ht-card">
+                    <h2 class="ht-card__title">@CommunityTexts.WhatOthersCanSeeTitle</h2>
+                    @foreach (var line in CommunityTexts.WhatOthersCanSeeLines)
+                    {
+                        <div class="ht-goal">@line</div>
+                    }
+                    @if (!participation.TakesPart)
+                    {
+                        <div class="ht-goal"><span class="ht-muted">@CommunityTexts.YouDoNotTakePart</span></div>
+                    }
+                    else if (participation.Band is not null)
+                    {
+                        <div class="ht-goal ht-inline">
+                            <span class="ht-muted">@CommunityTexts.YourBandNow</span><span class="ht-spacer"></span><span class="ht-num">@participation.BandText</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="ht-goal">
+                            <span class="ht-muted">@CommunityTexts.YourBandNow</span>
+                            <p class="ht-card__sub">@participation.BandText</p>
+                        </div>
+                    }
+                </section>
+            </div>
+        }
         else
         {
             <div class="ht-grid-2">
@@ -122,6 +160,9 @@
     /// <summary>Slice 8 (HP-006): the Goal history tab's value in the address.</summary>
     private const string HistoryTab = "history";
 
+    /// <summary>Slice 9 (HP-003): the Community tab's value in the address.</summary>
+    private const string CommunityTab = "community";
+
     /// <summary>The Note cell of an ended attempt without an ending note (design/pages/PageProfile, slice 8 state).</summary>
     private const string NoNote = "—";
 
@@ -137,7 +178,13 @@
     /// </summary>
     private IReadOnlyList<EndedAttemptView>? _goalHistory;
 
-    /// <summary>"custom-habits" opens the Custom habits tab, "history" the Goal history tab; anything else is Account.</summary>
+    /// <summary>
+    /// Slice 9 (HP-003): the acting user's own participation, read only for a registered user on the Community tab; null
+    /// otherwise, so an administrator's <c>?tab=community</c> shows the Account content.
+    /// </summary>
+    private ParticipationView? _participation;
+
+    /// <summary>"custom-habits" opens the Custom habits tab, "history" the Goal history tab, "community" the Community tab; anything else is Account.</summary>
     [SupplyParameterFromQuery(Name = "tab")]
     public string? Tab { get; set; }
 
@@ -145,9 +192,12 @@
 
     private bool ShowsHistory => string.Equals(Tab, HistoryTab, StringComparison.Ordinal);
 
+    private bool ShowsCommunity => string.Equals(Tab, CommunityTab, StringComparison.Ordinal);
+
     private IReadOnlyList<Tabs.TabItem> TabItems =>
     [
-        new("Account", "/profile", null, !ShowsCustomHabits && !ShowsHistory),
+        new("Account", "/profile", null, !ShowsCustomHabits && !ShowsHistory && !ShowsCommunity),
+        new(CommunityTexts.CommunityHeading, "/profile?tab=" + CommunityTab, null, ShowsCommunity),
         new("Goal history", "/profile?tab=" + HistoryTab, null, ShowsHistory),
         new("Custom habits", "/profile?tab=" + CustomHabitsTab, null, ShowsCustomHabits),
     ];
@@ -170,7 +220,22 @@
             var history = await Attempts.GetGoalHistoryAsync(_actingUser, CancellationToken.None);
             _goalHistory = history.Outcome == GoalHistoryListOutcome.Found ? history.Entries : null;
         }
+
+        if (_customHabits is not null && ShowsCommunity)
+        {
+            await ReadParticipationAsync();
+        }
     }
+
+    /// <summary>Slice 9 (HP-003): one GetParticipationAsync for the form and the card "What others can see".</summary>
+    private async Task ReadParticipationAsync()
+    {
+        var participation = await Community.GetParticipationAsync(_actingUser, CancellationToken.None);
+        _participation = participation.Outcome == ParticipationReadOutcome.Found ? participation.Participation : null;
+    }
+
+    // After a save the participation is read again, so the form and "What others can see" show the stored values.
+    private Task ParticipationSavedAsync() => ReadParticipationAsync();
 
     /// <summary>
     /// The Goal column's link (HP-006): the goal page for the goal's latest attempt, otherwise the attempt view.

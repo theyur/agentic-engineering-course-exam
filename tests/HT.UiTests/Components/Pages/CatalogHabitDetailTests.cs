@@ -2,18 +2,24 @@ using Bunit;
 using Bunit.TestDoubles;
 using HT.Application.Goals;
 using HT.Domain.Accounts;
+using HT.Domain.Community;
+using HT.Domain.Exemptions;
 using HT.Domain.Goals;
 using HT.Domain.Habits;
+using HT.Domain.Records;
 using HT.Domain.Time;
 using HT.Ui.Components.Pages;
 using HT.UnitTests.Fakes;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using static HT.UnitTests.Fakes.HabitSamples;
 
 namespace HT.UiTests.Components.Pages;
 
 /// <summary>
 /// US2-AS6, US2-AS7, HP-005 (slice 2): the slice-2 state of the detail page for visitors and administrators; slice 4
-/// US6-AS3, US6-AS5, HP-006: the registered user's state.
+/// US6-AS3, US6-AS5, HP-006: the registered user's state; slice 9 T056 (US3-AS12, HP-005, HP-007): the community card
+/// "Catalog habit performance" in the right column for every audience, seeded through <see cref="FakeCommunityStore"/>.
 /// </summary>
 public sealed class CatalogHabitDetailTests : BunitContext
 {
@@ -117,12 +123,15 @@ public sealed class CatalogHabitDetailTests : BunitContext
         Assert.Equal(["Start with this", "Start with this"], starts.Select(a => a.TextContent));
         Assert.Equal([newGoal + "&suggestion=1", newGoal + "&suggestion=2"], starts.Select(a => a.GetAttribute("href")));
         Assert.All(starts, a => Assert.Contains("ht-btn--secondary", a.ClassList));
-        Assert.Equal(["Suggested starting goals", "Your goals on this habit"], cut.FindAll(".ht-card__title").Select(t => t.TextContent));
+        // Slice 9 (T056, on purpose): the community card follows in the right column.
+        Assert.Equal(["Suggested starting goals", "Your goals on this habit", "Catalog habit performance"],
+            cut.FindAll(".ht-card__title").Select(t => t.TextContent));
         var goals = cut.FindAll(".ht-goal a.ht-goal__name");
         Assert.Equal(["Morning pages", "Reading, 3 times a week"], goals.Select(a => a.TextContent));
         Assert.Equal([$"/goals/{named.Id.Value:D}", $"/goals/{derived.Id.Value:D}"], goals.Select(a => a.GetAttribute("href")));
         Assert.DoesNotContain("Another account", cut.Markup, StringComparison.Ordinal);
-        foreach (var absent in new[] { "Community", "contributors", "streak", "Streak", "consistency" })
+        // Slice 9 (T056, on purpose): "Community" and "contributors" are now the card's; no streak or consistency.
+        foreach (var absent in new[] { "streak", "Streak", "consistency" })
         {
             Assert.DoesNotContain(absent, cut.Markup, StringComparison.Ordinal);
         }
@@ -162,7 +171,9 @@ public sealed class CatalogHabitDetailTests : BunitContext
         var cut = RenderHabit(_store.Add(Catalog("Walking", category: Category.Body, icon: "footprints")));
 
         Assert.Equal("Walking", cut.Find("h1").TextContent);
-        Assert.Empty(cut.FindAll(".ht-card"));
+        // Slice 9 (T056, on purpose): the community card is the only card, in the right column of the grid.
+        Assert.Equal(["Catalog habit performance"], cut.FindAll(".ht-card .ht-card__title").Select(t => t.TextContent));
+        Assert.Empty(cut.FindAll(".ht-stack > *"));
         Assert.Empty(cut.FindAll(".ht-lead"));
     }
 
@@ -175,13 +186,120 @@ public sealed class CatalogHabitDetailTests : BunitContext
 
         var cut = RenderHabit(walking);
 
-        Assert.Equal(["Your goals on this habit"], cut.FindAll(".ht-card__title").Select(t => t.TextContent));
+        // Slice 9 (T056, on purpose): the community card follows in the right column.
+        Assert.Equal(["Your goals on this habit", "Catalog habit performance"], cut.FindAll(".ht-card__title").Select(t => t.TextContent));
         Assert.Equal(["Walking, 3 times a week"], cut.FindAll(".ht-goal__name").Select(a => a.TextContent));
+    }
+
+    public static TheoryData<string?> Audiences => new() { null, "RegisteredUser", "Administrator" };
+
+    [Theory]
+    [MemberData(nameof(Audiences))]
+    public void Slice9_US3_AS12_every_audience_sees_the_card_with_the_band_and_the_contributors_in_the_right_column(string? role)
+    {
+        if (role is not null)
+        {
+            _authorization.SignIn(role);
+        }
+
+        var habit = Reading();
+        SeedContributors(habit, 5);
+
+        var cut = RenderHabit(habit);
+
+        var card = cut.Find(".ht-grid-2 > aside.ht-card");
+        Assert.Equal(["DIV", "ASIDE"], cut.Find(".ht-grid-2").Children.Select(column => column.TagName));
+        Assert.Contains("ht-stack", cut.Find(".ht-grid-2").FirstElementChild!.ClassList);
+        Assert.Equal("Community · last 30 days", card.QuerySelector(".ht-eyebrow")!.TextContent);
+        Assert.Equal("Catalog habit performance", card.QuerySelector("h2.ht-card__title")!.TextContent);
+        Assert.Equal("90%+ band · 5 contributors", card.QuerySelector(".ht-num")!.TextContent);
+        Assert.Equal(
+            "Combined results of people who opted in and have goals on this habit. Shown only with 5 or more contributors.",
+            card.QuerySelector(".ht-card__sub")!.TextContent);
+        Assert.DoesNotContain("Insufficient community data", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(Audiences))]
+    public void Slice9_US3_AS12_with_four_contributors_every_audience_sees_Insufficient_community_data(string? role)
+    {
+        if (role is not null)
+        {
+            _authorization.SignIn(role);
+        }
+
+        var habit = Reading();
+        SeedContributors(habit, 4);
+
+        var cut = RenderHabit(habit);
+
+        var card = cut.Find(".ht-grid-2 > aside.ht-card");
+        Assert.Equal("Insufficient community data", card.QuerySelector(".ht-muted")!.TextContent);
+        Assert.Null(card.QuerySelector(".ht-num"));
+        Assert.DoesNotContain("4 contributors", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("fewer than 5", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Slice9_a_registered_user_without_goals_on_a_habit_without_suggestions_sees_the_card_in_the_right_column()
+    {
+        _authorization.SignIn("RegisteredUser");
+
+        var cut = RenderHabit(_store.Add(Catalog("Walking", category: Category.Body, icon: "footprints")));
+
+        Assert.Empty(cut.FindAll(".ht-grid-2 > .ht-stack > *"));
+        Assert.Equal("Catalog habit performance", cut.Find(".ht-grid-2 > aside.ht-card h2.ht-card__title").TextContent);
+        Assert.Equal("Insufficient community data", cut.Find(".ht-grid-2 > aside.ht-card .ht-muted").TextContent);
+    }
+
+    [Theory]
+    [InlineData(CatalogHabitState.Draft)]
+    [InlineData(CatalogHabitState.Unpublished)]
+    public void Slice9_a_habit_that_is_not_Published_is_refused_before_the_card_is_read(CatalogHabitState state)
+    {
+        var habit = _store.Add(Catalog("Old habit", state));
+        SeedContributors(habit, 5);
+        var community = this.AddCommunity();
+
+        var cut = RenderHabit(habit);
+
+        Assert.Empty(cut.FindAll(".ht-card"));
+        Assert.DoesNotContain("Catalog habit performance", cut.Markup, StringComparison.Ordinal);
+        Assert.Equal(0, community.ParticipantsReads);
+    }
+
+    /// <summary>
+    /// Seeds <paramref name="count"/> participants, each with one daily yes/no goal on <paramref name="habit"/> from
+    /// Wednesday 18 November 2026 and "Yes" on 18 to 27 November, and sets the clock to Monday 30 November 2026, 12:00 UTC,
+    /// when those 10 results are final: each contributor's community consistency is 100%.
+    /// </summary>
+    private void SeedContributors(CatalogHabit habit, int count)
+    {
+        var community = this.AddCommunity();
+        var start = new DateOnly(2026, 11, 18);
+        Assert.True(GoalTarget.TryCreate(new GoalTargetFields
+        {
+            BuildOrReduce = BuildOrReduce.Build, Measurement = Measurement.YesNo, ScheduleKind = ScheduleKind.Times, Times = 1, Period = SchedulePeriod.Day,
+        }, out var target, out _));
+        var yes = RecordValue.FromAnswer(YesNoAnswer.Yes);
+        for (var i = 1; i <= count; i++)
+        {
+            var owner = new AccountId(Guid.NewGuid());
+            Assert.True(PublicDisplayName.TryCreate($"Contributor {i}", out var name, out _));
+            community.AddAccount(owner, Role.RegisteredUser, new CommunityParticipation(true, name));
+            var goal = new Goal(new GoalId(Guid.NewGuid()), owner, new GoalHabit(habit.Id, HabitKind.Catalog), start, null,
+                new GoalAttempt(1, start), [new GoalSettingsVersion(new GoalSettings(target, NamedTimeZone.Utc), start)]);
+            var records = Enumerable.Range(0, 10).Select(day => new GoalRecord(new RecordId(Guid.NewGuid()), start.AddDays(day), yes)).ToList();
+            community.AddGoal(owner, goal, records, GoalExemptions.None);
+        }
+
+        ((FakeTimeProvider)Services.GetRequiredService<TimeProvider>()).SetUtcNow(new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero));
     }
 
     private static void AssertNoLaterSlices(IRenderedComponent<CatalogHabitDetail> cut)
     {
-        foreach (var absent in new[] { "Your goals", "Start with this", "Use this habit", "You track this", "Community", "contributors" })
+        // Slice 9 (T056, on purpose): "Community" and "contributors" are now the card's, for every audience.
+        foreach (var absent in new[] { "Your goals", "Start with this", "Use this habit", "You track this" })
         {
             Assert.DoesNotContain(absent, cut.Markup, StringComparison.Ordinal);
         }

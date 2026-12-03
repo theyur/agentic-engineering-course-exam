@@ -1,12 +1,14 @@
 using HT.Application.Operator;
 using HT.Domain.Accounts;
+using HT.Domain.Community;
 using HT.Domain.Habits;
 
 namespace HT.SmokeCheck;
 
 /// <summary>
 /// One data parameter of a demo data port, <see cref="IDemoDataStore"/>, <see cref="IDemoHistoryStore"/>,
-/// <see cref="IDemoReportStore"/>, <see cref="IDemoPauseStore"/> or <see cref="IDemoGoalChangeStore"/>, and the
+/// <see cref="IDemoReportStore"/>, <see cref="IDemoPauseStore"/>, <see cref="IDemoGoalChangeStore"/> or
+/// <see cref="IDemoCommunityStore"/>, and the
 /// smoke check that verifies what it writes (contracts/smoke-check.md "Coverage rule").
 /// </summary>
 /// <param name="Port">The demo data port.</param>
@@ -19,7 +21,7 @@ public sealed record CoverageEntry(Type Port, string Method, string Parameter, T
 /// <summary>
 /// The coverage map of contracts/smoke-check.md "Coverage rule": every data parameter of every method of the demo data
 /// ports <see cref="IDemoDataStore"/>, <see cref="IDemoHistoryStore"/>, <see cref="IDemoReportStore"/>,
-/// <see cref="IDemoPauseStore"/> and <see cref="IDemoGoalChangeStore"/>, with the check
+/// <see cref="IDemoPauseStore"/>, <see cref="IDemoGoalChangeStore"/> and <see cref="IDemoCommunityStore"/>, with the check
 /// that verifies it. A test fails
 /// when a port gains a method or a parameter, or changes a parameter's type, without an entry here, so a slice that adds
 /// demo data extends the checks.
@@ -54,5 +56,12 @@ public static class SmokeCheckCoverage
         new(typeof(IDemoGoalChangeStore), nameof(IDemoGoalChangeStore.CreateDemoGoalChangeAccountAsync), "profile", typeof(DemoAccountProfile), "9 demo goal changes: the sign-in"),
         new(typeof(IDemoGoalChangeStore), nameof(IDemoGoalChangeStore.CreateDemoGoalChangeAccountAsync), "goals", typeof(IReadOnlyList<DemoGoalChangeGoal>),
             "9 demo goal changes: the ended goal on the Ended tab, the attempt line and the later settings row on goal pages, and an Abandoned outcome in the Goal history"),
+        new(typeof(IDemoCommunityStore), nameof(IDemoCommunityStore.CreateDemoCommunityAccountAsync), "email", typeof(Email), "10 demo community: the sign-in"),
+        new(typeof(IDemoCommunityStore), nameof(IDemoCommunityStore.CreateDemoCommunityAccountAsync), "password", typeof(string), "10 demo community: the sign-in"),
+        new(typeof(IDemoCommunityStore), nameof(IDemoCommunityStore.CreateDemoCommunityAccountAsync), "profile", typeof(DemoAccountProfile), "10 demo community: the sign-in"),
+        new(typeof(IDemoCommunityStore), nameof(IDemoCommunityStore.CreateDemoCommunityAccountAsync), "publicDisplayName", typeof(PublicDisplayName?),
+            "10 demo community: the names in their bands, and the Profile's band"),
+        new(typeof(IDemoCommunityStore), nameof(IDemoCommunityStore.CreateDemoCommunityAccountAsync), "goals", typeof(IReadOnlyList<DemoHistoryGoal>),
+            "10 demo community: the bands and the catalog habit performance of Yoga, Reading and Walking"),
     ];
 }

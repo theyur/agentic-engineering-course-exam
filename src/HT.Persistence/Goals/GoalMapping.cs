@@ -68,9 +68,22 @@ internal static class GoalMapping
     public static StoredGoal ToStoredGoal(GoalReadRow read)
     {
         ArgumentNullException.ThrowIfNull(read);
+        var habit = HabitOf(read.Goal);
+        var view = habit.Kind == HabitKind.Catalog ? CatalogView(read, habit.Id) : CustomView(read, habit.Id);
+        return new StoredGoal(ToGoal(read), view);
+    }
+
+    /// <summary>
+    /// Slice 9 (research R-04): only the Domain <see cref="Goal"/> of a read row, with no habit view, so a row read
+    /// without the habit's name, category and state maps too. The habit kind and identifier come from the row, the
+    /// attempts with their versions and endings through the one attempt mapping, and the own name only when the row has
+    /// one. <see cref="ToStoredGoal"/> builds its goal here, so its checks run in the same order as before.
+    /// </summary>
+    internal static Goal ToGoal(GoalReadRow read)
+    {
+        ArgumentNullException.ThrowIfNull(read);
         var row = read.Goal;
         var habit = HabitOf(row);
-        var view = habit.Kind == HabitKind.Catalog ? CatalogView(read, habit.Id) : CustomView(read, habit.Id);
 
         GoalName? ownName = null;
         if (row.Name is not null && (!GoalName.TryCreate(row.Name, out ownName, out _) || ownName is null))
@@ -84,17 +97,14 @@ internal static class GoalMapping
             throw new InvalidOperationException("A stored goal's first version does not apply from its start date.");
         }
 
-        Goal goal;
         try
         {
-            goal = new Goal(new GoalId(row.Id), new AccountId(row.OwnerId), habit, ownName, attempts);
+            return new Goal(new GoalId(row.Id), new AccountId(row.OwnerId), habit, ownName, attempts);
         }
         catch (ArgumentException)
         {
             throw new InvalidOperationException("A stored goal fails the goal invariants.");
         }
-
-        return new StoredGoal(goal, view);
     }
 
     /// <summary>The stored ending of an attempt row; null while it is not ended. A row that fails a check is a fault naming no value (HP-010).</summary>

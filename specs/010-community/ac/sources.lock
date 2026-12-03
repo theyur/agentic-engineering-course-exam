@@ -1,0 +1,11 @@
+{
+  "group": "sources",
+  "feature": "specs/010-community",
+  "files": {
+    "specs/010-community/acceptance.md": "3bfdec3af4ede55f4e46f95c917f94c996ab2a9229e5bca05e3391d56f4d27ea"
+  },
+  "spec": {
+    "path": "specs/010-community/spec.md",
+    "sha256": "af8efdc73b1684942a2b2df298a6ce0e149f22503941fb01ae90b3de28b6cebf"
+  }
+}

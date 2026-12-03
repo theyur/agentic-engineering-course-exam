@@ -1,0 +1,7 @@
+{
+  "group": "features",
+  "feature": "specs/010-community",
+  "files": {
+    "tests/HT.AcceptanceTests/Features/F010/community.feature": "83e92f4449e14dbd11ff75875c7d9fd8833e8593b0a76c03c3c37b47b26528cc"
+  }
+}
