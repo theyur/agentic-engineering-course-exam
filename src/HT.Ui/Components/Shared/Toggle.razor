@@ -3,7 +3,9 @@
 @* design/components/Toggle, "Slice 9 state (form variant)": a native checkbox with role="switch" and class="ht-toggle",
    bound to a bool of an EditForm, so it posts its value (name, value="true") with a static SSR form and needs no
    script. Its visible label names the input (for), and its help is read through aria-describedby. On by :checked, the
-   focus ring by :focus-visible (css/ht-components.css). The state is never shown by colour alone: the knob moves, and
+   focus ring by :focus-visible (css/ht-components.css). The knob is a span next to the input, not the input's ::after:
+   an input is a replaced element, and browsers need not draw pseudo-elements on it. The state is never shown by colour
+   alone: the knob moves, and
    role="switch" gives the on/off state to assistive technology. *@
 <div class="ht-toggle-field">
     <div class="ht-toggle-field__text">
@@ -13,15 +15,18 @@
             <span class="ht-field__help" id="@HelpId">@Help</span>
         }
     </div>
-    <input type="checkbox"
-           role="switch"
-           class="ht-toggle"
-           id="@Id"
-           name="@NameAttributeValue"
-           value="true"
-           checked="@CurrentValue"
-           aria-describedby="@(Help is null ? null : HelpId)"
-           @onchange="Changed" />
+    <span class="ht-toggle-switch">
+        <input type="checkbox"
+               role="switch"
+               class="ht-toggle"
+               id="@Id"
+               name="@NameAttributeValue"
+               value="true"
+               checked="@CurrentValue"
+               aria-describedby="@(Help is null ? null : HelpId)"
+               @onchange="Changed" />
+        <span class="ht-toggle-switch__knob" aria-hidden="true"></span>
+    </span>
 </div>
 
 @code {

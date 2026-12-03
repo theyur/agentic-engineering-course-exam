@@ -25,6 +25,20 @@ public sealed class ToggleTests : BunitContext
     }
 
     [Fact]
+    public void The_knob_is_a_hidden_span_right_after_the_input_in_the_switch()
+    {
+        // The knob shows the state without colour; it is its own element, since an input need not draw its ::after.
+        var cut = Render<ToggleHost>(p => p.Add(x => x.Help, Help));
+
+        var input = cut.Find("div.ht-toggle-field > span.ht-toggle-switch > input#takes-part");
+        var knob = input.NextElementSibling!;
+        Assert.Equal("SPAN", knob.TagName);
+        Assert.Contains("ht-toggle-switch__knob", knob.ClassList);
+        Assert.Equal("true", knob.GetAttribute("aria-hidden"));
+        Assert.Empty(knob.TextContent);
+    }
+
+    [Fact]
     public void The_visible_label_names_the_input_and_the_help_describes_it()
     {
         var cut = Render<ToggleHost>(p => p.Add(x => x.Help, Help));
