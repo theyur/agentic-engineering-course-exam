@@ -43,6 +43,8 @@ public sealed record HabitSuggestionStatus(HabitSuggestionStatusKind Kind, strin
     private static bool IsLater(HabitSuggestionFact fact, HabitSuggestionFact than)
     {
         var byDate = fact.DecidedAt!.Value.CompareTo(than.DecidedAt!.Value);
-        return byDate > 0 || (byDate == 0 && fact.DecidedOrder!.Value > than.DecidedOrder!.Value);
+        // Stryker disable once Equality : DecidedOrder comes from one sequence (data-model.md), so two decided facts never share it and >= gives the same
+        var laterOrder = fact.DecidedOrder!.Value > than.DecidedOrder!.Value;
+        return byDate > 0 || (byDate == 0 && laterOrder);
     }
 }
