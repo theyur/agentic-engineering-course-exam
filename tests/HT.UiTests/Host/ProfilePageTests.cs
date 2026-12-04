@@ -285,8 +285,39 @@ public sealed partial class ProfilePageTests(HostFixture host)
         Assert.Contains("<div class=\"ht-row__meta\">Home · Reduce</div>", html, StringComparison.Ordinal);
         Assert.Contains($"href=\"/custom-habits/{shower.Value}\" aria-label=\"Edit Ui-Ch Profile shower\">Edit</a>", html, StringComparison.Ordinal);
         Assert.Contains("<span class=\"ht-chip ht-chip--strong\">Private</span>", html, StringComparison.Ordinal);
+        // Slice 10 (HP-001), a change on purpose: a never-suggested habit's row has no suggestion Tag and, after "Edit",
+        // the link "Suggest for catalog" to its custom habit page with ?suggest=1.
+        Assert.Contains($"aria-label=\"Edit Ui-Ch Profile shower\">Edit</a><a class=\"ht-btn ht-btn--ghost ht-btn--sm\" href=\"/custom-habits/{shower.Value}?suggest=1\" "
+            + "aria-label=\"Suggest Ui-Ch Profile shower for catalog\">Suggest for catalog</a>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<span class=\"ht-chip\" tabindex=\"-1\">", html, StringComparison.Ordinal);
         Assert.DoesNotContain("Ui-Ch Profile other", html, StringComparison.Ordinal);
         Assert.DoesNotContain("Change password", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Slice_10_HP_001_a_suggested_habits_row_shows_the_Tag_after_Private_and_no_Suggest_for_catalog()
+    {
+        var account = await host.CreateAccountAsync("suggest.profile@example.com", Password);
+        var waiting = await host.ArrangeCustomHabitAsync(account.Id, Definition("Ui-Ch Profile waiting", Category.Body, icon: "droplet"));
+        var never = await host.ArrangeCustomHabitAsync(account.Id, Definition("Ui-Ch Profile never", Category.Home));
+        await host.SuggestCustomHabitAsync(account.Id, waiting);
+        using var browser = host.CreateBrowser();
+        await SignInAsync(browser, "suggest.profile@example.com", Password, keepSignedIn: false);
+
+        var (status, html) = await browser.GetPageAsync("/profile?tab=custom-habits");
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        var start = html.IndexOf("<div class=\"ht-row__name\">Ui-Ch Profile waiting</div>", StringComparison.Ordinal);
+        Assert.True(start >= 0, "The waiting habit has a row.");
+        var next = html.IndexOf("<div class=\"ht-row\">", start, StringComparison.Ordinal);
+        var row = next < 0 ? html[start..] : html[start..next];
+        Assert.Contains("<span class=\"ht-chip ht-chip--strong\">Private</span><span class=\"ht-chip\" tabindex=\"-1\">Suggested</span>", row, StringComparison.Ordinal);
+        Assert.Contains($"href=\"/custom-habits/{waiting.Value}\" aria-label=\"Edit Ui-Ch Profile waiting\">Edit</a>", row, StringComparison.Ordinal);
+        Assert.DoesNotContain("Suggest for catalog", row, StringComparison.Ordinal);
+        Assert.DoesNotContain($"/custom-habits/{waiting.Value}?suggest=1", html, StringComparison.Ordinal);
+        Assert.Contains($"href=\"/custom-habits/{never.Value}?suggest=1\" aria-label=\"Suggest Ui-Ch Profile never for catalog\">Suggest for catalog</a>",
+            html, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(html, ">Suggested</span>"));
     }
 
     [Fact]

@@ -1,0 +1,63 @@
+@using HT.Application.Habits
+@using HT.Domain.Suggestions
+@* design/components/HabitCard, "Slice 10 state" (HP-001, D-3; contracts/host.md "Custom-habit surfaces"): a custom habit's
+   suggestion state as a neutral Tag with its word ("Suggested", "Published in catalog", "Accepted", "Not accepted"),
+   never colour alone; nothing for a habit that was never suggested. Under "Not accepted" the administrator's reason,
+   when there is one, in ht-muted. The Tag and the reason sit in different places on each surface (after the Tags on a
+   card and in the custom habit page's head, under the category line on a Profile row), so the surface renders this
+   component once for the Tag (Part Tag) and once where the reason goes (Part Reason, as Place gives its markup). The
+   word and the reason come from the owner's own read (CustomHabitView.Suggestion); the component decides nothing.
+   The Tag takes the focus after "Send suggestion" (FocusAsync), so it has tabindex="-1". *@
+@if (Status is { } status)
+{
+    if (Part == SuggestionStatePart.Tag)
+    {
+        <span class="ht-chip" tabindex="-1" @ref="_tag">@status.Text</span>
+    }
+    else if (status.Kind == HabitSuggestionStatusKind.NotAccepted && !string.IsNullOrWhiteSpace(status.Reason))
+    {
+        if (Place == SuggestionReasonPlace.Row)
+        {
+            <div class="ht-row__meta ht-muted">@status.Reason</div>
+        }
+        else
+        {
+            <p class="ht-muted ht-card__sub">@status.Reason</p>
+        }
+    }
+}
+
+@code {
+    private ElementReference _tag;
+
+    /// <summary>The habit's suggestion state; null when the habit was never suggested.</summary>
+    [Parameter]
+    public HabitSuggestionStatusView? Status { get; set; }
+
+    /// <summary>Which part this instance renders: the Tag, or the reason under "Not accepted".</summary>
+    [Parameter]
+    public SuggestionStatePart Part { get; set; } = SuggestionStatePart.Tag;
+
+    /// <summary>
+    /// The reason's markup: <c>p.ht-muted.ht-card__sub</c> under the Tags of a card or of the custom habit page's head,
+    /// or a second <c>.ht-row__meta.ht-muted</c> line on a Profile row (design/pages/PageProfile.md, "Slice 10 state").
+    /// </summary>
+    [Parameter]
+    public SuggestionReasonPlace Place { get; set; } = SuggestionReasonPlace.Card;
+
+    /// <summary>Moves the focus to the Tag; does nothing without one.</summary>
+    public ValueTask FocusAsync() =>
+        Status is not null && Part == SuggestionStatePart.Tag ? _tag.FocusAsync() : ValueTask.CompletedTask;
+
+    public enum SuggestionStatePart
+    {
+        Tag,
+        Reason,
+    }
+
+    public enum SuggestionReasonPlace
+    {
+        Card,
+        Row,
+    }
+}

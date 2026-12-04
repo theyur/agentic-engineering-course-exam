@@ -3,10 +3,13 @@
 @attribute [Authorize]
 @rendermode InteractiveServer
 @using HT.Application.Habits
+@using HT.Application.Suggestions
 @using HT.Domain.Accounts
 @using HT.Domain.Habits
 @using HT.Ui.Account
+@using HT.Domain.Suggestions
 @using HT.Ui.Components.Habits
+@using HT.Ui.Components.Suggestions
 @using HT.Ui.Habits
 @using Microsoft.AspNetCore.Authorization
 @inject UseCaseScope UseCases
@@ -19,7 +22,11 @@
    because a goal was created in the meantime shows the use case's text in a Notice and leaves out "Delete" from
    then on. A habit that is gone by then shows a Notice and the form can no longer be saved. Another user's, a
    deleted or an unknown habit, and an administrator on either address, get the Not found page; the use cases
-   refuse on their own (FR-022, FR-025, FR-035). Every use case runs in its own scope. *@
+   refuse on their own (FR-022, FR-025, FR-035). Every use case runs in its own scope. Slice 10 (HP-001, HP-003;
+   PageCustomHabit.md "Slice 10 state"): editing, the head shows the suggestion Tag (no "Private" Tag) and the reason
+   under "Not accepted", and at its right, but while "Suggested", "Suggest for catalog", which opens the SuggestDialog;
+   ?suggest=1 opens it once after the habit loads, only when the action is shown. After "Send suggestion" the page
+   reads the habit again and the focus goes to the new Tag. The privacy card's third line is CustomHabitForm's. *@
 <PageTitle>@Title · Habit Tracker</PageTitle>
 
 @if (_ready)
@@ -30,7 +37,18 @@
             <div>
                 <h1>@Title</h1>
                 <span class="ht-muted">A private habit for your own goals.</span>
+                @if (Id is not null && _suggestion is not null)
+                {
+                    <div class="ht-inline ht-head-tags"><SuggestionStateTag @ref="_suggestionTag" Status="_suggestion" /></div>
+                    <SuggestionStateTag Status="_suggestion" Part="SuggestionStateTag.SuggestionStatePart.Reason" />
+                }
             </div>
+            @if (CanSuggest)
+            {
+                <span class="ht-spacer"></span>
+                <button type="button" class="ht-btn ht-btn--ghost" aria-haspopup="dialog" aria-label="@SuggestionTexts.SuggestActionName(_savedName)"
+                        @ref="_suggestButton" @onclick="OpenSuggest">@SuggestionTexts.SuggestAction</button>
+            }
         </div>
         <div class="ht-stack">
             @if (_gone is { } gone)
@@ -68,6 +86,8 @@
                     <HtButton Variant="HtButton.ButtonVariant.Secondary" @onclick="CloseDelete">Cancel</HtButton>
                 </Footer>
             </HtDialog>
+            <SuggestDialog Open="_suggesting" OnClose="CloseSuggest" FocusOnClose="FocusAfterSuggestAsync"
+                           HabitId="new HabitId(Id.Value)" HabitName="@_savedName" ActingUser="_actingUser" OnSent="SentAsync" />
         }
     </div>
 }
@@ -88,10 +108,22 @@
     private Guid? _loadedId;
     private ElementReference _deleteButton;
     private ElementReference _deleteRefusedNotice;
+    private HabitSuggestionStatusView? _suggestion;
+    private bool _suggesting;
+    private bool _sent;
+    private ElementReference _suggestButton;
+    private SuggestionStateTag? _suggestionTag;
 
     /// <summary>The habit being edited; null on the create address.</summary>
     [Parameter]
     public Guid? Id { get; set; }
+
+    /// <summary>"?suggest=1" (the Profile's link) opens the SuggestDialog once after the habit loads (HP-001).</summary>
+    [SupplyParameterFromQuery(Name = "suggest")]
+    public int? Suggest { get; set; }
+
+    /// <summary>"Suggest for catalog" on an edited habit that is not "Suggested" (D-2), while it still exists.</summary>
+    private bool CanSuggest => Id is not null && _gone is null && _suggestion?.Kind != HabitSuggestionStatusKind.Suggested;
 
     private string Title => Id is null ? "New custom habit" : "Edit custom habit";
 
@@ -123,6 +155,9 @@
         _savedName = string.Empty;
         _goalCount = 0;
         _confirmDelete = false;
+        _suggestion = null;
+        _suggesting = false;
+        _sent = false;
         if (Id is not { } id)
         {
             // Nothing to read yet: the list's outcome says whether this user may have custom habits at all.
@@ -149,8 +184,51 @@
         _model = HabitFormModel.From(habit.Name, habit.Description, habit.Category, habit.Intent, habit.Icon);
         _savedName = habit.Name;
         _goalCount = habit.GoalCount;
+        _suggestion = habit.Suggestion;
+        _suggesting = Suggest == 1 && CanSuggest;
         _ready = true;
     }
+
+    private void OpenSuggest()
+    {
+        if (CanSuggest)
+        {
+            _sent = false;
+            _suggesting = true;
+        }
+    }
+
+    private void CloseSuggest() => _suggesting = false;
+
+    /// <summary>"Sent": the page reads its habit again (now "Suggested"), then the dialog closes.</summary>
+    private async Task SentAsync()
+    {
+        if (Id is not { } id)
+        {
+            return;
+        }
+
+        var actingUser = _actingUser;
+        var result = await UseCases.RunAsync<CustomHabitService, CustomHabitResult>(
+            (service, token) => service.GetAsync(actingUser, new HabitId(id), token), CancellationToken.None);
+        if (result.Habit is { } habit)
+        {
+            _suggestion = habit.Suggestion;
+            _goalCount = habit.GoalCount;
+        }
+        else
+        {
+            _gone = result.Message;
+        }
+
+        _sent = true;
+        _suggesting = false;
+    }
+
+    /// <summary>After "Sent" the focus goes to the new Tag (the action is gone); otherwise back to the action.</summary>
+    private ValueTask FocusAfterSuggestAsync() =>
+        _sent ? _suggestionTag?.FocusAsync() ?? ValueTask.CompletedTask
+        : CanSuggest ? _suggestButton.FocusAsync() : ValueTask.CompletedTask;
 
     /// <summary>
     /// Saves the habit; then "Save habit" goes to My custom habits and "Save and create goal" to the New goal page

@@ -70,6 +70,20 @@ public static class HabitHost
         Assert.Equal(DeleteCustomHabitOutcome.Deleted, deleted);
     }
 
+    /// <summary>
+    /// Suggests a custom habit of <paramref name="owner"/> for the catalog through the host's use case (slice 10), as the
+    /// SuggestDialog does; the result must be "Sent".
+    /// </summary>
+    public static async Task SuggestCustomHabitAsync(this HostFixture host, HT.Domain.Accounts.AccountId owner, HabitId id, string? message = null)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        await using var scope = host.Services.CreateAsyncScope();
+        var actingUser = HT.Domain.Accounts.ActingUser.ForAccount(owner, HT.Domain.Accounts.Role.RegisteredUser);
+        var sent = await scope.ServiceProvider.GetRequiredService<HT.Application.Suggestions.HabitSuggestionService>()
+            .SuggestAsync(actingUser, id, message, CancellationToken.None);
+        Assert.Equal(HT.Application.Suggestions.SuggestOutcome.Sent, sent.Outcome);
+    }
+
     /// <summary>A new account of this role and a browser signed in as it.</summary>
     public static async Task<(HttpClient Browser, HT.Domain.Accounts.AccountId Account)> SignedInAccountAsync(
         this HostFixture host, string email, HT.Domain.Accounts.Role role, string password = "walking42")

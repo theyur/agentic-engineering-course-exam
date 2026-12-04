@@ -4,6 +4,7 @@ using HT.Application.Goals;
 using HT.Domain.Accounts;
 using HT.Domain.Goals;
 using HT.Domain.Habits;
+using HT.Domain.Suggestions;
 using HT.Domain.Time;
 using CustomHabitPage = HT.Ui.Components.Pages.CustomHabit;
 using HT.UnitTests.Fakes;
@@ -24,7 +25,13 @@ public sealed class CustomHabitPageTests : BunitContext
     private readonly BunitAuthorizationContext _authorization;
     private readonly FakeCustomHabitStore _store;
     private readonly FakeGoalStore _goals;
+    private readonly FakeHabitSuggestionStore _suggestions;
     private int _notFound;
+
+    /// <summary>The privacy card's third line (HP-003, spec "Design changes").</summary>
+    private const string PrivacyLine =
+        "If you suggest it for the catalog, administrators see only what the suggestion sends, with your account name or email. "
+        + "An administrator may publish an independent copy; your habit and goals stay private.";
 
     public CustomHabitPageTests()
     {
@@ -32,6 +39,7 @@ public sealed class CustomHabitPageTests : BunitContext
         this.AddCatalog();
         _store = this.AddCustomHabits();
         _goals = this.AddGoals();
+        _suggestions = this.AddSuggestions();
         Navigation.OnNotFound += (_, _) => _notFound++;
     }
 
@@ -111,10 +119,14 @@ public sealed class CustomHabitPageTests : BunitContext
         Assert.Equal("/custom-habits", cut.Find(".ht-form-actions a").GetAttribute("href"));
         Assert.Contains("ht-btn--ghost", cut.Find(".ht-form-actions a").ClassList);
         Assert.DoesNotContain("Delete", cut.Markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("Suggest", cut.Markup, StringComparison.Ordinal);
+        // Slice 10, changes on purpose: a habit that is not saved has no "Suggest for catalog" and no suggestion Tag, and
+        // the privacy card gains its third line on the New page too (HP-003, T005).
+        Assert.DoesNotContain("Suggest for catalog", cut.Markup, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll(".ht-page-head button"));
+        Assert.Empty(cut.FindAll(".ht-head-tags"));
         var privacy = cut.Find("aside.ht-card");
         Assert.Equal("Private", privacy.QuerySelector("h2")!.TextContent);
-        Assert.Equal(["Only you can see custom habits. Admins cannot see them.", "They never appear in the catalog or in community statistics."],
+        Assert.Equal(["Only you can see custom habits. Admins cannot see them.", "They never appear in the catalog or in community statistics.", PrivacyLine],
             privacy.QuerySelectorAll(".ht-goal").Select(g => g.TextContent));
         Assert.Empty(cut.FindAll("[role=dialog]"));
         Assert.Equal(0, _notFound);
@@ -470,5 +482,133 @@ public sealed class CustomHabitPageTests : BunitContext
         Assert.False(cut.Find("form fieldset").HasAttribute("disabled"));
         Assert.Equal(address, Navigation.Uri);
         Assert.Equal(0, _notFound);
+    }
+
+    private IRenderedComponent<CustomHabitPage> RenderEditSuggest(HabitId id)
+    {
+        Navigation.NavigateTo($"/custom-habits/{id.Value}?suggest=1");
+        return Render<CustomHabitPage>(p => p.Add(x => x.Id, id.Value));
+    }
+
+    private List<string> FocusedIds(int count) =>
+        JSInterop.VerifyFocusAsyncInvoke(count).Select(i => Assert.IsType<ElementReference>(i.Arguments[0]).Id).ToList();
+
+    private static AngleSharp.Dom.IElement? SuggestAction(IRenderedComponent<CustomHabitPage> cut) =>
+        cut.FindAll(".ht-page-head button").SingleOrDefault();
+
+    [Fact]
+    public void Slice_10_HP_001_editing_a_never_suggested_habit_has_Suggest_for_catalog_in_the_head_no_Tag_and_the_privacy_line()
+    {
+        var owner = SignInOwner();
+        var habit = _store.Add(owner, Definition("Cold shower", Category.Body));
+
+        var cut = RenderEdit(habit.Id);
+
+        var action = SuggestAction(cut)!;
+        Assert.Equal("Suggest for catalog", action.TextContent);
+        Assert.Equal("Suggest Cold shower for catalog", action.GetAttribute("aria-label"));
+        Assert.Equal(("button", "dialog"), (action.GetAttribute("type"), action.GetAttribute("aria-haspopup")));
+        Assert.Equal(["ht-btn", "ht-btn--ghost"], action.ClassList.ToArray());
+        Assert.Equal("ht-spacer", action.PreviousElementSibling!.ClassName);
+        Assert.Empty(cut.FindAll(".ht-head-tags"));
+        Assert.Empty(cut.FindAll(".ht-page-head .ht-chip"));
+        Assert.Empty(cut.FindAll("[role=dialog]"));
+        Assert.Equal(PrivacyLine, cut.FindAll("aside.ht-card .ht-goal")[2].TextContent);
+        Assert.Equal(3, cut.FindAll("aside.ht-card .ht-goal").Count);
+    }
+
+    [Theory]
+    [InlineData(null, "Suggested", null, false)]
+    [InlineData(HabitSuggestionDecision.Published, "Published in catalog", null, true)]
+    [InlineData(HabitSuggestionDecision.SavedAsDraft, "Accepted", null, true)]
+    [InlineData(HabitSuggestionDecision.Rejected, "Not accepted", "Too close to Swimming.", true)]
+    [InlineData(HabitSuggestionDecision.Rejected, "Not accepted", null, true)]
+    public void Slice_10_HP_001_the_head_shows_the_suggestion_Tag_the_reason_and_the_action_except_while_Suggested(
+        HabitSuggestionDecision? decision, string word, string? reason, bool action)
+    {
+        var owner = SignInOwner();
+        var habit = _store.Add(owner, Definition("Cold shower", Category.Body));
+        var sent = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        if (decision is { } decided)
+        {
+            _suggestions.SeedDecided(owner, habit.Id, habit.Definition, sent, decided, new DateTimeOffset(2026, 12, 2, 12, 0, 0, TimeSpan.Zero), reason);
+        }
+        else
+        {
+            _suggestions.SeedWaiting(owner, habit.Id, habit.Definition, sent);
+        }
+
+        var cut = RenderEdit(habit.Id);
+
+        var tags = cut.Find(".ht-page-head .ht-inline.ht-head-tags");
+        Assert.Equal([word], tags.QuerySelectorAll(".ht-chip").Select(t => t.TextContent));
+        Assert.Equal(["ht-chip"], tags.QuerySelector(".ht-chip")!.ClassList.ToArray());
+        Assert.DoesNotContain("Private", cut.Find(".ht-page-head").TextContent, StringComparison.Ordinal);
+        Assert.Equal(reason is null ? [] : [reason], cut.FindAll(".ht-page-head p.ht-muted.ht-card__sub").Select(p => p.TextContent));
+        Assert.Equal(action, SuggestAction(cut) is not null);
+    }
+
+    [Fact]
+    public async Task Slice_10_SC_001_on_the_edit_page_Suggest_for_catalog_and_Send_suggestion_show_Suggested_without_the_action()
+    {
+        var owner = SignInOwner();
+        var habit = _store.Add(owner, Definition("Cold shower", Category.Body));
+        var cut = RenderEdit(habit.Id);
+
+        // The two actions of SC-001: "Suggest for catalog", then "Send suggestion" (here with a message).
+        await SuggestAction(cut)!.ClickAsync(new MouseEventArgs());
+        Assert.Equal("Custom habit · Cold shower", cut.Find("[role=dialog] .ht-dialog__sub").TextContent);
+        await cut.Find("[role=dialog] textarea").InputAsync(new ChangeEventArgs { Value = "  Many of my friends try this.  " });
+        await cut.Find(".ht-dialog__foot .ht-btn--primary").ClickAsync(new MouseEventArgs());
+
+        Assert.Empty(cut.FindAll("[role=dialog]"));
+        var stored = Assert.Single(_suggestions.Suggestions);
+        Assert.Equal((owner, habit.Id, "Many of my friends try this."), (stored.Owner, stored.CustomHabit!.Value, stored.Message));
+        var tag = cut.Find(".ht-head-tags .ht-chip");
+        Assert.Equal("Suggested", tag.TextContent);
+        Assert.Null(SuggestAction(cut));
+        Assert.Equal("Cold shower", _store.Get(habit.Id)!.Definition.Name.Value);
+        Assert.Equal(tag.GetAttribute("blazor:elementReference"), FocusedIds(2)[^1]);
+    }
+
+    [Fact]
+    public async Task Slice_10_HP_001_suggest_1_opens_the_dialog_once_after_the_habit_loads()
+    {
+        var owner = SignInOwner();
+        var habit = _store.Add(owner, Definition("Cold shower", Category.Body));
+
+        var cut = RenderEditSuggest(habit.Id);
+
+        var dialog = cut.Find("[role=dialog]");
+        Assert.Equal("Suggest for catalog", dialog.QuerySelector("h2")!.TextContent);
+        Assert.Equal("Custom habit · Cold shower", dialog.QuerySelector(".ht-dialog__sub")!.TextContent);
+        Assert.Equal(cut.Find("[role=dialog] textarea").GetAttribute("blazor:elementReference"), FocusedIds(1)[0]);
+        var actionId = SuggestAction(cut)!.GetAttribute("blazor:elementReference");
+
+        await cut.Find(".ht-dialog__close").ClickAsync(new MouseEventArgs());
+        Assert.Empty(cut.FindAll("[role=dialog]"));
+        Assert.Equal(actionId, FocusedIds(2)[^1]);
+
+        // The page renders again with the same address and query: the dialog stays closed.
+        cut.Render(p => p.Add(x => x.Id, habit.Id.Value));
+        Assert.Empty(cut.FindAll("[role=dialog]"));
+        Assert.Empty(_suggestions.Suggestions);
+    }
+
+    [Fact]
+    public void Slice_10_HP_001_suggest_1_does_nothing_while_Suggested_or_on_the_New_page()
+    {
+        var owner = SignInOwner();
+        var habit = _store.Add(owner, Definition("Cold shower", Category.Body));
+        _suggestions.SeedWaiting(owner, habit.Id, habit.Definition, new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero));
+
+        var waiting = RenderEditSuggest(habit.Id);
+        Assert.Empty(waiting.FindAll("[role=dialog]"));
+        Assert.Equal("Suggested", waiting.Find(".ht-head-tags .ht-chip").TextContent);
+
+        Navigation.NavigateTo("/custom-habits/new?suggest=1");
+        var created = Render<CustomHabitPage>();
+        Assert.Empty(created.FindAll("[role=dialog]"));
+        Assert.Single(_suggestions.Suggestions);
     }
 }

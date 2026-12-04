@@ -4,7 +4,7 @@
 <label class="ht-field">
     <span class="ht-field__label">@Label@(Optional ? " " : null)@if (Optional)
         {
-            <span class="ht-muted">(optional)</span>
+            <span class="ht-muted">@OptionalText</span>
         }</span>
     <textarea id="@Id" class="ht-input ht-textarea" placeholder="@Placeholder" aria-describedby="@DescribedBy"
               aria-invalid="@(Error is null ? null : "true")" @ref="_textarea" @bind="CurrentValue" @bind:event="oninput"></textarea>
@@ -31,6 +31,10 @@
     /// <summary>Adds "(optional)" after the label.</summary>
     [Parameter]
     public bool Optional { get; set; }
+
+    /// <summary>The marker <see cref="Optional"/> adds after the label, for a page whose texts hold it (SuggestionTexts.Optional).</summary>
+    [Parameter]
+    public string OptionalText { get; set; } = "(optional)";
 
     [Parameter]
     public string? Help { get; set; }

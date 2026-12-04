@@ -33,6 +33,16 @@ Hiding a control is never the protection: every page calls its use case with the
 - The custom habit page's privacy card adds `SuggestionTexts.PrivacyLine`: "If you suggest it for the catalog,
   administrators see only what the suggestion sends, with your account name or email. An administrator may publish an
   independent copy; your habit and goals stay private."
+- Settled in T040 to T043 (the components' surface in `HT.Ui`, no Application change):
+  - `SuggestionStateTag` (`Components/Suggestions/`) takes `Status` (`HabitSuggestionStatusView?`), `Part` (`Tag` or
+    `Reason`) and `Place` (`Card` or `Row`), because the Tag and the reason sit in different places on each surface: the
+    Tag is `span.ht-chip` with `tabindex="-1"` (it takes the focus after `Sent`; `FocusAsync`), the reason
+    `p.ht-muted.ht-card__sub` (card, page head) or `div.ht-row__meta.ht-muted` (Profile row).
+  - `SuggestDialog` takes `Open`, `OnClose`, `ReturnFocus`, `FocusOnClose`, `HabitId`, `HabitName`, `ActingUser` and
+    `OnSent`, as `ExcuseDialog` does; the opener closes it after `OnSent`.
+  - `HabitCard` gains `Suggestion` and `OnSuggest`, and `FocusSuggestActionAsync` / `FocusSuggestionTagAsync`; its
+    other uses are unchanged (a custom-habit card shows "Suggest for catalog" in every state but "Suggested").
+  - `TextArea` gains `OptionalText` (default "(optional)"), so the dialog's marker is `SuggestionTexts.Optional`.
 
 ## Admin Tabs (HP-004)
 

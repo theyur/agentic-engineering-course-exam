@@ -1,6 +1,8 @@
+@using HT.Application.Suggestions
 @using HT.Ui.Habits
 @* design/pages/PageCustomHabit, slice 4 state (HP-007, US4-AS13, US5-AS6): the habit fields, primary "Save and create
-   goal", secondary "Save habit" and ghost Cancel, and the privacy card. No "Suggest for catalog" (slice 10). Both
+   goal", secondary "Save habit" and ghost Cancel, and the privacy card. Slice 10 (HP-003, T005): the privacy card's
+   third line, SuggestionTexts.PrivacyLine, on the New and the edit page; "Suggest for catalog" is the page's. Both
    save buttons submit the form; the one that was pressed (Enter presses the first) decides which callback runs, and
    the page decides what each does. One refusal at a time sits under its field; the page may add an action at the
    right (Delete). Disabled, the whole form can no longer be saved. *@
@@ -24,6 +26,7 @@
         <h2 class="ht-card__title ht-card__title--accent" id="custom-habit-privacy">Private</h2>
         <div class="ht-goal">Only you can see custom habits. Admins cannot see them.</div>
         <div class="ht-goal">They never appear in the catalog or in community statistics.</div>
+        <div class="ht-goal">@SuggestionTexts.PrivacyLine</div>
     </aside>
 </div>
 

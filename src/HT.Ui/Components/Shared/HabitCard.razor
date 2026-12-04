@@ -3,7 +3,14 @@
    custom habit ("Private" Tag and "Edit"). Slice 4 (HP-005): a signed-in card with a NewGoalHref is a registered
    user's; with a GoalsText the habit is tracked (the strong Tag after the name and secondary "Add another goal"),
    without one it has primary "Use this habit"; both keep ghost "Details". The card receives plain values and formats
-   nothing (ADR 0011). *@
+   nothing (ADR 0011). Slice 10 (HP-001; design/components/HabitCard, "Slice 10 state"): a custom-habit card has the
+   suggestion Tag after "Private" (none when never suggested), the reason under "Not accepted" under the Tags, and
+   after "Edit" the ghost "Suggest for catalog" in every state but "Suggested", which raises OnSuggest; the page opens
+   the SuggestDialog and gives the focus back through FocusSuggestActionAsync or FocusSuggestionTagAsync. *@
+@using HT.Application.Habits
+@using HT.Application.Suggestions
+@using HT.Domain.Suggestions
+@using HT.Ui.Components.Suggestions
 <article class="ht-card ht-habit">
     <div class="ht-habit__glyph"><HtIcon Name="@Icon" Size="HtIcon.IconSize.Large" /></div>
     <div class="ht-habit__head">
@@ -15,9 +22,13 @@
     <div class="ht-habit__tags">
         <Tag Text="@Category" /><Tag Text="@Intent" />@if (Variant == HabitCardVariant.CustomHabit)
         {
-            <Tag Text="Private" Strong="true" />
+            <Tag Text="Private" Strong="true" /><SuggestionStateTag @ref="_suggestionTag" Status="Suggestion" />
         }
     </div>
+    @if (Variant == HabitCardVariant.CustomHabit)
+    {
+        <SuggestionStateTag Status="Suggestion" Part="SuggestionStateTag.SuggestionStatePart.Reason" />
+    }
     @if (Description is not null)
     {
         <p class="ht-habit__desc">@Description</p>
@@ -48,6 +59,12 @@
                 break;
             default:
                 <a class="ht-btn ht-btn--ghost ht-btn--sm" href="@Href" aria-label="@($"Edit {Name}")">Edit</a>
+                if (CanSuggest)
+                {
+                    <button type="button" class="ht-btn ht-btn--ghost ht-btn--sm" aria-haspopup="dialog"
+                            aria-label="@SuggestionTexts.SuggestActionName(Name)" @ref="_suggestButton"
+                            @onclick="() => OnSuggest.InvokeAsync()">@SuggestionTexts.SuggestAction</button>
+                }
                 break;
         }
     </div>
@@ -94,7 +111,27 @@
     [Parameter]
     public string? GoalsText { get; set; }
 
+    /// <summary>A custom habit's suggestion state (slice 10, HP-001); null when it was never suggested.</summary>
+    [Parameter]
+    public HabitSuggestionStatusView? Suggestion { get; set; }
+
+    /// <summary>"Suggest for catalog" on a custom-habit card was pressed: the page opens the SuggestDialog.</summary>
+    [Parameter]
+    public EventCallback OnSuggest { get; set; }
+
+    private SuggestionStateTag? _suggestionTag;
+    private ElementReference _suggestButton;
+
     private bool HasGoalActions => Variant == HabitCardVariant.SignedIn && NewGoalHref is not null;
+
+    /// <summary>"Suggest for catalog" on a custom habit in every state but "Suggested" (D-2).</summary>
+    private bool CanSuggest => Variant == HabitCardVariant.CustomHabit && Suggestion?.Kind != HabitSuggestionStatusKind.Suggested;
+
+    /// <summary>Gives the focus back to "Suggest for catalog" (Esc, × or Cancel in the SuggestDialog).</summary>
+    public ValueTask FocusSuggestActionAsync() => CanSuggest ? _suggestButton.FocusAsync() : ValueTask.CompletedTask;
+
+    /// <summary>Moves the focus to the suggestion Tag (after "Send suggestion").</summary>
+    public ValueTask FocusSuggestionTagAsync() => _suggestionTag?.FocusAsync() ?? ValueTask.CompletedTask;
 
     public enum HabitCardVariant
     {

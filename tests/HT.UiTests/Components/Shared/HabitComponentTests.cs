@@ -1,5 +1,6 @@
 using Bunit;
 using HT.Application.Goals;
+using HT.Application.Habits;
 using HT.Application.Records;
 using HT.Application.Reports;
 using HT.Domain.Evaluation;
@@ -7,6 +8,7 @@ using HT.Domain.Goals;
 using HT.Domain.Habits;
 using HT.Domain.Records;
 using HT.Domain.Reports;
+using HT.Domain.Suggestions;
 using HT.Ui.Components.Shared;
 using static HT.Ui.Components.Shared.HabitCard;
 
@@ -140,7 +142,45 @@ public sealed class HabitComponentTests : BunitContext
         var edit = cut.Find(".ht-habit__actions a");
         Assert.Equal("Edit", edit.TextContent);
         Assert.Equal("Edit Reading", edit.GetAttribute("aria-label"));
-        Assert.DoesNotContain("Suggest for catalog", cut.Markup, StringComparison.Ordinal);
+        // Slice 10 (HP-001), a change on purpose: a never-suggested custom habit offers "Suggest for catalog" after
+        // "Edit"; a catalog habit's card still has none.
+        var suggest = cut.Find(".ht-habit__actions button");
+        Assert.Equal("Suggest for catalog", suggest.TextContent);
+        Assert.Equal("Suggest Reading for catalog", suggest.GetAttribute("aria-label"));
+        Assert.Equal(("button", "dialog"), (suggest.GetAttribute("type"), suggest.GetAttribute("aria-haspopup")));
+        Assert.Equal(["ht-btn", "ht-btn--ghost", "ht-btn--sm"], suggest.ClassList.ToArray());
+        Assert.Equal(["Edit", "Suggest for catalog"], cut.FindAll(".ht-habit__actions .ht-btn").Select(b => b.TextContent));
+        Assert.Empty(cut.FindAll(".ht-card__sub"));
+        Assert.DoesNotContain("Suggest for catalog", Card(HabitCardVariant.Visitor).Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Suggest for catalog", Card(HabitCardVariant.SignedIn).Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Slice_10_HP_001_the_custom_habit_card_shows_its_suggestion_Tag_the_reason_and_no_action_while_Suggested()
+    {
+        IRenderedComponent<HabitCard> CustomCard(HabitSuggestionStatusView status) => Render<HabitCard>(p => p
+            .Add(x => x.Icon, "droplet")
+            .Add(x => x.Name, "Night jogging")
+            .Add(x => x.Category, "Body")
+            .Add(x => x.Intent, "Build")
+            .Add(x => x.Description, "A short run after dark.")
+            .Add(x => x.Variant, HabitCardVariant.CustomHabit)
+            .Add(x => x.Href, "/custom-habits/1")
+            .Add(x => x.Suggestion, status));
+
+        var suggested = CustomCard(new HabitSuggestionStatusView(HabitSuggestionStatusKind.Suggested, "Suggested", null));
+        Assert.Equal(["Body", "Build", "Private", "Suggested"], suggested.FindAll(".ht-habit__tags .ht-chip").Select(t => t.TextContent));
+        Assert.Equal(["ht-chip"], suggested.FindAll(".ht-habit__tags .ht-chip")[3].ClassList.ToArray());
+        Assert.Equal(["Edit"], suggested.FindAll(".ht-habit__actions .ht-btn").Select(b => b.TextContent));
+
+        var rejected = CustomCard(new HabitSuggestionStatusView(HabitSuggestionStatusKind.NotAccepted, "Not accepted", "Too close to Walking."));
+        Assert.Equal(["Body", "Build", "Private", "Not accepted"], rejected.FindAll(".ht-habit__tags .ht-chip").Select(t => t.TextContent));
+        var reason = rejected.Find("p.ht-muted.ht-card__sub");
+        Assert.Equal("Too close to Walking.", reason.TextContent);
+        Assert.Equal("ht-habit__desc", reason.NextElementSibling!.ClassName);
+        Assert.Equal("ht-habit__tags", reason.PreviousElementSibling!.ClassName);
+        Assert.Equal(["Edit", "Suggest for catalog"], rejected.FindAll(".ht-habit__actions .ht-btn").Select(b => b.TextContent));
+        Assert.Equal("Suggest Night jogging for catalog", rejected.Find(".ht-habit__actions button").GetAttribute("aria-label"));
     }
 
     [Fact]
