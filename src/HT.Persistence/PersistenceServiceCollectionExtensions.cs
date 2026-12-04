@@ -26,8 +26,8 @@ public static class PersistenceServiceCollectionExtensions
     /// Registers the database context on SQL Server, Identity's user services with options no stricter than the
     /// domain rules (research R-03), the account store, the habit stores, the demo data store (research R-09) and the
     /// goal store (slice 4 research R-08), the record store (slice 5 research R-05) and the demo history store (slice 5
-    /// research R-08), the community store (slice 9 research R-04, ADR 0030), and the habit suggestion store (slice 10
-    /// research R-04, ADR 0031).
+    /// research R-08), the community store (slice 9 research R-04, ADR 0030), the habit suggestion store (slice 10
+    /// research R-04, ADR 0031) and the demo suggestion store (slice 10 research R-09, ADR 0032).
     /// Adds no token providers, roles or sign-in manager (research R-02). EF Core never logs a database error text:
     /// such a text can carry a custom habit's name (HP-015, research R-14); the stores' own exceptions carry no field
     /// value. Sensitive-data logging stays off.
@@ -72,6 +72,7 @@ public static class PersistenceServiceCollectionExtensions
         services.AddScoped<IDemoPauseStore, DemoPauseStore>();
         services.AddScoped<IDemoGoalChangeStore, DemoGoalChangeStore>();
         services.AddScoped<IDemoCommunityStore, DemoCommunityStore>();
+        services.AddScoped<IDemoSuggestionStore, DemoSuggestionStore>();
         services.AddScoped<IGoalStore, GoalStore>();
         services.AddScoped<IRecordStore, RecordStore>();
         services.AddScoped<ICommunityStore, CommunityStore>();

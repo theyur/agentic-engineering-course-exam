@@ -31,6 +31,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<DemoPauseService>();
         services.AddScoped<DemoGoalChangeService>();
         services.AddScoped<DemoCommunityService>();
+        services.AddScoped<DemoSuggestionService>();
         // Slice 8 (research R-08): the catalog names goals at one time read, so the host builds it with the clock and
         // never falls back to the two-argument constructor. Only the clock is passed; the stores are resolved by the
         // constructor that takes it, so this file names no store port.

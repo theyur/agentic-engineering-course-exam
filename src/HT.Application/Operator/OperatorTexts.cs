@@ -21,4 +21,10 @@ public static class OperatorTexts
 
     /// <summary>Slice 9 (FR-031): the result of a demo community account whose public display name another account holds.</summary>
     public const string DemoDisplayNameTaken = "public display name already taken";
+
+    /// <summary>Slice 10 (FR-030): the suggestion result of a demo suggester account created with its suggestions.</summary>
+    public const string DemoSuggestionsAdded = "demo suggestions added";
+
+    /// <summary>Slice 10 (FR-030): the result of a demo suggester account one of whose catalog habit names is already taken.</summary>
+    public const string DemoCatalogHabitNameTaken = "catalog habit name already taken";
 }

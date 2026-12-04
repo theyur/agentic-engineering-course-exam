@@ -53,6 +53,41 @@ internal static partial class StartupTasks
         await RunStepAsync("Demo pause loading", logger, () => LoadDemoPausesAsync(services, logger));
         await RunStepAsync("Demo goal-change loading", logger, () => LoadDemoGoalChangesAsync(services, logger));
         await RunStepAsync("Demo community loading", logger, () => LoadDemoCommunityAsync(services, logger));
+        await RunStepAsync("Demo suggestion loading", logger, () => LoadDemoSuggestionsAsync(services, logger));
+    }
+
+    // Slice 10 HP-008: at every start, right after demo community loading (ADR 0032). The demo password, from the same
+    // key, is passed on and never logged.
+    private static async Task LoadDemoSuggestionsAsync(IServiceProvider services, ILogger logger)
+    {
+        var configuration = services.GetRequiredService<IConfiguration>();
+
+        await using var scope = services.CreateAsyncScope();
+        var result = await scope.ServiceProvider.GetRequiredService<DemoSuggestionService>()
+            .LoadAsync(configuration[DemoPasswordKey], CancellationToken.None);
+
+        if (result.Outcome != DemoSuggestionLoadingOutcome.Loaded)
+        {
+            LogDemoSuggestionLoading(logger, result.Message);
+            return;
+        }
+
+        // Slice 10 contracts/host.md "Startup task": the account line, then for a created account its custom-habit line and
+        // its suggestion line; "already exists" and "catalog habit name already taken" have no further line. The results
+        // name the demo email and a result text only, never a habit, message, reason or account name (FR-030, HP-013).
+        foreach (var account in result.Accounts)
+        {
+            LogDemoAccount(logger, account.Email, account.Message);
+            if (account.CustomHabitsMessage is { } customHabits)
+            {
+                LogDemoCustomHabits(logger, account.Email, customHabits);
+            }
+
+            if (account.SuggestionsMessage is { } suggestions)
+            {
+                LogDemoSuggestions(logger, account.Email, suggestions);
+            }
+        }
     }
 
     // Slice 9 HP-009: at every start, right after demo goal-change loading (ADR 0029). The demo password, from the same
@@ -309,6 +344,12 @@ internal static partial class StartupTasks
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Demo community loading: {Result}")]
     private static partial void LogDemoCommunityLoading(ILogger logger, string? result);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Demo suggestion loading: {Result}")]
+    private static partial void LogDemoSuggestionLoading(ILogger logger, string? result);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Demo suggestions {Email}: {Result}")]
+    private static partial void LogDemoSuggestions(ILogger logger, string email, string result);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Demo records {Email}: {Result}")]
     private static partial void LogDemoRecords(ILogger logger, string email, string result);

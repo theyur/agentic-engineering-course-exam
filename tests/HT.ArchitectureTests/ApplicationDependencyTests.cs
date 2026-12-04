@@ -107,6 +107,18 @@ public sealed class ApplicationDependencyTests
     }
 
     [Fact]
+    public void OnlyTheDemoSuggestionServiceMayDependOnTheDemoSuggestionStorePort()
+    {
+        // Nested types (async state machines, closures) belong to their service, so the name allows a nested suffix.
+        Types().That().ResideInAssembly(ArchitectureModel.Application)
+            .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Operator\.DemoSuggestionService([+/].*)?$")
+            .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Operator\.IDemoSuggestionStore$")
+            .Should().NotDependOnAny(Types(true).That().Are(typeof(IDemoSuggestionStore)))
+            .Because("the demo suggestion port writes private custom habits, habit suggestions and catalog habits without an acting user; only demo suggestion loading may use it (ADR 0013, ADR 0032, slice 10 research R-09)")
+            .Check(ArchitectureModel.Architecture);
+    }
+
+    [Fact]
     public void OnlyTheCommunityServiceMayDependOnTheCommunityStorePort()
     {
         // Nested types (async state machines, closures) belong to their service, so the name allows a nested suffix. The

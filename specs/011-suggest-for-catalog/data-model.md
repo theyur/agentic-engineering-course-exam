@@ -192,3 +192,20 @@ suggestion creates its catalog habit with the custom habit's fields unchanged an
 
 `OperatorTexts` gains `DemoSuggestionsAdded = "demo suggestions added"` and
 `DemoCatalogHabitNameTaken = "catalog habit name already taken"`.
+
+Settled in T065 and T066 (the shapes the table leaves open):
+
+- `DemoSuggestions.ExpectedTags`: `IReadOnlyDictionary<string, IReadOnlyList<(string Habit, string Tag, string? Reason)>>`,
+  keyed by demo email, each account's habits in creation order, the Tag a word of `SuggestionTexts`.
+- `DemoSuggestions.ExpectedQueue`: `IReadOnlyList<(string Habit, string Sender, string? Message)>`, oldest first; the
+  sender is the account name or else the email ("Demo Ivo", `demo17@example.com`, "Demo Hana").
+- `DemoSuggestions.ExpectedDecided`: `IReadOnlyList<(string Habit, string Decision, string? Reason)>`, latest decision
+  first, the decision a word of `SuggestionTexts`.
+- `DemoSuggestion`'s constructor throws for a decision without `DecidedAt` or the reverse, a `DecidedAt` before `SentAt`,
+  and a reason on a decision other than `Rejected`; `DemoSuggestedHabit` and `DemoSuggesterAccount` refuse null parts
+  and a blank email.
+- `DemoSuggestionAccountResult.CustomHabitsMessage` and `SuggestionsMessage` are `string?`: "demo custom habits added"
+  and "demo suggestions added" for `Created`, null otherwise.
+- `DemoSuggestionStore` writes each account's `SentOrder` and `DecidedOrder` from the sequence in the order of that
+  account's instants (a sending before a decision at the same instant); each account is its own transaction, in
+  `DemoSuggestions.Emails` order.

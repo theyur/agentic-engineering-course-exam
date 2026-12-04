@@ -203,6 +203,17 @@ public sealed class PublicSurfaceTests
     [InlineData("HT.Application.Suggestions", "SuggestionReviewService")]
     [InlineData("HT.Application.Habits", "HabitSuggestionStatusView")]
     [InlineData("HT.Application.Habits", "CustomHabitView")]
+    [InlineData("HT.Application.Operator", "DemoSuggestions")]
+    [InlineData("HT.Application.Operator", "DemoSuggesterAccount")]
+    [InlineData("HT.Application.Operator", "DemoSuggestedHabit")]
+    [InlineData("HT.Application.Operator", "DemoSuggestion")]
+    [InlineData("HT.Application.Operator", "IDemoSuggestionStore")]
+    [InlineData("HT.Application.Operator", "CreateDemoSuggesterOutcome")]
+    [InlineData("HT.Application.Operator", "DemoSuggestionService")]
+    [InlineData("HT.Application.Operator", "DemoSuggestionLoadingResult")]
+    [InlineData("HT.Application.Operator", "DemoSuggestionLoadingOutcome")]
+    [InlineData("HT.Application.Operator", "DemoSuggestionAccountResult")]
+    [InlineData("HT.Application.Operator", "DemoSuggestionAccountOutcome")]
     public void TheNewRecordingTypesHaveNoNodaTimeTypeInTheirSignatures(string ns, string typeName)
     {
         var types = new[] { ArchitectureModel.Domain, ArchitectureModel.Application }
