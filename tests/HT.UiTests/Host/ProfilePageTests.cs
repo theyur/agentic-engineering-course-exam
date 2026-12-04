@@ -167,7 +167,7 @@ public sealed partial class ProfilePageTests(HostFixture host)
         var html = form.Html;
 
         Assert.Contains("<span class=\"ht-field__label\">Name <span class=\"ht-muted\">(optional)</span></span>", html, StringComparison.Ordinal);
-        Assert.Contains("<span class=\"ht-field__help\" id=\"profile-name-help\">Only you can see it. Home uses it to greet you.</span>", html, StringComparison.Ordinal);
+        Assert.Contains("<span class=\"ht-field__help\" id=\"profile-name-help\">Home uses it to greet you. Administrators see it only on habits you suggest for the catalog.</span>", html, StringComparison.Ordinal);
         Assert.Equal("Ui-Pr Form", NameValueOf(html));
         var nameForm = html.IndexOf("id=\"profile-name\"", StringComparison.Ordinal);
         var emailRow = html.IndexOf("<dt>Email</dt>", StringComparison.Ordinal);
