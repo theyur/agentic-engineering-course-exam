@@ -1,4 +1,5 @@
 using HT.Domain.Accounts;
+using HT.Domain.Suggestions;
 
 namespace HT.Domain.Habits;
 
@@ -21,4 +22,11 @@ public sealed class CustomHabit
     public AccountId Owner { get; }
 
     public HabitDefinition Definition { get; }
+
+    /// <summary>
+    /// The owner's suggestion state of this habit (FR-006, specs/011 research R-02, R-05); null when it was never
+    /// suggested. Set only by the owner-scoped reads of the custom-habit store, computed on read by
+    /// <see cref="HabitSuggestionStatus.Of"/>; the constructor leaves it null.
+    /// </summary>
+    public HabitSuggestionStatus? Suggestion { get; init; }
 }

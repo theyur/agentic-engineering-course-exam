@@ -37,6 +37,7 @@ public sealed class PublicSurfaceTests
     /// views and results of <c>HT.Application.Goals</c> and <c>HT.Application.Reports</c> and the demo goal-change types
     /// of <c>HT.Application.Operator</c> (research R-09). The community types of <c>HT.Domain.Community</c> join them with
     /// specs/010-community (research R-10), with the community port and its facts, the texts, the views and the results of <c>HT.Application.Community</c>.
+    /// The habit suggestion types of <c>HT.Domain.Suggestions</c> join them with specs/011-suggest-for-catalog (research R-10).
     /// </summary>
     [Theory]
     [InlineData("HT.Domain.Records", "RecordValue")]
@@ -166,6 +167,14 @@ public sealed class PublicSurfaceTests
     [InlineData("HT.Application.Operator", "DemoCommunityLoadingOutcome")]
     [InlineData("HT.Application.Operator", "DemoCommunityAccountResult")]
     [InlineData("HT.Application.Operator", "DemoCommunityAccountOutcome")]
+    [InlineData("HT.Domain.Suggestions", "HabitSuggestionId")]
+    [InlineData("HT.Domain.Suggestions", "SuggestionMessage")]
+    [InlineData("HT.Domain.Suggestions", "RejectReason")]
+    [InlineData("HT.Domain.Suggestions", "HabitSuggestionDecision")]
+    [InlineData("HT.Domain.Suggestions", "HabitSuggestionState")]
+    [InlineData("HT.Domain.Suggestions", "HabitSuggestionStatusKind")]
+    [InlineData("HT.Domain.Suggestions", "HabitSuggestionFact")]
+    [InlineData("HT.Domain.Suggestions", "HabitSuggestionStatus")]
     public void TheNewRecordingTypesHaveNoNodaTimeTypeInTheirSignatures(string ns, string typeName)
     {
         var types = new[] { ArchitectureModel.Domain, ArchitectureModel.Application }
