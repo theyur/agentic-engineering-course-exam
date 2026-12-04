@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using HT.Application.Accounts;
 using HT.Application.Community;
+using HT.Application.Suggestions;
 
 namespace HT.SmokeCheck;
 
@@ -9,11 +11,16 @@ namespace HT.SmokeCheck;
 /// and handler names of a form, the first heading, the names on habit cards and goal items, the goal items' links, the
 /// text of a card, the stat labels, tile labels and status chips (slice 6), the goal items' meta texts (slice 7), the
 /// attempt lines and the text of a labelled table (slice 8), the Community page's bands and catalog habit performance and
-/// the Profile's band (slice 9), and the linked stylesheets and scripts.
+/// the Profile's band (slice 9), the custom habits' suggestion states and the suggestion queue (slice 10), and the linked
+/// stylesheets and scripts.
 /// Every value is HTML-decoded. Names and texts are compared in memory and never printed.
 /// </summary>
 public static partial class PageReader
 {
+    /// <summary>"suggested " without its date: <see cref="SuggestionTexts.SuggestedOn"/>, so the word is not typed here.</summary>
+    private static readonly string SuggestedPrefix =
+        SuggestionTexts.SuggestedOn(new DateOnly(2026, 12, 3))[..^DateTexts.DayMonth(new DateOnly(2026, 12, 3)).Length];
+
     /// <summary>The antiforgery request token of the page's form.</summary>
     /// <exception cref="InvalidOperationException">The page has no token; the message names only the path.</exception>
     public static string ReadToken(string html, string path)
@@ -250,6 +257,93 @@ public static partial class PageReader
 
         var band = NumPattern().Match(card, label.Index + label.Length);
         return band.Success ? Text(band.Groups["inner"].Value) : null;
+    }
+
+    /// <summary>
+    /// The suggestion state of every custom-habit card on "My custom habits", in document order (smoke check 11, slice 10
+    /// HP-009): for each <c>&lt;article&gt;</c> whose class list holds <c>ht-habit</c>, up to its <c>&lt;/article&gt;</c>, the
+    /// habit's name as <see cref="ReadHabitNames"/> reads it; its suggestion Tag, the text of the chip right after the
+    /// strong "Private" chip (<c>ht-chip--strong</c>) in the card's <c>div.ht-habit__tags</c>, or null when no chip follows it
+    /// (a habit never suggested); and the reason line, the text of the card's first <c>p</c> whose class list holds both
+    /// <c>ht-muted</c> and <c>ht-card__sub</c>, which the card shows only under "Not accepted", or null. A card without a
+    /// name or without its closing tag is left out. Names, words and reasons are compared in memory and never printed.
+    /// </summary>
+    public static IReadOnlyList<SuggestionTag> ReadSuggestionTags(string html)
+    {
+        ArgumentNullException.ThrowIfNull(html);
+        var cards = new List<SuggestionTag>();
+        foreach (Match card in HabitCardPattern().Matches(html))
+        {
+            var start = card.Index + card.Length;
+            var end = html.IndexOf("</article", start, StringComparison.OrdinalIgnoreCase);
+            if (end < 0)
+            {
+                continue;
+            }
+
+            var body = html[start..end];
+            var name = HabitNamePattern().Match(body);
+            if (!name.Success)
+            {
+                continue;
+            }
+
+            var reason = ReasonLinePattern().Match(body);
+            cards.Add(new SuggestionTag(Text(name.Groups["inner"].Value), SuggestionTagText(body), reason.Success ? Text(reason.Groups["inner"].Value) : null));
+        }
+
+        return cards;
+    }
+
+    /// <summary>
+    /// The queue of <c>/admin/suggestions</c>, in document order (smoke check 11, slice 10 HP-009): for each
+    /// <c>&lt;a&gt;</c> whose class list holds <c>ht-select-row</c>, the text of its <c>.ht-row__name</c>; the date part of its
+    /// <c>.ht-row__meta</c> line, from the last "suggested " (<see cref="SuggestionTexts.SuggestedOn"/> without its date)
+    /// to the line's end, such as "suggested 3 Dec", or null when the line has none; and its decoded <c>href</c> as written
+    /// on the page, or null. A row without a name is left out.
+    /// </summary>
+    public static IReadOnlyList<SuggestionQueueRow> ReadSuggestionQueue(string html)
+    {
+        ArgumentNullException.ThrowIfNull(html);
+        var rows = new List<SuggestionQueueRow>();
+        foreach (Match row in SelectRowPattern().Matches(html))
+        {
+            var inner = row.Groups["inner"].Value;
+            var name = RowNamePattern().Match(inner);
+            if (!name.Success)
+            {
+                continue;
+            }
+
+            var meta = RowMetaPattern().Match(inner);
+            var text = meta.Success ? Text(meta.Groups["inner"].Value) : string.Empty;
+            var at = text.LastIndexOf(SuggestedPrefix, StringComparison.Ordinal);
+            rows.Add(new SuggestionQueueRow(
+                Text(name.Groups["inner"].Value), at < 0 ? null : text[at..], Attribute(row.Groups["attributes"].Value, "href")));
+        }
+
+        return rows;
+    }
+
+    /// <summary>The text of the chip right after the last strong chip in the card's Tags, or null.</summary>
+    private static string? SuggestionTagText(string card)
+    {
+        var tags = HabitTagsPattern().Match(card);
+        if (!tags.Success)
+        {
+            return null;
+        }
+
+        var end = card.IndexOf("</div", tags.Index + tags.Length, StringComparison.OrdinalIgnoreCase);
+        if (end < 0)
+        {
+            return null;
+        }
+
+        var chips = ChipTextPattern().Matches(card[(tags.Index + tags.Length)..end]);
+        var strong = chips.ToList().FindLastIndex(chip => Attribute(chip.Groups["attributes"].Value, "class") is { } classes
+            && classes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains("ht-chip--strong", StringComparer.Ordinal));
+        return strong >= 0 && strong + 1 < chips.Count ? Text(chips[strong + 1].Groups["inner"].Value) : null;
     }
 
     /// <summary>
@@ -491,7 +585,40 @@ public static partial class PageReader
 
     [GeneratedRegex("""<(?<tag>[a-z][a-z0-9]*)\b[^>]*\bclass="(?:[^"]*\s)?ht-num(?:\s[^"]*)?"[^>]*>(?<inner>.*?)</\k<tag>\s*>""", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex NumPattern();
+
+    [GeneratedRegex("""<article\b[^>]*\bclass="(?:[^"]*\s)?ht-habit(?:\s[^"]*)?"[^>]*>""", RegexOptions.IgnoreCase)]
+    private static partial Regex HabitCardPattern();
+
+    [GeneratedRegex("""<div\b[^>]*\bclass="(?:[^"]*\s)?ht-habit__tags(?:\s[^"]*)?"[^>]*>""", RegexOptions.IgnoreCase)]
+    private static partial Regex HabitTagsPattern();
+
+    [GeneratedRegex("""<span\b(?<attributes>[^>]*\bclass="(?:[^"]*\s)?ht-chip(?:\s[^"]*)?"[^>]*)>(?<inner>.*?)</span\s*>""", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex ChipTextPattern();
+
+    [GeneratedRegex("""<p\b[^>]*\bclass="(?=(?:[^"]*\s)?ht-muted(?:\s|"))(?=(?:[^"]*\s)?ht-card__sub(?:\s|"))[^"]*"[^>]*>(?<inner>.*?)</p\s*>""", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex ReasonLinePattern();
+
+    [GeneratedRegex("""<a\b(?<attributes>[^>]*\bclass="(?:[^"]*\s)?ht-select-row(?:\s[^"]*)?"[^>]*)>(?<inner>.*?)</a\s*>""", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex SelectRowPattern();
+
+    [GeneratedRegex("""<span\b[^>]*\bclass="(?:[^"]*\s)?ht-row__name(?:\s[^"]*)?"[^>]*>(?<inner>.*?)</span\s*>""", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex RowNamePattern();
+
+    [GeneratedRegex("""<span\b[^>]*\bclass="(?:[^"]*\s)?ht-row__meta(?:\s[^"]*)?"[^>]*>(?<inner>.*?)</span\s*>""", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex RowMetaPattern();
 }
+
+/// <summary>A custom-habit card of "My custom habits": its name, its suggestion Tag and its reason line (smoke check 11, slice 10 HP-009).</summary>
+/// <param name="Habit">The custom habit's visible name.</param>
+/// <param name="Tag">The suggestion Tag's word, such as "Not accepted", or null for a habit never suggested.</param>
+/// <param name="Reason">The reason line under the Tags, such as "Too close to Walking.", or null when the card has none.</param>
+public sealed record SuggestionTag(string Habit, string? Tag, string? Reason);
+
+/// <summary>A row of the suggestion queue on <c>/admin/suggestions</c> (smoke check 11, slice 10 HP-009).</summary>
+/// <param name="Name">The suggested habit's name as sent.</param>
+/// <param name="Suggested">The date part of its meta line, such as "suggested 3 Dec", or null when the line has none.</param>
+/// <param name="Href">The row link's decoded <c>href</c> as written on the page, or null when it has none.</param>
+public sealed record SuggestionQueueRow(string Name, string? Suggested, string? Href);
 
 /// <summary>A row of the Community page's catalog habit performance table (smoke check 10, slice 9 HP-012).</summary>
 /// <param name="Band">The band cell's text, such as "90%+", or "Insufficient community data".</param>

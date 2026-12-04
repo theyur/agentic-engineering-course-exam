@@ -67,6 +67,7 @@ with its own cookies on every call.
 | 8 | `demo pause demo6@example.com` (slice 7) | `DemoPauseService.DemoEmail` signs in with the demo password, the page of "Meditation, 10 min daily", reached through its link on `GET /goals`, has "Excused" among its status chips, and `GET /goals?tab=paused` shows the goal "Drinking water, 8 glasses a day" with a meta text that starts "Paused until" in the same goal item: 3 expected texts |
 | 9 | `demo goal changes demo7@example.com` (slice 8) | `DemoGoalChangeService.DemoEmail` signs in with the demo password, `GET /goals?tab=ended` shows the goal "Sugar, at most 1 sweet a day", the page of "Meditation, 5 min daily", reached through its link on `GET /goals`, has an attempt line that starts "Attempt 2 · started", the page of "Reading, 20 min daily" has in its Settings card the row "From …" with "25 min daily", and `GET /profile?tab=history` has the table "Goal history" with "Abandoned" in it: 4 expected texts |
 | 10 | `demo community demo8@example.com` (slice 9) | As an anonymous visitor, `GET /community` shows "Demo Ada" in "90%+", "Demo Cleo" in "70%+", "Demo Eva" in "50%+" and "Demo Finn" in "Below 50%" among the Consistency Bands, and in the table "Catalog habit performance" "Yoga" with "90%+" and "5 contributors", "Reading" with "50%+" and "6 contributors", and "Walking" with "Insufficient community data"; then `DemoCommunity.FirstEmail` signs in with the demo password and `GET /profile?tab=community` shows "90%+" after "Your band now": 8 expected texts |
+| 11 | `demo suggestions demo16@example.com` (slice 10) | As an anonymous visitor, `GET /catalog` lists "Stretch breaks" and neither "Plant care" nor "Night jogging"; `demo16` to `demo18` sign in with the demo password and `GET /custom-habits` shows each custom habit with its suggestion Tag ("Suggested", "Published in catalog", "Accepted", "Not accepted") and "Too close to Walking." under "Night jogging"'s "Not accepted"; the configured administrator signs in and `GET /admin/suggestions` lists "No phone in bed", "Gratitude notes" and "Cold shower" in that order, one day apart, the review of "Cold shower", through its link, says "from Demo Hana" and quotes its message, and the Decided table lists "Night jogging" (Not accepted, "Too close to Walking."), "Plant care" (Accepted) and "Stretch breaks" (Published in catalog) in that order, each decided one day after it was sent and the rows two days apart: 3 parts |
 
 - Sign-in: `GET /sign-in`, read the antiforgery token and the `sign-in` handler, `POST /sign-in` with
   `Input.Email` and `Input.Password`, and expect a redirect that is not back to `/sign-in`.
@@ -158,6 +159,31 @@ with its own cookies on every call.
     the first element with the class `ht-num` after the element whose text is "Your band now", or null) must equal
     `CommunityTexts.BandLabel(DemoCommunity.SignInBand)`. A participant in no band, or one who does not take part, has
     no such element, and a `.ht-num` in another card does not count.
+- Check 11 (slice 10 HP-009, research R-12, ADR 0032; slice 10 contracts/host.md "Smoke check 11"):
+  - The habit names, Tag words, reasons, senders, messages and decisions come from `DemoSuggestions` (`Emails`,
+    `ExpectedTags`, `ExpectedQueue`, `ExpectedDecided`) and `SuggestionTexts` (the state words, `DecidedTableLabel`,
+    `ReviewHeading`, `NoReason`, and `SuggestedOn` and `From` without their date), so no text is typed in the tool. Every
+    expected text is matched ordinally.
+  - Part 1, on `GET /catalog` with a client that has not signed in: `ReadHabitNames` includes the decided habit whose
+    decision is "Published in catalog" ("Stretch breaks") and neither other decided habit ("Plant care", "Night jogging").
+  - Part 2: each of `demo16` to `demo18` signs in with its own client, and on `GET /custom-habits` each expected
+    `(habit, Tag, reason)` of `ExpectedTags` for that account must equal one card of `PageReader.ReadSuggestionTags` (per
+    `article.ht-habit` up to its `</article>`: the `h3.ht-habit__name`, the chip right after the strong "Private" chip
+    in `div.ht-habit__tags` or null, and the first `p` with both `ht-muted` and `ht-card__sub` or null). Other cards do
+    not matter. Every account is read.
+  - Part 3: the configured administrator signs in as check 4 does, and on `GET /admin/suggestions`:
+    - queue: for each entry of `ExpectedQueue` in order, the first row of `PageReader.ReadSuggestionQueue` with its name,
+      after the previous entry's row (rows of other suggestions may lie between), with an `href` that is a path on the
+      same site and a "suggested {d MMM}" date part; the dates of the three rows are one day apart in that order;
+    - review: the row of the entry with a message ("Cold shower") is followed, and on that page the text of the card
+      "Review suggestion" (`ReadCardText`) holds "from " + its sender + " · " ("from Demo Hana · ") and its message;
+    - history: in `ReadTableText(html, SuggestionTexts.DecidedTableLabel)` ("Decided suggestions"), for each entry of
+      `ExpectedDecided` in order, after the previous one: its name, a sender, a Sent date, its decision word, a Decided
+      date, then its reason (or "—"); each Decided date is one day after its Sent date, and each row's Decided date is
+      two days after the next row's (FR-030: T − 5, T − 7, T − 9).
+  - Dates are read back from `DateTexts.DayMonth`'s form ("3 Dec") without a year: a later date that falls before the
+    earlier one in the year is in the next year (a step across New Year counts one year forward), and the year is taken
+    as a leap year or not, whichever fits ("28 Feb" to "1 Mar" is one day in a common year, two in a leap year).
 - Timings, reported for SC-001 and never failing a check (one sample is not SC-001's 9 of 10):
   - `first`: the duration of the first request of check 1, from sending to the full response, whether it
     succeeded or not; when it did not succeed and a retry was needed, the line says `first <ms> ms (retried)`
@@ -167,12 +193,12 @@ with its own cookies on every call.
     every stylesheet and script the page links (`<link rel="stylesheet" href>`, `<script src>`), fetched one
     after another with that account's cookie, as a signed-in browser without a cache does (slice 1 research
     R-09: no-store, one security-stamp lookup per request). It does not include opening the interactive
-    circuit. Checks 6, 7, 8, 9 and 10 do not measure it.
+    circuit. Checks 6 to 11 do not measure it.
 
 ## Coverage rule
 
 All demo data is written through the demo data ports `IDemoDataStore` (ADR 0013, slice 2 research R-09),
-`IDemoHistoryStore` (slice 5, ADR 0018), `IDemoReportStore` (slice 6, ADR 0021), `IDemoPauseStore` (slice 7, ADR 0023), `IDemoGoalChangeStore` (slice 8, ADR 0026) and `IDemoCommunityStore` (slice 9, ADR 0029). Every data parameter of every method of each port (all parameters but
+`IDemoHistoryStore` (slice 5, ADR 0018), `IDemoReportStore` (slice 6, ADR 0021), `IDemoPauseStore` (slice 7, ADR 0023), `IDemoGoalChangeStore` (slice 8, ADR 0026), `IDemoCommunityStore` (slice 9, ADR 0029) and `IDemoSuggestionStore` (slice 10, ADR 0032). Every data parameter of every method of each port (all parameters but
 the `CancellationToken`) has an entry in the smoke check's public coverage map `SmokeCheckCoverage`, keyed by
 port, method name, parameter name and parameter type, with the check that verifies it:
 
@@ -205,8 +231,12 @@ port, method name, parameter name and parameter type, with the check that verifi
 | `IDemoCommunityStore` | `CreateDemoCommunityAccountAsync` | `profile` | `DemoAccountProfile` | 10 demo community: the sign-in |
 | `IDemoCommunityStore` | `CreateDemoCommunityAccountAsync` | `publicDisplayName` | `PublicDisplayName?` | 10 demo community: the names in their bands, and the Profile's band |
 | `IDemoCommunityStore` | `CreateDemoCommunityAccountAsync` | `goals` | `IReadOnlyList<DemoHistoryGoal>` | 10 demo community: the bands and the catalog habit performance of Yoga, Reading and Walking |
+| `IDemoSuggestionStore` | `CreateDemoSuggesterAsync` | `email` | `Email` | 11 demo suggestions: part 2, the sign-in |
+| `IDemoSuggestionStore` | `CreateDemoSuggesterAsync` | `password` | `string` | 11 demo suggestions: part 2, the sign-in |
+| `IDemoSuggestionStore` | `CreateDemoSuggesterAsync` | `profile` | `DemoAccountProfile` | 11 demo suggestions: part 2, the sign-in, and part 3, the account name as the sender of the review |
+| `IDemoSuggestionStore` | `CreateDemoSuggesterAsync` | `habits` | `IReadOnlyList<DemoSuggestedHabit>` | 11 demo suggestions: part 1, the published and unpublished habits in the catalog; part 2, the suggestion states; part 3, the queue, the review and the Decided history |
 
-That is 27 entries (10 until slice 5, 14 until slice 6, 18 until slice 7, 22 until slice 8). A test (research R-11) reflects over every port and fails when a method or a data parameter has no entry, or an
+That is 31 entries (10 until slice 5, 14 until slice 6, 18 until slice 7, 22 until slice 8, 27 until slice 9). A test (research R-11) reflects over every port and fails when a method or a data parameter has no entry, or an
 entry no longer matches a parameter of its port. A slice that adds demo data adds a method or a parameter to a
 port, adds a port, or changes a parameter's type, so its build of this test fails until it extends the check (a
 new port is also added to the test's list of ports). A slice that ships before this slice is implemented is
@@ -215,7 +245,7 @@ covered by the tasks gate instead (plan, Gates): the test does not exist yet the
 ## Output
 
 One line per check, in order. Every check runs, also after an earlier one failed (a failed `home` does not stop
-checks 2–10):
+checks 2–11):
 
 - a check with a list of expected names (`catalog`, `demo <email>`): `PASS <name> (<found> of <expected>)` or
   `FAIL <name>: <reason>`, where `<found>` counts the expected names present on the page, not the cards shown;
@@ -282,6 +312,21 @@ checks 2–10):
   - `GET /profile?tab=community gave status <code>`, or `0 of 1 band lines on the Profile shown`.
 
   No public display name, habit name, band, count, page content or other figure is printed;
+- `demo suggestions demo16@example.com` (slice 10), in check 10's form: `PASS demo suggestions demo16@example.com (3 of 3)`
+  when its three parts hold, otherwise `FAIL demo suggestions demo16@example.com: <reason>`. The count is the three parts of
+  HP-009, each counted once when it holds, as check 10's `(8 of 8)` counts its parts. Every page that can be reached is
+  still read; the reason is the first failing part's, in this order:
+  - part 1: `GET /catalog gave status <code>`, `catalog does not list the published demo suggestion`, or `catalog lists an
+    unpublished demo suggestion`;
+  - part 2, the first problem over the three accounts: `the sign-in was refused`, `GET /custom-habits gave status <code>`,
+    or `custom habits do not show the expected suggestion states`;
+  - part 3: `the sign-in was refused`, `GET /admin/suggestions gave status <code>`, `queue does not hold the demo
+    suggestions`, `queue dates do not match the demo suggestions`, `GET the review page gave status <code>` or `review does
+    not show the demo sender`, `history does not hold the demo decisions`, or `history dates do not match the demo
+    decisions`.
+
+  No habit name, message, reason, account name, email other than the check's own, state word, date, link or other page
+  content is printed;
 - a check without a list (`home`, `https-redirect`, `administrator`): `PASS <name>` or `FAIL <name>: <reason>`;
 - check 2 with `--skip-http-redirect`: `SKIP https-redirect`;
 - a check that signs in and gets no response fails with `no response (<error>)` or `no response in time`.
@@ -322,7 +367,9 @@ starting a process:
   the decoded texts of the attempt lines in document order, and `ReadTableText(html, label)`, the text of the labelled
   table or null (slice 8); `ReadBands(html)`, the band labels mapped to their names, `ReadPerformance(html)`, which
   maps each catalog habit to a `PerformanceRow` record (band cell, contributors cell), and `ReadBandNow(html)`, the band
-  on the Profile's Community tab or null (slice 9);
+  on the Profile's Community tab or null (slice 9); `ReadSuggestionTags(html)`, which returns a `SuggestionTag` record per
+  custom-habit card (name, suggestion Tag or null, reason line or null), and `ReadSuggestionQueue(html)`, which returns a
+  `SuggestionQueueRow` record per queue row (name, its "suggested {d MMM}" date part or null, `href` or null) (slice 10);
 - `SmokeCheckCoverage`, whose `Entries` are `CoverageEntry` records (port type, method, parameter, parameter
   type, check).
 

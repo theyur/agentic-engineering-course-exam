@@ -15,7 +15,8 @@ namespace HT.UiTests.SmokeChecks;
 /// account name, HP-018), check 6 <c>demo history demo4@example.com</c> (slice 5 HP-008, research R-10, with slice 6's
 /// stat labels and tile label), check 7 <c>demo report demo5@example.com</c> (slice 6 HP-008, research R-11), check 8
 /// <c>demo pause demo6@example.com</c> (slice 7 HP-011), check 9 <c>demo goal changes demo7@example.com</c> (slice 8
-/// HP-012), check 10 <c>demo community demo8@example.com</c> (slice 9 HP-012), the <c>TIMING</c> line and the result.
+/// HP-012), check 10 <c>demo community demo8@example.com</c> (slice 9 HP-012), check 11 <c>demo suggestions
+/// demo16@example.com</c> (slice 10 HP-009), the <c>TIMING</c> line and the result.
 /// </summary>
 public sealed class RunnerBehaviourTests
 {
@@ -157,6 +158,50 @@ public sealed class RunnerBehaviourTests
         ("Yoga", "90%+", "5 contributors"),
     ];
 
+    /// <summary>
+    /// The custom-habit cards of demo16 to demo18 with their suggestion Tags and reason (slice 10 FR-030), which the good
+    /// site's one custom-habits page shows to every account.
+    /// </summary>
+    private static readonly IReadOnlyList<(string Habit, string? Tag, string? Reason)> SuggestionCards =
+    [
+        ("Cold shower", "Suggested", null),
+        ("Stretch breaks", "Published in catalog", null),
+        ("Gratitude notes", "Suggested", null),
+        ("Plant care", "Accepted", null),
+        ("No phone in bed", "Suggested", null),
+        ("Night jogging", "Not accepted", "Too close to Walking."),
+    ];
+
+    /// <summary>The message of "Cold shower", which its review quotes (slice 10 FR-030).</summary>
+    private const string ColdShowerMessage = "Many of my friends try this; it would be good to have it ready.";
+
+    /// <summary>The link of "Cold shower" in the good site's queue.</summary>
+    private const string ColdShowerReview = "/admin/suggestions?suggestion=d17a98dd-037e-4714-88af-f83c87617c19";
+
+    /// <summary>
+    /// The good site's queue (slice 10 FR-030): the three waiting demo suggestions oldest first, one day apart, then a
+    /// reviewer's.
+    /// </summary>
+    private static readonly IReadOnlyList<(string Name, string Meta, string Href)> SuggestionQueue =
+    [
+        ("No phone in bed", "Health · Reduce · suggested 1 Dec", "/admin/suggestions?suggestion=6f4b966c-1561-4ca3-b82c-07f7a3e29131"),
+        ("Gratitude notes", "Mind · Build · suggested 2 Dec", "/admin/suggestions?suggestion=0f37fd02-7e4f-4fb2-85df-152276949824"),
+        ("Cold shower", "Body · Build · suggested 3 Dec", ColdShowerReview),
+        ("A reviewer's habit", "Home · Build · suggested 4 Dec", "/admin/suggestions?suggestion=5a3c0e1d-2b4f-4c6a-9d8e-7f1a2b3c4d5e"),
+    ];
+
+    /// <summary>
+    /// The good site's Decided history (slice 10 FR-030), latest decision first: a reviewer's, then the three demo decisions,
+    /// each decided one day after it was sent and two days after the next.
+    /// </summary>
+    private static readonly IReadOnlyList<(string Habit, string Sender, string Sent, string Decision, string Decided, string Reason)> DecidedRows =
+    [
+        ("A reviewer's habit", "Bo", "3 Dec", "Accepted", "4 Dec", "—"),
+        ("Night jogging", "Demo Ivo", "28 Nov", "Not accepted", "29 Nov", "Too close to Walking."),
+        ("Plant care", "demo17@example.com", "26 Nov", "Accepted", "27 Nov", "—"),
+        ("Stretch breaks", "Demo Hana", "24 Nov", "Published in catalog", "25 Nov", "—"),
+    ];
+
     /// <summary>The goal page paths of "Reading" and "Yoga" on the good site, as <see cref="GoalsPage"/> links them.</summary>
     private static readonly string ReadingPath = GoalPath(DemoGoalNames.Count);
 
@@ -184,16 +229,20 @@ public sealed class RunnerBehaviourTests
     /// goal page of demo7's "Meditation" has the attempt line "Attempt 2 · started 8 Nov"; and the Profile page, which also
     /// answers <c>?tab=history</c>, has the Goal history table with "Achieved" and "Abandoned". Slice 9: the Community page
     /// shows <see cref="CommunityBands"/> and <see cref="PerformanceRows"/>, and the Profile page, which also answers
-    /// <c>?tab=community</c>, has the "What others can see" card with "90%+" after "Your band now".
+    /// <c>?tab=community</c>, has the "What others can see" card with "90%+" after "Your band now". Slice 10: the catalog
+    /// also lists the published demo suggestion "Stretch breaks", the custom-habits page also shows
+    /// <see cref="SuggestionCards"/>, and the Suggestions page, which also answers <c>?suggestion=…</c>, shows
+    /// <see cref="SuggestionQueue"/>, the review of "Cold shower" and <see cref="DecidedRows"/>.
     /// </summary>
     private static ScriptedHandler GoodSite() => new ScriptedHandler()
         .On(HttpMethod.Get, Https, ScriptedHandler.Html(VisitorHome))
         .On(HttpMethod.Get, Http, ScriptedHandler.Redirect(HttpStatusCode.MovedPermanently, Https))
-        .On(HttpMethod.Get, Https + "catalog", ScriptedHandler.Html(CardsPage([.. PublishedNames, "A reviewer's habit"])))
+        .On(HttpMethod.Get, Https + "catalog", ScriptedHandler.Html(CardsPage([.. PublishedNames, "A reviewer's habit", "Stretch breaks"])))
         .On(HttpMethod.Get, Https + "sign-in", ScriptedHandler.Html(SignInPage))
         .On(HttpMethod.Post, Https + "sign-in", ScriptedHandler.Redirect(HttpStatusCode.Found, "/"))
         .On(HttpMethod.Get, Https + "admin", ScriptedHandler.Html("<!DOCTYPE html><html><body><h1>Admin</h1></body></html>"))
-        .On(HttpMethod.Get, Https + "custom-habits", ScriptedHandler.Html(CardsPage(DemoHabitNames)))
+        .On(HttpMethod.Get, Https + "admin/suggestions", ScriptedHandler.Html(SuggestionsPage()))
+        .On(HttpMethod.Get, Https + "custom-habits", ScriptedHandler.Html(CardsPage(DemoHabitNames, SuggestionCards)))
         .On(HttpMethod.Get, Https + "goals", ScriptedHandler.Html(GoalsPage(AllGoalNames)))
         .On(HttpMethod.Get, Https + "profile", ScriptedHandler.Html(ProfilePage("Demo One")))
         .On(HttpMethod.Get, Https + "community", ScriptedHandler.Html(CommunityPage(CommunityBands, PerformanceRows)))
@@ -244,11 +293,15 @@ public sealed class RunnerBehaviourTests
                 // Slice 9 HP-012: the four demo names in their bands and the three catalog habit rows on the Community
                 // page, and demo8's band on the Profile's Community tab.
                 "PASS demo community demo8@example.com (8 of 8)",
+
+                // Slice 10 HP-009: the catalog, the suggestion states of demo16 to demo18, and the queue, review and
+                // Decided history on /admin/suggestions.
+                "PASS demo suggestions demo16@example.com (3 of 3)",
             ],
-            lines.Take(12));
-        Assert.Matches(FirstTiming, lines[12]);
-        Assert.Equal("RESULT PASS", lines[13]);
-        Assert.Equal(14, lines.Count);
+            lines.Take(13));
+        Assert.Matches(FirstTiming, lines[13]);
+        Assert.Equal("RESULT PASS", lines[14]);
+        Assert.Equal(15, lines.Count);
         Assert.Single(site.Requests, r => r == "GET " + Stylesheet);
         Assert.Single(site.Requests, r => r == "GET " + Script);
         Assert.Equal(7, site.Requests.Count(r => r == "GET " + Https + "goals"));
@@ -276,12 +329,184 @@ public sealed class RunnerBehaviourTests
         // Slice 9: check 10 reads the Community page once, as an anonymous visitor, and the Profile's Community tab once.
         Assert.Single(site.Requests, r => r == "GET " + Https + "community");
         Assert.Single(site.Requests, r => r == "GET " + Https + "profile?tab=community");
+
+        // Slice 10: check 11 reads the catalog after check 3, the custom habits of its three accounts after check 5's, the
+        // Suggestions page once and the review of "Cold shower" through its link.
+        Assert.Equal(2, site.Requests.Count(r => r == "GET " + Https + "catalog"));
+        Assert.Equal(6, site.Requests.Count(r => r == "GET " + Https + "custom-habits"));
+        Assert.Single(site.Requests, r => r == "GET " + Https + "admin/suggestions");
+        Assert.Single(site.Requests, r => r == "GET " + Https + ColdShowerReview[1..]);
+        AssertNoDemoSuggestionContent(lines);
+    }
+
+    [Fact]
+    public async Task Demo_suggestions_passes_across_New_Year()
+    {
+        // FR-030's relative dates when the run time is early in January: a step across New Year is one year forward.
+        var site = GoodSite().On(HttpMethod.Get, Https + "admin/suggestions", ScriptedHandler.Html(SuggestionsPage(
+            queue: [.. SuggestionQueue.Select((row, i) => row with { Meta = i switch { 0 => "Health · Reduce · suggested 31 Dec", 1 => "Mind · Build · suggested 1 Jan", 2 => "Body · Build · suggested 2 Jan", _ => row.Meta } })],
+            decided:
+            [
+                ("Night jogging", "Demo Ivo", "1 Jan", "Not accepted", "2 Jan", "Too close to Walking."),
+                ("Plant care", "demo17@example.com", "30 Dec", "Accepted", "31 Dec", "—"),
+                ("Stretch breaks", "Demo Hana", "28 Dec", "Published in catalog", "29 Dec", "—"),
+            ])));
+
+        var (exitCode, lines) = await RunAsync(site);
+
+        Assert.Equal(0, exitCode);
+        Assert.Equal("PASS demo suggestions demo16@example.com (3 of 3)", lines[12]);
+    }
+
+    public static TheoryData<string, string> DemoSuggestionsCatalogFailures => new()
+    {
+        { "status", "FAIL demo suggestions demo16@example.com: GET /catalog gave status 500" },
+        { "published missing", "FAIL demo suggestions demo16@example.com: catalog does not list the published demo suggestion" },
+        { "draft listed", "FAIL demo suggestions demo16@example.com: catalog lists an unpublished demo suggestion" },
+        { "rejected listed", "FAIL demo suggestions demo16@example.com: catalog lists an unpublished demo suggestion" },
+    };
+
+    [Theory]
+    [MemberData(nameof(DemoSuggestionsCatalogFailures))]
+    public async Task Demo_suggestions_fails_when_the_catalog_misses_the_published_habit_or_lists_an_unpublished_one(string failure, string expected)
+    {
+        // The catalog of checks 3 and 11 in turn: only check 11's answer is changed, and the other parts are still read.
+        var bad = failure switch
+        {
+            "status" => ScriptedHandler.Status(HttpStatusCode.InternalServerError),
+            "published missing" => ScriptedHandler.Html(CardsPage(PublishedNames)),
+            "draft listed" => ScriptedHandler.Html(CardsPage([.. PublishedNames, "Stretch breaks", "Plant care"])),
+            _ => ScriptedHandler.Html(CardsPage([.. PublishedNames, "Stretch breaks", "Night jogging"])),
+        };
+        var site = GoodSite().On(HttpMethod.Get, Https + "catalog", ScriptedHandler.Html(CardsPage([.. PublishedNames, "Stretch breaks"])), bad);
+
+        var (exitCode, lines) = await RunAsync(site);
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal($"PASS catalog ({PublishedNames.Count} of {PublishedNames.Count})", lines[2]);
+        Assert.Equal(expected, lines[12]);
+        Assert.Single(site.Requests, r => r == "GET " + Https + ColdShowerReview[1..]);
+        AssertNoDemoSuggestionContent(lines);
+    }
+
+    public static TheoryData<string, string> DemoSuggestionsCustomHabitFailures => new()
+    {
+        { "status", "FAIL demo suggestions demo16@example.com: GET /custom-habits gave status 500" },
+        { "no reason", "FAIL demo suggestions demo16@example.com: custom habits do not show the expected suggestion states" },
+        { "other state", "FAIL demo suggestions demo16@example.com: custom habits do not show the expected suggestion states" },
+        { "no state", "FAIL demo suggestions demo16@example.com: custom habits do not show the expected suggestion states" },
+        { "sign-in", "FAIL demo suggestions demo16@example.com: the sign-in was refused" },
+    };
+
+    [Theory]
+    [MemberData(nameof(DemoSuggestionsCustomHabitFailures))]
+    public async Task Demo_suggestions_fails_when_a_demo_suggesters_custom_habits_miss_a_state_and_still_reads_every_page(string failure, string expected)
+    {
+        // Custom habits is one page on this site: check 5 reads it 3 times, then demo16, demo17 and demo18 in turn; only
+        // demo18's answer is changed. The sign-ins: the administrator, demo1 to demo8, then demo16 is refused.
+        var good = ScriptedHandler.Html(CardsPage(DemoHabitNames, SuggestionCards));
+        var bad = failure switch
+        {
+            "status" => ScriptedHandler.Status(HttpStatusCode.InternalServerError),
+            "no reason" => ScriptedHandler.Html(CardsPage(DemoHabitNames, [.. SuggestionCards.Select(c => c with { Reason = null })])),
+            "other state" => ScriptedHandler.Html(CardsPage(DemoHabitNames, [.. SuggestionCards.Select(c => c.Habit == "No phone in bed" ? c with { Tag = "Accepted" } : c)])),
+            _ => ScriptedHandler.Html(CardsPage(DemoHabitNames, [.. SuggestionCards.Select(c => c.Habit == "Night jogging" ? c with { Tag = null, Reason = null } : c)])),
+        };
+        var accepted = ScriptedHandler.Redirect(HttpStatusCode.Found, "/");
+        var site = failure == "sign-in"
+            ? GoodSite().On(HttpMethod.Post, Https + "sign-in",
+                accepted, accepted, accepted, accepted, accepted, accepted, accepted, accepted, accepted, ScriptedHandler.Redirect(HttpStatusCode.Found, "/sign-in"), accepted)
+            : GoodSite().On(HttpMethod.Get, Https + "custom-habits", good, good, good, good, good, bad);
+
+        var (exitCode, lines) = await RunAsync(site);
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal("PASS demo community demo8@example.com (8 of 8)", lines[11]);
+        Assert.Equal(expected, lines[12]);
+        Assert.Equal(failure == "sign-in" ? 5 : 6, site.Requests.Count(r => r == "GET " + Https + "custom-habits"));
+        Assert.Single(site.Requests, r => r == "GET " + Https + "admin/suggestions");
+        AssertNoDemoSuggestionContent(lines);
+    }
+
+    public static TheoryData<string, string> DemoSuggestionsSuggestionsPageFailures => new()
+    {
+        { "sign-in", "FAIL demo suggestions demo16@example.com: the sign-in was refused" },
+        { "status", "FAIL demo suggestions demo16@example.com: GET /admin/suggestions gave status 404" },
+        { "queue order", "FAIL demo suggestions demo16@example.com: queue does not hold the demo suggestions" },
+        { "queue missing", "FAIL demo suggestions demo16@example.com: queue does not hold the demo suggestions" },
+        { "queue link elsewhere", "FAIL demo suggestions demo16@example.com: queue does not hold the demo suggestions" },
+        { "queue dates", "FAIL demo suggestions demo16@example.com: queue dates do not match the demo suggestions" },
+        { "queue and history", "FAIL demo suggestions demo16@example.com: queue does not hold the demo suggestions" },
+        { "review status", "FAIL demo suggestions demo16@example.com: GET the review page gave status 404" },
+        { "review sender", "FAIL demo suggestions demo16@example.com: review does not show the demo sender" },
+        { "review quote", "FAIL demo suggestions demo16@example.com: review does not show the demo sender" },
+        { "history order", "FAIL demo suggestions demo16@example.com: history does not hold the demo decisions" },
+        { "history decision", "FAIL demo suggestions demo16@example.com: history does not hold the demo decisions" },
+        { "history reason", "FAIL demo suggestions demo16@example.com: history does not hold the demo decisions" },
+        { "history decided", "FAIL demo suggestions demo16@example.com: history dates do not match the demo decisions" },
+        { "history rows", "FAIL demo suggestions demo16@example.com: history dates do not match the demo decisions" },
+    };
+
+    [Theory]
+    [MemberData(nameof(DemoSuggestionsSuggestionsPageFailures))]
+    public async Task Demo_suggestions_fails_with_the_first_failing_part_of_the_suggestions_page(string failure, string expected)
+    {
+        // The Suggestions page answers both its GETs (the script ignores the query): the first is the queue and history, the
+        // second the review of "Cold shower".
+        IReadOnlyList<(string Name, string Meta, string Href)> queue = failure switch
+        {
+            "queue order" or "queue and history" => [SuggestionQueue[1], SuggestionQueue[0], SuggestionQueue[2], SuggestionQueue[3]],
+            "queue missing" => [SuggestionQueue[0], SuggestionQueue[2], SuggestionQueue[3]],
+            "queue link elsewhere" => [SuggestionQueue[0], SuggestionQueue[1], SuggestionQueue[2] with { Href = "//elsewhere.example.net/admin/suggestions" }, SuggestionQueue[3]],
+            "queue dates" => [SuggestionQueue[0], SuggestionQueue[1] with { Meta = "Mind · Build · suggested 3 Dec" }, SuggestionQueue[2], SuggestionQueue[3]],
+            _ => SuggestionQueue,
+        };
+        IReadOnlyList<(string Habit, string Sender, string Sent, string Decision, string Decided, string Reason)> decided = failure switch
+        {
+            "history order" or "queue and history" => [DecidedRows[0], DecidedRows[2], DecidedRows[1], DecidedRows[3]],
+            "history decision" => [DecidedRows[0], DecidedRows[1], DecidedRows[2] with { Decision = "Published in catalog" }, DecidedRows[3]],
+            "history reason" => [DecidedRows[0], DecidedRows[1] with { Reason = "—" }, DecidedRows[2], DecidedRows[3]],
+            "history decided" => [DecidedRows[0], DecidedRows[1], DecidedRows[2] with { Decided = "28 Nov" }, DecidedRows[3]],
+            "history rows" => [DecidedRows[0], DecidedRows[1] with { Sent = "27 Nov", Decided = "28 Nov" }, DecidedRows[2], DecidedRows[3]],
+            _ => DecidedRows,
+        };
+        var list = ScriptedHandler.Html(SuggestionsPage(queue: queue, decided: decided));
+        var review = failure switch
+        {
+            "review status" => ScriptedHandler.Status(HttpStatusCode.NotFound),
+            "review sender" => ScriptedHandler.Html(SuggestionsPage(reviewLine: "from Demo Ivo · 3 Dec")),
+            "review quote" => ScriptedHandler.Html(SuggestionsPage(quote: null)),
+            _ => list,
+        };
+        var accepted = ScriptedHandler.Redirect(HttpStatusCode.Found, "/");
+        var site = failure switch
+        {
+            "sign-in" => GoodSite().On(HttpMethod.Post, Https + "sign-in",
+                accepted, accepted, accepted, accepted, accepted, accepted, accepted, accepted, accepted, accepted, accepted, accepted, ScriptedHandler.Redirect(HttpStatusCode.Found, "/sign-in")),
+            "status" => GoodSite().On(HttpMethod.Get, Https + "admin/suggestions", ScriptedHandler.Status(HttpStatusCode.NotFound)),
+            _ => GoodSite().On(HttpMethod.Get, Https + "admin/suggestions", list, review),
+        };
+
+        var (exitCode, lines) = await RunAsync(site);
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal("PASS demo community demo8@example.com (8 of 8)", lines[11]);
+        Assert.Equal(expected, lines[12]);
+        Assert.Matches(FirstTiming, lines[13]);
+        Assert.Equal("RESULT FAIL", lines[^1]);
+        AssertNoDemoSuggestionContent(lines);
+        if (failure is "queue missing" or "queue link elsewhere")
+        {
+            // Without the link of "Cold shower" no review is opened.
+            Assert.DoesNotContain(site.Requests, r => r.Contains("suggestion=", StringComparison.Ordinal));
+        }
     }
 
     [Fact]
     public async Task Demo_community_fails_when_its_sign_in_is_refused_after_reading_the_Community_page()
     {
-        // The administrator and demo1 to demo7 sign in; demo8, the last sign-in, goes back to Sign in.
+        // The administrator and demo1 to demo7 sign in; demo8 goes back to Sign in, and so do check 11's sign-ins, after the
+        // last scripted answer (slice 10).
         var accepted = ScriptedHandler.Redirect(HttpStatusCode.Found, "/");
         var site = GoodSite().On(HttpMethod.Post, Https + "sign-in",
             accepted, accepted, accepted, accepted, accepted, accepted, accepted, accepted, ScriptedHandler.Redirect(HttpStatusCode.Found, "/sign-in"));
@@ -291,7 +516,8 @@ public sealed class RunnerBehaviourTests
         Assert.Equal(1, exitCode);
         Assert.Equal("PASS demo goal changes demo7@example.com (4 of 4)", lines[10]);
         Assert.Equal("FAIL demo community demo8@example.com: the sign-in was refused", lines[11]);
-        Assert.Matches(FirstTiming, lines[12]);
+        Assert.Equal("FAIL demo suggestions demo16@example.com: the sign-in was refused", lines[12]);
+        Assert.Matches(FirstTiming, lines[13]);
         Assert.Equal("RESULT FAIL", lines[^1]);
         Assert.Single(site.Requests, r => r == "GET " + Https + "community");
         Assert.DoesNotContain(site.Requests, r => r == "GET " + Https + "profile?tab=community");
@@ -409,8 +635,8 @@ public sealed class RunnerBehaviourTests
     [Fact]
     public async Task Demo_report_fails_when_its_sign_in_is_refused_and_the_other_checks_pass()
     {
-        // The administrator and demo1 to demo4 sign in; demo5 goes back to Sign in; demo6 and demo7, after the last scripted
-        // answer, sign in.
+        // The administrator and demo1 to demo4 sign in; demo5 goes back to Sign in; demo6, demo7, demo8 and check 11's accounts,
+        // after the last scripted answer, sign in.
         var accepted = ScriptedHandler.Redirect(HttpStatusCode.Found, "/");
         var site = GoodSite().On(HttpMethod.Post, Https + "sign-in",
             accepted, accepted, accepted, accepted, accepted, ScriptedHandler.Redirect(HttpStatusCode.Found, "/sign-in"), accepted);
@@ -423,7 +649,8 @@ public sealed class RunnerBehaviourTests
         Assert.Equal("PASS demo pause demo6@example.com (3 of 3)", lines[9]);
         Assert.Equal("PASS demo goal changes demo7@example.com (4 of 4)", lines[10]);
         Assert.Equal("PASS demo community demo8@example.com (8 of 8)", lines[11]);
-        Assert.Matches(FirstTiming, lines[12]);
+        Assert.Equal("PASS demo suggestions demo16@example.com (3 of 3)", lines[12]);
+        Assert.Matches(FirstTiming, lines[13]);
         Assert.Equal("RESULT FAIL", lines[^1]);
     }
 
@@ -515,8 +742,8 @@ public sealed class RunnerBehaviourTests
     [Fact]
     public async Task Demo_pause_fails_when_its_sign_in_is_refused_and_the_other_checks_pass()
     {
-        // The administrator and demo1 to demo5 sign in; demo6 goes back to Sign in, and so does demo7, after the last
-        // scripted answer.
+        // The administrator and demo1 to demo5 sign in; demo6 goes back to Sign in, and so do demo7, demo8 and check 11's
+        // accounts, after the last scripted answer.
         var accepted = ScriptedHandler.Redirect(HttpStatusCode.Found, "/");
         var site = GoodSite().On(HttpMethod.Post, Https + "sign-in",
             accepted, accepted, accepted, accepted, accepted, accepted, ScriptedHandler.Redirect(HttpStatusCode.Found, "/sign-in"));
@@ -528,7 +755,8 @@ public sealed class RunnerBehaviourTests
         Assert.Equal("FAIL demo pause demo6@example.com: the sign-in was refused", lines[9]);
         Assert.Equal("FAIL demo goal changes demo7@example.com: the sign-in was refused", lines[10]);
         Assert.Equal("FAIL demo community demo8@example.com: the sign-in was refused", lines[11]);
-        Assert.Matches(FirstTiming, lines[12]);
+        Assert.Equal("FAIL demo suggestions demo16@example.com: the sign-in was refused", lines[12]);
+        Assert.Matches(FirstTiming, lines[13]);
         Assert.Equal("RESULT FAIL", lines[^1]);
         Assert.DoesNotContain(site.Requests, r => r == "GET " + Https + "goals?tab=paused");
     }
@@ -610,8 +838,8 @@ public sealed class RunnerBehaviourTests
     [Fact]
     public async Task Demo_goal_changes_fails_when_its_sign_in_is_refused_and_the_other_checks_pass()
     {
-        // The administrator and demo1 to demo6 sign in; demo7 goes back to Sign in, and so does demo8, after the last
-        // scripted answer (slice 9).
+        // The administrator and demo1 to demo6 sign in; demo7 goes back to Sign in, and so do demo8 and check 11's accounts,
+        // after the last scripted answer (slices 9 and 10).
         var accepted = ScriptedHandler.Redirect(HttpStatusCode.Found, "/");
         var site = GoodSite().On(HttpMethod.Post, Https + "sign-in",
             accepted, accepted, accepted, accepted, accepted, accepted, accepted, ScriptedHandler.Redirect(HttpStatusCode.Found, "/sign-in"));
@@ -622,7 +850,8 @@ public sealed class RunnerBehaviourTests
         Assert.Equal("PASS demo pause demo6@example.com (3 of 3)", lines[9]);
         Assert.Equal("FAIL demo goal changes demo7@example.com: the sign-in was refused", lines[10]);
         Assert.Equal("FAIL demo community demo8@example.com: the sign-in was refused", lines[11]);
-        Assert.Matches(FirstTiming, lines[12]);
+        Assert.Equal("FAIL demo suggestions demo16@example.com: the sign-in was refused", lines[12]);
+        Assert.Matches(FirstTiming, lines[13]);
         Assert.Equal("RESULT FAIL", lines[^1]);
         Assert.DoesNotContain(site.Requests, r => r == "GET " + Https + "goals?tab=ended");
         Assert.DoesNotContain(site.Requests, r => r == "GET " + Https + "profile?tab=history");
@@ -747,7 +976,7 @@ public sealed class RunnerBehaviourTests
     [Fact]
     public async Task Demo_history_fails_when_its_sign_in_is_refused_and_the_other_checks_pass()
     {
-        // The administrator and demo1 to demo3 sign in; demo4, the last sign-in, goes back to Sign in.
+        // The administrator and demo1 to demo3 sign in; demo4, the last scripted answer, goes back to Sign in.
         var accepted = ScriptedHandler.Redirect(HttpStatusCode.Found, "/");
         var site = GoodSite().On(HttpMethod.Post, Https + "sign-in",
             accepted, accepted, accepted, accepted, ScriptedHandler.Redirect(HttpStatusCode.Found, "/sign-in"));
@@ -758,12 +987,13 @@ public sealed class RunnerBehaviourTests
         Assert.Equal("PASS demo demo3@example.com (5 of 5)", lines[6]);
         Assert.Equal("FAIL demo history demo4@example.com: the sign-in was refused", lines[7]);
 
-        // The last scripted answer repeats, so demo5's, demo6's, demo7's and demo8's sign-ins, after it, are refused too.
+        // The last scripted answer repeats, so the sign-ins of demo5 to demo8 and of check 11, after it, are refused too.
         Assert.Equal("FAIL demo report demo5@example.com: the sign-in was refused", lines[8]);
         Assert.Equal("FAIL demo pause demo6@example.com: the sign-in was refused", lines[9]);
         Assert.Equal("FAIL demo goal changes demo7@example.com: the sign-in was refused", lines[10]);
         Assert.Equal("FAIL demo community demo8@example.com: the sign-in was refused", lines[11]);
-        Assert.Matches(FirstTiming, lines[12]);
+        Assert.Equal("FAIL demo suggestions demo16@example.com: the sign-in was refused", lines[12]);
+        Assert.Matches(FirstTiming, lines[13]);
         Assert.Equal("RESULT FAIL", lines[^1]);
     }
 
@@ -924,7 +1154,7 @@ public sealed class RunnerBehaviourTests
         Assert.Equal(1, exitCode);
         Assert.Equal(
             $"FAIL catalog: {PublishedNames.Count - 1} of {PublishedNames.Count} Published seed habits shown",
-            Assert.Single(lines, l => l.Contains(" catalog", StringComparison.Ordinal)));
+            Assert.Single(lines, l => l.StartsWith("FAIL catalog", StringComparison.Ordinal)));
         Assert.DoesNotContain(PublishedNames[0], string.Join('\n', lines), StringComparison.Ordinal);
         Assert.Equal("RESULT FAIL", lines[^1]);
     }
@@ -960,9 +1190,10 @@ public sealed class RunnerBehaviourTests
                 "FAIL demo pause demo6@example.com: the sign-in was refused",
                 "FAIL demo goal changes demo7@example.com: the sign-in was refused",
                 "FAIL demo community demo8@example.com: the sign-in was refused",
+                "FAIL demo suggestions demo16@example.com: the sign-in was refused",
             ],
-            lines.Skip(4).Take(8));
-        Assert.Matches(NoLaterTiming, lines[12]);
+            lines.Skip(4).Take(9));
+        Assert.Matches(NoLaterTiming, lines[13]);
         Assert.Equal("RESULT FAIL", lines[^1]);
     }
 
@@ -1071,14 +1302,62 @@ public sealed class RunnerBehaviourTests
         Assert.DoesNotContain(site.Requests, r => r.Contains("http://", StringComparison.Ordinal));
     }
 
-    /// <summary>A page with one habit card per name, as <c>HabitCard</c> renders it, linking one stylesheet and one script.</summary>
-    private static string CardsPage(IEnumerable<string> names) =>
+    /// <summary>
+    /// A page with one habit card per name, as <c>HabitCard</c> renders it, linking one stylesheet and one script; then one
+    /// custom-habit card per entry of <paramref name="suggestions"/>, with the "Private" Tag, the suggestion Tag after it
+    /// and the reason line under the Tags, as <c>HabitCard</c> and <c>SuggestionStateTag</c> render them (slice 10).
+    /// </summary>
+    private static string CardsPage(IEnumerable<string> names, IEnumerable<(string Habit, string? Tag, string? Reason)>? suggestions = null) =>
         $"""
          <!DOCTYPE html><html><head><base href="/" /><link rel="stylesheet" href="app.css" /></head><body>
          {string.Concat(names.Select(n => $"<article class=\"ht-habit\"><div class=\"ht-habit__head\"><h3 class=\"ht-habit__name\">{WebUtility.HtmlEncode(n)}</h3></div></article>"))}
+         {string.Concat((suggestions ?? []).Select(SuggestionCard))}
          <script src="_framework/blazor.web.js"></script><script>/* inline */</script>
          </body></html>
          """;
+
+    private static string SuggestionCard((string Habit, string? Tag, string? Reason) card) =>
+        $"""
+         <article class="ht-card ht-habit"><div class="ht-habit__head"><h3 class="ht-habit__name">{WebUtility.HtmlEncode(card.Habit)}</h3></div>
+         <div class="ht-habit__tags"><span class="ht-chip">Body</span><span class="ht-chip">Build</span><span class="ht-chip ht-chip--strong">Private</span>{(card.Tag is null ? string.Empty : $"<span class=\"ht-chip\" tabindex=\"-1\">{WebUtility.HtmlEncode(card.Tag)}</span>")}</div>{(card.Reason is null ? string.Empty : $"<p class=\"ht-muted ht-card__sub\">{WebUtility.HtmlEncode(card.Reason)}</p>")}<p class="ht-habit__desc">A description.</p></article>
+         """;
+
+    /// <summary>
+    /// The Suggestions page as <c>AdminSuggestions.razor</c> renders it (slice 10 HP-005): the queue rows with their links
+    /// and meta lines, the review card with its sender line and the message as a quote, and the Decided DataTable.
+    /// </summary>
+    private static string SuggestionsPage(
+        IReadOnlyList<(string Name, string Meta, string Href)>? queue = null,
+        string reviewLine = "from Demo Hana · 3 Dec",
+        string? quote = ColdShowerMessage,
+        IReadOnlyList<(string Habit, string Sender, string Sent, string Decision, string Decided, string Reason)>? decided = null) =>
+        $"""
+         <!DOCTYPE html><html><body><div class="ht-container"><div class="ht-page-head"><h1>Administration</h1></div>
+         <div class="ht-grid-2 ht-grid-2--list"><section class="ht-card"><h2 class="ht-eyebrow">Waiting for review &#xB7; oldest first</h2>
+         {string.Concat((queue ?? SuggestionQueue).Select(r => $"<a class=\"ht-select-row\" href=\"{WebUtility.HtmlEncode(r.Href)}\"><span class=\"ht-row__main\"><span class=\"ht-row__name\">{WebUtility.HtmlEncode(r.Name)}</span>\n<span class=\"ht-row__meta\">{WebUtility.HtmlEncode(r.Meta)}</span></span></a>"))}
+         </section><section class="ht-card"><div class="ht-card__head"><h2 class="ht-card__title">Review suggestion</h2>
+         <span class="ht-spacer"></span><span class="ht-muted">{WebUtility.HtmlEncode(reviewLine)}</span></div>{(quote is null ? string.Empty : $"<blockquote class=\"ht-quote\">{WebUtility.HtmlEncode(quote)}</blockquote>")}
+         <form method="post" action="/admin/suggestions"><label class="ht-field"><span class="ht-field__label">Name</span><input class="ht-input" value="Cold shower" /></label></form></section></div>
+         <section class="ht-section"><h2 class="ht-card__title">Decided</h2><div class="ht-table-wrap"><table class="ht-table" aria-label="Decided suggestions"><thead><tr><th scope="col">Habit</th><th scope="col">From</th><th scope="col">Sent</th><th scope="col">Decision</th><th scope="col">Decided</th><th scope="col">Reason</th></tr></thead><tbody>
+         {string.Concat((decided ?? DecidedRows).Select(r => $"<tr><td><b>{WebUtility.HtmlEncode(r.Habit)}</b></td>\n<td>{WebUtility.HtmlEncode(r.Sender)}</td>\n<td>{r.Sent}</td>\n<td><span class=\"ht-chip\">{WebUtility.HtmlEncode(r.Decision)}</span></td>\n<td>{r.Decided}</td>\n<td class=\"ht-muted\">{WebUtility.HtmlEncode(r.Reason)}</td></tr>"))}
+         </tbody></table></div></section></div></body></html>
+         """;
+
+    /// <summary>
+    /// No line holds a demo suggestion's habit name, message, reason, sender, state word, date or review link (slice 10
+    /// HP-009, HP-013).
+    /// </summary>
+    private static void AssertNoDemoSuggestionContent(IReadOnlyList<string> lines)
+    {
+        var text = string.Join('\n', lines);
+        Assert.All(
+            [
+                .. SuggestionCards.Select(c => c.Habit), ColdShowerMessage, "Too close to Walking.", "Demo Hana", "Demo Ivo",
+                "demo17@example.com", "demo18@example.com", "Suggested", "Published in catalog", "Accepted", "Not accepted",
+                "suggestion=", " Dec", " Nov", " Jan",
+            ],
+            value => Assert.DoesNotContain(value, text, StringComparison.Ordinal));
+    }
 
     /// <summary>
     /// A Goals page with one goal item per name, as <c>GoalItem</c> renders it, the i-th linking <see cref="GoalPath"/>(i);
