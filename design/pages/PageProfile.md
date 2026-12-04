@@ -33,7 +33,7 @@ The last part of the preview shows Profile as slice 4 builds it (HP-015, HP-017,
   - an account created before slice 4 has no "member since": with a name the muted line is the email alone; without a name the header is the slice 1 one (the email and "Profile").
   "member since" gives the month and year of creation in the account's time zone.
 - The Account tab, in one Card "Account": the email (KeyValue), then the "Name" form, the "Time zone" form and "Change password", each with its own button. The Name and Time zone forms use secondary "Save"; "Change password" stays the primary button.
-  - "Name (optional)" with the help "Only you can see it. Home uses it to greet you.". After Save: the Notice "Your name is changed." (`role="status"`) above the field, and the avatar letter follows the new name. A name of more than 60 characters: "The name can have at most 60 characters." under the field. An empty name removes the name.
+  - "Name (optional)" with the help "Home uses it to greet you. Administrators see it only on habits you suggest for the catalog." (slice 10, HP-011; slice 4 had "Only you can see it. Home uses it to greet you."). After Save: the Notice "Your name is changed." (`role="status"`) above the field, and the avatar letter follows the new name. A name of more than 60 characters: "The name can have at most 60 characters." under the field. An empty name removes the name.
   - "Time zone": a select with "UTC" first, then the named time zones of the installation's time zone data in ordinal order ("America/New_York", "Asia/Tokyo", "Europe/Kyiv", …), plus the current value when it is not among them ("Europe/Kiev"), so the current value is always selected. The help: "Your goals' days and weeks start at midnight in this time zone.". After Save: the Notice "Your time zone is changed. Your goals use it from their next day or week; earlier days keep their time zone." (`role="status"`). A value that is not a named time zone: "Choose a time zone from the list." under the field.
 - The full preview's avatar shows one letter ("Y"), not initials.
 
@@ -76,3 +76,15 @@ The last part of the preview shows Profile as slice 9 builds it (HP-003, US1-AS1
 - Account, Goal history and Custom habits: unchanged (slices 4, 8 and 2).
 - An administrator's Profile keeps its Account content without Tabs (slice 4) and has no Community tab; `?tab=community` is ignored there.
 - Every text comes from `CommunityTexts` (HP-006); the page computes no band or qualification (HP-008). The figures come from one `GetParticipationAsync`.
+
+## Slice 10 state
+
+The last part of the preview shows Profile as slice 10 builds it (HP-001, HP-011, contracts/host.md "Routes", ADR 0008). Header, Tabs, Community and Goal history: slice 9's and slice 8's, unchanged.
+
+- Custom habits tab (`/profile?tab=custom-habits`): slice 2's card, with each row changed:
+  1. glyph, name, "{category} · {intent}" (`ht-row__meta`), and for "Not accepted" with a reason the reason as a second `ht-row__meta ht-muted` line ("Too close to Walking."), under the category line, since a row has no room under the Tag (settled here, T006);
+  2. the strong "Private" Tag, then the suggestion Tag with its word, neutral, as `components/HabitCard.md` gives it; none when the habit was never suggested;
+  3. ghost "Edit" (slice 2), then, in every state but "Suggested", the ghost **link** "Suggest for catalog" to `/custom-habits/{id}?suggest=1` with the accessible name "Suggest {name} for catalog". Profile stays a static page (plan "Spec discrepancies" 3, research R-11): the link opens the custom habit page, which opens the SuggestDialog.
+  The rows stay in name order. The state comes from the owner's own read; nothing else of the page changes.
+- Account tab: the Name field's help is now "Home uses it to greet you. Administrators see it only on habits you suggest for the catalog." (`NameForm.Help`, HP-011, ADR 0031). It was replaced in the slice 4 states above too; everything else of the tab is slice 4's.
+- An administrator's Profile: unchanged (no Tabs, no custom habits).

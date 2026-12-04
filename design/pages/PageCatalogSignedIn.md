@@ -25,3 +25,11 @@ The last part of the preview shows the registered user's Public catalog as slice
 - The count: "22 habits · you track 2", where the second number counts the returned habits the user tracks.
 - With "Only habits I track", only the tracked Published habits are listed, with the other filters still applied; with none, the EmptyState "No habits match" as in slice 2.
 - Goal counts are the user's own only (FR-032).
+
+## Slice 10 state
+
+The last part of the preview shows My custom habits (`/custom-habits`) as slice 10 builds it (HP-001, contracts/host.md "Custom-habit surfaces", ADR 0008). The Public catalog keeps its slice 4 state; visitors and administrators keep their slice 2 state.
+
+- The page head, the Tabs and the EmptyState are slice 2's. The cards are the custom-habit cards of `components/HabitCard.md`, "Slice 10 state": the suggestion Tag after "Private", the reason under "Not accepted" when there is one, ghost "Edit" and, in every state but "Suggested", ghost "Suggest for catalog" (accessible name "Suggest {name} for catalog").
+- "Suggest for catalog" opens `components/SuggestDialog` over the page. After "Send suggestion" the dialog closes, the list is read again, the card shows "Suggested" without "Suggest for catalog", and focus goes to that Tag. So suggesting takes two actions from this page (SC-001).
+- The page is Interactive Server, as in slice 2; it calls the use cases with the signed-in user, and the states come from the owner's own list (FR-021). Hiding the action is not the protection.

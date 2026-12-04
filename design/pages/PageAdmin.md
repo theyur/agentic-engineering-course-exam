@@ -26,3 +26,16 @@ The last part of the preview shows the page as slice 4 builds it (HP-008, ADR 00
 - "Unpublish" on a Published habit that at least one goal uses opens a Dialog first (`components/Dialog`): the title "Unpublish this habit?", the sub line "Reading · Published", then "2 goals use this habit." ("1 goal uses this habit." for one) and "The goals keep working for their owners. No new goal can be based on this habit until you publish it again.", then primary "Unpublish" and secondary "Cancel". The Dialog shows the number only: no owner, email, goal name or setting.
 - "Unpublish" in the Dialog unpublishes the habit and the row shows "Unpublished". Cancel, × and Esc close the Dialog and nothing changes; focus returns to the row's "Unpublish".
 - A habit that no goal uses is unpublished at once, as in slice 2.
+
+## Slice 10 state
+
+The last part of the preview shows the Catalog tab as slice 10 builds it (HP-004, plan "Spec discrepancies" 4, contracts/host.md "Admin Tabs", ADR 0008).
+
+- The heading "Administration" alone: "+ New catalog habit" leaves the page head.
+- Under the neutral privacy Notice, the link Tabs (`AdminTabs`: `nav.ht-tabs` with `aria-label="Administration sections"`, `components/Tabs.md`), on `/admin` and on `/admin/suggestions`:
+  - "Catalog" (`/admin`) with `span.ht-count` the number of every catalog habit, any state (the M of "Showing N of M");
+  - "Suggestions" (`/admin/suggestions`) with the number of waiting suggestions (`ListQueueAsync`'s `Count`), "0" when none waits.
+
+  The current tab has `aria-current="page"`. "Feedback" and "Accounts" stay in the full preview and are absent until slice 11 (ADR 0008).
+- The Catalog tab: the search row of slice 2 ("Search catalog", then "Showing N of M") ends with primary "+ New catalog habit" (→ `PageAdminCatalogHabit`), so the action is on the Catalog tab only (settled here, T009). The table (`aria-label="Catalog habits"`), its Tags, its row actions and slice 4's Unpublish Dialog are unchanged.
+- A registered user still gets the Not found page on `/admin`; a visitor is sent to sign in.
