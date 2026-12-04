@@ -36,7 +36,7 @@ public sealed class UseCaseParameterTests
     public static TheoryData<Type> SignedInServices =>
         new(typeof(CatalogAdministrationService), typeof(CustomHabitService), typeof(GoalService), typeof(ProfileService),
             typeof(RecordingService), typeof(ReportService), typeof(ExcusalService), typeof(PauseService), typeof(GoalChangeService),
-            typeof(AttemptService), typeof(HabitSuggestionService));
+            typeof(AttemptService), typeof(HabitSuggestionService), typeof(SuggestionReviewService));
 
     [Fact]
     public void Every_public_method_of_GoalChangeService_takes_the_acting_user_first_and_the_cancellation_token_last()
@@ -233,6 +233,40 @@ public sealed class UseCaseParameterTests
             .Select(m => m.Name)
             .ToList();
         Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Every_public_member_of_SuggestionReviewService_takes_the_acting_user_first_the_cancellation_token_last_and_no_account_identifier()
+    {
+        // Slice 10 (T047, FR-016, FR-017, ADR 0031, contracts/application-api.md "SuggestionReviewService"): every review
+        // use case is async, the acting user first and the token last; no member, and no constructor, takes an AccountId,
+        // so the cross-sender reads cannot be aimed at an account. SignedInServices covers the methods too.
+        var methods = PublicMethods(typeof(SuggestionReviewService)).ToList();
+        Assert.NotEmpty(methods);
+
+        var offenders = methods
+            .Where(m => m.GetParameters() is not [{ } first, .., { } last]
+                || first.ParameterType != typeof(ActingUser)
+                || last.ParameterType != typeof(CancellationToken)
+                || !typeof(Task).IsAssignableFrom(m.ReturnType)
+                || Takes(m, typeof(AccountId)))
+            .Select(m => m.Name)
+            .ToList();
+        Assert.Empty(offenders);
+        Assert.DoesNotContain(
+            typeof(SuggestionReviewService).GetConstructors().SelectMany(c => c.GetParameters()),
+            p => p.ParameterType == typeof(AccountId) || Nullable.GetUnderlyingType(p.ParameterType) == typeof(AccountId));
+    }
+
+    [Theory]
+    [InlineData(nameof(SuggestionReviewService.ListQueueAsync))]
+    [InlineData(nameof(SuggestionReviewService.GetWaitingAsync))]
+    [InlineData(nameof(SuggestionReviewService.ListHistoryAsync))]
+    public void SuggestionReviewService_has_the_review_read(string name)
+    {
+        // Slice 10 (T047): each read of contracts/application-api.md "SuggestionReviewService" is a public method, so the
+        // rule above covers it.
+        Assert.Single(PublicMethods(typeof(SuggestionReviewService)), m => m.Name == name);
     }
 
     [Fact]

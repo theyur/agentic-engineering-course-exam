@@ -47,6 +47,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<PauseService>();
         services.AddScoped<CommunityService>();
         services.AddScoped<HabitSuggestionService>();
+        services.AddScoped<SuggestionReviewService>();
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton(InstallationTimeZone.From(null));
         return services;

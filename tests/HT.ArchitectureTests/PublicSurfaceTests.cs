@@ -38,8 +38,8 @@ public sealed class PublicSurfaceTests
     /// of <c>HT.Application.Operator</c> (research R-09). The community types of <c>HT.Domain.Community</c> join them with
     /// specs/010-community (research R-10), with the community port and its facts, the texts, the views and the results of <c>HT.Application.Community</c>.
     /// The habit suggestion types of <c>HT.Domain.Suggestions</c> join them with specs/011-suggest-for-catalog (research R-10),
-    /// with the habit suggestion port, its contract types, the texts, the views, the results and the use case
-    /// <c>HabitSuggestionService</c> of <c>HT.Application.Suggestions</c> and the owner's <c>HabitSuggestionStatusView</c> on <c>CustomHabitView</c> of <c>HT.Application.Habits</c>.
+    /// with the habit suggestion port, its contract types, the texts, the views, the results and the use cases
+    /// <c>HabitSuggestionService</c> and <c>SuggestionReviewService</c> of <c>HT.Application.Suggestions</c> and the owner's <c>HabitSuggestionStatusView</c> on <c>CustomHabitView</c> of <c>HT.Application.Habits</c>.
     /// </summary>
     [Theory]
     [InlineData("HT.Domain.Records", "RecordValue")]
@@ -200,6 +200,7 @@ public sealed class PublicSurfaceTests
     [InlineData("HT.Application.Suggestions", "SuggestionHistoryResult")]
     [InlineData("HT.Application.Suggestions", "SuggestionHistoryOutcome")]
     [InlineData("HT.Application.Suggestions", "HabitSuggestionService")]
+    [InlineData("HT.Application.Suggestions", "SuggestionReviewService")]
     [InlineData("HT.Application.Habits", "HabitSuggestionStatusView")]
     [InlineData("HT.Application.Habits", "CustomHabitView")]
     public void TheNewRecordingTypesHaveNoNodaTimeTypeInTheirSignatures(string ns, string typeName)
