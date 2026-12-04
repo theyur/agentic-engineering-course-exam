@@ -70,6 +70,11 @@ until slice 11 (ADR 0008). "+ New catalog habit" stays on the Catalog tab only.
     {name}." with a link to `/admin/catalog/{id}`; the queue and history reload.
 - `RejectDialog`: title "Reject this suggestion?", the optional `TextArea` "Reason (optional)" with the help "The
   person sees it with "Not accepted".", danger "Reject" and secondary "Cancel"; `ReasonTooLong` under the field.
+  Settled in T058: the dialog calls `RejectAsync` itself and hands every result but `ReasonTooLong` to the page
+  (`OnResult`), which closes it and reads everything again (`NotWaiting` as the page's Notice); `ReasonTooLong` keeps
+  the help and adds the error after it (`TextArea.KeepHelp`). The review form's values start again only when another
+  suggestion becomes current, so a refusal keeps what was entered; a queue link clears the Notices. The section
+  "Suggested starting goals" is `SuggestedStartingGoalList`, shared with `CatalogHabitForm` (an `h3` in the review).
 - Below: the section "Decided" with a `DataTable` (headers Habit, From, Sent, Decision, Decided, Reason; `scope="col"`)
   from `ListHistoryAsync`, the decision as a Tag with its word. Empty: `EmptyState` "No decided suggestions".
 - Dates: the views carry `SentOn` and `DecidedOn`, the date of the instant in the acting administrator's own time

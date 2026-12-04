@@ -1,11 +1,16 @@
+using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
+using HT.Application.Suggestions;
 using HT.Domain.Accounts;
 using HT.Domain.Habits;
 using HT.Domain.Suggestions;
 using HT.Ui.Components.Pages;
 using HT.UnitTests.Fakes;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using static HT.UnitTests.Fakes.HabitSamples;
 
 namespace HT.UiTests.Components.Pages;
@@ -13,13 +18,17 @@ namespace HT.UiTests.Components.Pages;
 /// <summary>
 /// HP-004, HP-005 (design/pages/PageAdminSuggestions.md, "Slice 10 state"): the Suggestions page over the real
 /// SuggestionReviewService and the fake stores: the Tabs, the queue oldest first with the current entry, the review's
-/// heading, sender line and quote, the Decided table, and both EmptyStates. The review form is US3's.
+/// heading, sender line and quote, the Decided table, and both EmptyStates; and (US3, T059) the review form's starting
+/// values, the independence statement, the three actions, the refusals, the Notices and SC-002's action counts. The
+/// clock reads 4 Dec 12:00 UTC, so a decision made here is the latest.
 /// </summary>
 public sealed class AdminSuggestionsPageTests : BunitContext
 {
     private static readonly DateTimeOffset Nov28 = new(2026, 11, 28, 9, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Dec1 = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Dec1Later = new(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Dec2 = new(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Dec4 = new(2026, 12, 4, 12, 0, 0, TimeSpan.Zero);
 
     private readonly BunitAuthorizationContext _authorization;
     private readonly FakeHabitSuggestionStore _suggestions;
@@ -38,6 +47,7 @@ public sealed class AdminSuggestionsPageTests : BunitContext
         _suggestions.SetSender(_hana, "Hana");
         _suggestions.SetSender(_ana, "ana@example.com");
         Services.GetRequiredService<BunitNavigationManager>().OnNotFound += (_, _) => _notFound++;
+        ((FakeTimeProvider)Services.GetRequiredService<TimeProvider>()).SetUtcNow(Dec4);
     }
 
     private IRenderedComponent<AdminSuggestions> RenderPage(string address = "/admin/suggestions", string role = "Administrator")
@@ -204,7 +214,7 @@ public sealed class AdminSuggestionsPageTests : BunitContext
         Assert.Equal("Administration sections", cut.Find("nav.ht-tabs").GetAttribute("aria-label"));
         Assert.Equal(["/admin", "/admin/suggestions"], cut.FindAll("nav.ht-tabs a").Select(a => a.GetAttribute("href")));
         Assert.Equal([("Catalog3", null, "3"), ("Suggestions3", "page", "3")], Tabs(cut));
-        // The review form, its actions and the "+ New catalog habit" action are not on this page in US2.
+        // "+ New catalog habit" stays on the Catalog tab only.
         Assert.DoesNotContain("+ New catalog habit", cut.Markup, StringComparison.Ordinal);
     }
 
@@ -219,5 +229,263 @@ public sealed class AdminSuggestionsPageTests : BunitContext
         Assert.DoesNotContain("Cold shower", cut.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Only administrators", cut.Markup, StringComparison.Ordinal);
         Assert.Equal(0, _suggestions.ListWaitingCalls);
+    }
+
+    // US3 (T059): the review form, its refusals, the Notices and SC-002.
+
+    private static IElement Action(IRenderedComponent<AdminSuggestions> cut, string text) =>
+        cut.FindAll(".ht-form-actions button").Single(b => b.TextContent == text);
+
+    private static List<string> DecidedNames(IRenderedComponent<AdminSuggestions> cut) =>
+        cut.FindAll("table.ht-table tbody tr td:first-child").Select(td => td.TextContent).ToList();
+
+    private static List<string> DecidedTags(IRenderedComponent<AdminSuggestions> cut) =>
+        cut.FindAll("table.ht-table tbody tr td:nth-child(4)").Select(td => td.TextContent.Trim()).ToList();
+
+    [Fact]
+    public void HP_005_the_review_form_starts_from_the_suggestions_five_fields_and_no_suggested_starting_goal()
+    {
+        _suggestions.SeedWaiting(_hana, null,
+            Definition("Cold shower", Category.Body, icon: "droplet", description: "At least 1 minute of cold water at the end of a shower."), Dec1);
+
+        var cut = RenderPage();
+
+        var form = cut.Find(".ht-card form");
+        Assert.Equal(["Name", "Description (optional)", "Category", "Usually you want to", "Icon"],
+            form.QuerySelectorAll(".ht-field__label").Take(5).Select(l => string.Join(" ", l.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))));
+        Assert.Equal("Cold shower", cut.Find("#review-name").GetAttribute("value"));
+        Assert.Equal("At least 1 minute of cold water at the end of a shower.", cut.Find("#review-description").GetAttribute("value"));
+        Assert.Equal("Body", cut.Find("#review-category option[selected]").TextContent);
+        Assert.Equal(["Build"], form.QuerySelectorAll(".ht-field-pair .ht-seg button[aria-pressed=true]").Select(b => b.TextContent));
+        Assert.Equal(HabitIcon.All.Select(i => i.Name), form.QuerySelectorAll("button.ht-icon-choice").Select(b => b.GetAttribute("aria-label")));
+        Assert.Equal(["droplet"], form.QuerySelectorAll("button.ht-icon-choice[aria-pressed=true]").Select(b => b.GetAttribute("aria-label")));
+        Assert.Equal("Suggested starting goals", form.QuerySelector("h3.ht-form-section__title")!.TextContent);
+        Assert.Empty(form.QuerySelectorAll(".ht-editor-item"));
+        Assert.Contains(form.QuerySelectorAll("button"), b => b.TextContent == "+ Add suggested starting goal");
+        Assert.Empty(cut.FindAll(".ht-field__error"));
+        Assert.Empty(cut.FindAll(".ht-notice[role=status], .ht-notice[role=alert]"));
+    }
+
+    [Fact]
+    public void HP_005_the_review_states_its_independence_and_has_the_three_actions()
+    {
+        SeedQueue();
+
+        var cut = RenderPage();
+
+        var statement = cut.Find(".ht-card form > p.ht-field__help");
+        Assert.Equal("Publishing creates a new, independent catalog habit. The person's custom habit and goals are not changed or linked.",
+            statement.TextContent);
+        var actions = cut.Find(".ht-card form .ht-form-actions");
+        Assert.Equal(statement.TextContent, actions.PreviousElementSibling!.TextContent);
+        var buttons = actions.QuerySelectorAll("button");
+        Assert.Equal(["Approve & publish", "Save as draft", "Reject"], buttons.Select(b => b.TextContent));
+        Assert.Contains("ht-btn--primary", buttons[0].ClassList);
+        Assert.Contains("ht-btn--secondary", buttons[1].ClassList);
+        Assert.Contains("ht-btn--danger", buttons[2].ClassList);
+        Assert.All(buttons, b => Assert.Equal("button", b.GetAttribute("type")));
+        Assert.Equal("dialog", buttons[2].GetAttribute("aria-haspopup"));
+        Assert.Contains("ht-spacer", buttons[2].PreviousElementSibling!.ClassList);
+        Assert.Empty(cut.FindAll("[role=dialog]"));
+    }
+
+    [Fact]
+    public async Task HP_005_a_suggested_starting_goals_refusal_sits_under_its_field_with_its_position_and_nothing_is_decided()
+    {
+        SeedQueue();
+        var cut = RenderPage();
+        var add = () => cut.FindAll(".ht-card form button").Single(b => b.TextContent == "+ Add suggested starting goal");
+        await add().ClickAsync(new MouseEventArgs());
+        await add().ClickAsync(new MouseEventArgs());
+        var first = () => cut.FindAll(".ht-editor-item")[0];
+        foreach (var label in new[] { "Build", "Yes/no", "A number of times", "per day" })
+        {
+            await first().QuerySelectorAll("button").First(b => b.TextContent == label).ClickAsync(new MouseEventArgs());
+        }
+
+        await first().QuerySelector("button[aria-label=More]")!.ClickAsync(new MouseEventArgs());
+
+        await Action(cut, "Approve & publish").ClickAsync(new MouseEventArgs());
+
+        var items = cut.FindAll(".ht-editor-item");
+        Assert.Empty(items[0].QuerySelectorAll(".ht-field__error"));
+        Assert.Equal(["Choose Build or Reduce."], items[1].QuerySelectorAll(".ht-field__error").Select(e => e.TextContent));
+        Assert.Equal("Suggested starting goal 2", items[1].QuerySelector("h3")!.TextContent);
+        Assert.Empty(_suggestions.Decisions);
+        Assert.Equal(["true", null, null], Rows(cut).Select(r => r.Current));
+        Assert.Equal("No phone in bed", cut.Find("#review-name").GetAttribute("value"));
+        Assert.Empty(cut.FindAll(".ht-notice[role=status], .ht-notice[role=alert]"));
+    }
+
+    [Fact]
+    public async Task HP_005_a_taken_name_ignoring_case_is_refused_under_Name_and_the_suggestion_stays_waiting()
+    {
+        SeedQueue();
+        var cut = RenderPage();
+
+        await cut.Find("#review-name").ChangeAsync(new ChangeEventArgs { Value = "reading" });
+        await Action(cut, "Approve & publish").ClickAsync(new MouseEventArgs());
+
+        var name = cut.Find("#review-name");
+        Assert.Equal(["A catalog habit with this name already exists."],
+            name.ParentElement!.QuerySelectorAll(".ht-field__error").Select(e => e.TextContent));
+        Assert.Single(cut.FindAll(".ht-field__error"));
+        Assert.Equal("reading", name.GetAttribute("value"));
+        Assert.Empty(_suggestions.Decisions);
+        Assert.Equal(3, Rows(cut).Count);
+    }
+
+    [Theory]
+    [InlineData("Approve & publish")]
+    [InlineData("Save as draft")]
+    [InlineData("Reject")]
+    public async Task HP_005_a_suggestion_decided_in_the_meantime_shows_NotWaiting_and_the_queue_is_read_again(string action)
+    {
+        var (_, journaling, phone) = SeedQueue();
+        var cut = RenderPage();
+        await _suggestions.TryDecideAsync(phone, SuggestionDecisionCommand.Reject(null), Dec2, CancellationToken.None);
+
+        await Action(cut, action).ClickAsync(new MouseEventArgs());
+        if (action == "Reject")
+        {
+            await cut.Find(".ht-dialog__foot .ht-btn--danger").ClickAsync(new MouseEventArgs());
+        }
+
+        var notice = cut.Find(".ht-notice[role=alert]");
+        Assert.Equal("This suggestion is not waiting for review.", notice.TextContent.Trim());
+        Assert.Empty(cut.FindAll("[role=dialog]"));
+        Assert.Equal([("Journaling", "true"), ("Cold shower", null)], Rows(cut).Select(r => (r.Name, r.Current)));
+        Assert.Equal(Address(journaling), Rows(cut)[0].Href);
+        Assert.Equal("Journaling", cut.Find("#review-name").GetAttribute("value"));
+        Assert.Equal(["No phone in bed"], DecidedNames(cut));
+        Assert.Single(_suggestions.Decisions);
+    }
+
+    [Theory]
+    [InlineData("Approve & publish", "Published in catalog:", "Published in catalog")]
+    [InlineData("Save as draft", "Saved as a draft:", "Accepted")]
+    public async Task HP_005_a_decision_shows_its_Notice_with_a_link_to_the_new_catalog_habit_and_everything_is_read_again(
+        string action, string lead, string tag)
+    {
+        SeedQueue();
+        var cut = RenderPage();
+
+        await Action(cut, action).ClickAsync(new MouseEventArgs());
+
+        var decision = Assert.Single(_suggestions.Decisions);
+        var catalogHabit = decision.CatalogHabit!.Value;
+        var notice = cut.Find(".ht-notice[role=status]");
+        Assert.Equal($"{lead} No phone in bed.", notice.TextContent.Trim());
+        var link = notice.QuerySelector("a")!;
+        Assert.Equal(("No phone in bed", $"/admin/catalog/{catalogHabit.Value}"), (link.TextContent, link.GetAttribute("href")));
+        Assert.Equal("nav", notice.PreviousElementSibling!.LocalName);
+        Assert.Contains("ht-tabs", notice.PreviousElementSibling.ClassList);
+        var definition = decision.Command.Definition!;
+        Assert.Equal(("No phone in bed", Category.Health, Intent.Reduce, "smartphone", 0),
+            (definition.Name.Value, definition.Category, definition.Intent, definition.Icon.Name, decision.Command.SuggestedStartingGoals!.Count));
+        Assert.Equal(Dec4, decision.DecidedAt);
+        Assert.Equal([("Journaling", "true"), ("Cold shower", null)], Rows(cut).Select(r => (r.Name, r.Current)));
+        Assert.Equal("Journaling", cut.Find("#review-name").GetAttribute("value"));
+        Assert.Equal([("Catalog3", null, "3"), ("Suggestions2", "page", "2")], Tabs(cut));
+        Assert.Equal(["No phone in bed"], DecidedNames(cut));
+        Assert.Equal([tag], DecidedTags(cut));
+        Assert.Empty(cut.FindAll(".ht-notice[role=alert]"));
+    }
+
+    [Fact]
+    public async Task HP_005_a_queue_link_after_a_decision_clears_the_Notice_and_starts_the_form_from_that_suggestion()
+    {
+        var (shower, _, _) = SeedQueue();
+        var cut = RenderPage();
+        await Action(cut, "Approve & publish").ClickAsync(new MouseEventArgs());
+        Assert.Single(cut.FindAll(".ht-notice[role=status]"));
+
+        Services.GetRequiredService<BunitNavigationManager>().NavigateTo(Address(shower));
+
+        cut.WaitForAssertion(() => Assert.Equal("Cold shower", cut.Find("#review-name").GetAttribute("value")));
+        Assert.Empty(cut.FindAll(".ht-notice[role=status]"));
+    }
+
+    [Fact]
+    public async Task HP_005_Reject_opens_the_dialog_for_the_current_suggestion_and_Esc_gives_the_focus_back_to_Reject()
+    {
+        SeedQueue();
+        var cut = RenderPage();
+        var reject = Action(cut, "Reject").GetAttribute("blazor:elementReference");
+        Assert.False(string.IsNullOrEmpty(reject));
+
+        await Action(cut, "Reject").ClickAsync(new MouseEventArgs());
+
+        var dialog = cut.Find("[role=dialog]");
+        Assert.Equal("Reject this suggestion?", dialog.QuerySelector("h2")!.TextContent);
+        Assert.Equal("No phone in bed · from Hana · 28 Nov", dialog.QuerySelector(".ht-dialog__sub")!.TextContent);
+        var textarea = dialog.QuerySelector("textarea")!.GetAttribute("blazor:elementReference");
+
+        await dialog.KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+
+        Assert.Empty(cut.FindAll("[role=dialog]"));
+        Assert.Equal([textarea, reject], JSInterop.VerifyFocusAsyncInvoke(2).Select(i => Assert.IsType<ElementReference>(i.Arguments[0]).Id));
+        Assert.Empty(_suggestions.Decisions);
+        Assert.Equal(3, Rows(cut).Count);
+    }
+
+    [Fact]
+    public async Task SC_002_opening_the_tab_and_Approve_and_publish_decide_the_oldest_suggestion_in_2_actions()
+    {
+        var (_, _, phone) = SeedQueue();
+        _suggestions.SeedDecided(_ana, null, Definition("Plant care", Category.Home), Nov28, HabitSuggestionDecision.SavedAsDraft, Dec2);
+        var actions = 0;
+
+        var cut = RenderPage();
+        actions++;
+        Assert.Equal(("No phone in bed", "true"), (Rows(cut)[0].Name, Rows(cut)[0].Current));
+        await Action(cut, "Approve & publish").ClickAsync(new MouseEventArgs());
+        actions++;
+
+        Assert.Equal(2, actions);
+        var decision = Assert.Single(_suggestions.Decisions);
+        Assert.Equal((phone, HabitSuggestionDecision.Published), (decision.Suggestion, decision.Command.Decision));
+        Assert.DoesNotContain(Rows(cut), r => r.Name == "No phone in bed");
+        Assert.Equal(["No phone in bed", "Plant care"], DecidedNames(cut));
+        Assert.Equal("Published in catalog", DecidedTags(cut)[0]);
+    }
+
+    [Fact]
+    public async Task SC_002_opening_the_tab_Reject_and_the_dialogs_Reject_decide_the_oldest_suggestion_in_3_actions()
+    {
+        var (_, _, phone) = SeedQueue();
+        _suggestions.SeedDecided(_ana, null, Definition("Plant care", Category.Home), Nov28, HabitSuggestionDecision.SavedAsDraft, Dec2);
+        var actions = 0;
+
+        var cut = RenderPage();
+        actions++;
+        await Action(cut, "Reject").ClickAsync(new MouseEventArgs());
+        actions++;
+        await cut.Find(".ht-dialog__foot .ht-btn--danger").ClickAsync(new MouseEventArgs());
+        actions++;
+
+        Assert.Equal(3, actions);
+        var decision = Assert.Single(_suggestions.Decisions);
+        Assert.Equal((phone, HabitSuggestionDecision.Rejected, (string?)null), (decision.Suggestion, decision.Command.Decision, decision.Command.Reason?.Value));
+        Assert.Empty(cut.FindAll("[role=dialog]"));
+        Assert.Empty(cut.FindAll(".ht-notice[role=status], .ht-notice[role=alert]"));
+        Assert.DoesNotContain(Rows(cut), r => r.Name == "No phone in bed");
+        Assert.Equal(["No phone in bed", "Plant care"], DecidedNames(cut));
+        Assert.Equal("Not accepted", DecidedTags(cut)[0]);
+    }
+
+    [Fact]
+    public async Task HP_005_rejecting_the_last_waiting_suggestion_with_a_reason_shows_the_EmptyState_and_the_reason()
+    {
+        _suggestions.SeedWaiting(_hana, null, Definition("Cold shower", Category.Body, icon: "droplet"), Dec1);
+        var cut = RenderPage();
+
+        await Action(cut, "Reject").ClickAsync(new MouseEventArgs());
+        await cut.Find(".ht-dialog textarea").InputAsync(new ChangeEventArgs { Value = "Too close to Swimming." });
+        await cut.Find(".ht-dialog__foot .ht-btn--danger").ClickAsync(new MouseEventArgs());
+
+        Assert.Equal("No suggestions waiting", cut.Find(".ht-empty h3").TextContent);
+        Assert.Empty(cut.FindAll(".ht-grid-2"));
+        Assert.Equal(["Too close to Swimming."], cut.FindAll("table.ht-table tbody tr td:last-child").Select(td => td.TextContent));
     }
 }
