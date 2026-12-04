@@ -178,7 +178,12 @@
         await LoadAsync();
     }
 
-    private async Task LoadAsync()
+    /// <summary>
+    /// Reads the queue, the catalog count, the history and the current suggestion. When the current entry is decided
+    /// or deleted between the queue and its read, the page shows NotWaiting as its Notice and reads everything once
+    /// more (contracts/host.md, as after a decision).
+    /// </summary>
+    private async Task LoadAsync(bool rereadAfterNotWaiting = true)
     {
         var queue = await UseCases.RunAsync<SuggestionReviewService, SuggestionQueueResult>(
             (service, token) => service.ListQueueAsync(_actingUser, token), CancellationToken.None);
@@ -200,6 +205,13 @@
         {
             var waiting = await UseCases.RunAsync<SuggestionReviewService, WaitingSuggestionResult>(
                 (service, token) => service.GetWaitingAsync(_actingUser, current.Id, token), CancellationToken.None);
+            if (waiting.Outcome == WaitingSuggestionOutcome.NotWaiting && rereadAfterNotWaiting)
+            {
+                _alert = waiting.Message;
+                await LoadAsync(rereadAfterNotWaiting: false);
+                return;
+            }
+
             review = waiting.Suggestion;
         }
 

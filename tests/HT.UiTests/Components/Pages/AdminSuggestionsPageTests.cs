@@ -361,6 +361,23 @@ public sealed class AdminSuggestionsPageTests : BunitContext
         Assert.Single(_suggestions.Decisions);
     }
 
+    [Fact]
+    public void HP_005_a_current_entry_decided_between_the_queue_and_its_read_shows_NotWaiting_and_everything_is_read_again()
+    {
+        var (_, journaling, phone) = SeedQueue();
+        _suggestions.BeforeNextFindWaiting = () =>
+            _suggestions.TryDecideAsync(phone, SuggestionDecisionCommand.Reject(null), Dec2, CancellationToken.None).GetAwaiter().GetResult();
+
+        var cut = RenderPage();
+
+        Assert.Equal("This suggestion is not waiting for review.", cut.Find(".ht-notice[role=alert]").TextContent.Trim());
+        Assert.Equal([("Journaling", "true"), ("Cold shower", null)], Rows(cut).Select(r => (r.Name, r.Current)));
+        Assert.Equal(Address(journaling), Rows(cut)[0].Href);
+        Assert.Equal("Journaling", cut.Find("#review-name").GetAttribute("value"));
+        Assert.Equal(["No phone in bed"], DecidedNames(cut));
+        Assert.Equal(0, _notFound);
+    }
+
     [Theory]
     [InlineData("Approve & publish", "Published in catalog:", "Published in catalog")]
     [InlineData("Save as draft", "Saved as a draft:", "Accepted")]

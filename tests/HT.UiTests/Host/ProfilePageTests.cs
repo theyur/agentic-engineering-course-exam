@@ -276,7 +276,7 @@ public sealed partial class ProfilePageTests(HostFixture host)
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Contains("<a class=\"ht-tab\" href=\"/profile?tab=custom-habits\" aria-current=\"page\">Custom habits</a>", html, StringComparison.Ordinal);
         Assert.Contains("<h2 class=\"ht-card__title\">Custom habits</h2>", html, StringComparison.Ordinal);
-        Assert.Contains("Private habits for your own goals. Only you can see them.", html, StringComparison.Ordinal);
+        Assert.Contains("Private habits for your own goals. Only you can see them, unless you suggest one for the catalog.", html, StringComparison.Ordinal);
         Assert.Contains("href=\"/custom-habits/new\"", html, StringComparison.Ordinal);
         Assert.Contains("Create custom habit</a>", html, StringComparison.Ordinal);
         var bed = html.IndexOf("<div class=\"ht-row__name\">Ui-Ch Profile bed</div>", StringComparison.Ordinal);

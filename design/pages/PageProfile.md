@@ -81,7 +81,7 @@ The last part of the preview shows Profile as slice 9 builds it (HP-003, US1-AS1
 
 The last part of the preview shows Profile as slice 10 builds it (HP-001, HP-011, contracts/host.md "Routes", ADR 0008). Header, Tabs, Community and Goal history: slice 9's and slice 8's, unchanged.
 
-- Custom habits tab (`/profile?tab=custom-habits`): slice 2's card, with each row changed:
+- Custom habits tab (`/profile?tab=custom-habits`): slice 2's card, whose line now reads "Private habits for your own goals. Only you can see them, unless you suggest one for the catalog." (as the Privacy page, ADR 0031), with each row changed:
   1. glyph, name, "{category} · {intent}" (`ht-row__meta`), and for "Not accepted" with a reason the reason as a second `ht-row__meta ht-muted` line ("Too close to Walking."), under the category line, since a row has no room under the Tag (settled here, T006);
   2. the strong "Private" Tag, then the suggestion Tag with its word, neutral, as `components/HabitCard.md` gives it; none when the habit was never suggested;
   3. ghost "Edit" (slice 2), then, in every state but "Suggested", the ghost **link** "Suggest for catalog" to `/custom-habits/{id}?suggest=1` with the accessible name "Suggest {name} for catalog". Profile stays a static page (plan "Spec discrepancies" 3, research R-11): the link opens the custom habit page, which opens the SuggestDialog.

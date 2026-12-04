@@ -41,6 +41,7 @@ public sealed class FakeHabitSuggestionStore : IHabitSuggestionStore
     private int _decideCalls;
     private bool _refuseNameOnNextDecide;
     private Action? _beforeNextWrite;
+    private Action? _beforeNextFindWaiting;
 
     /// <summary>Takes the custom habit fake it copies from, and sets <see cref="FakeCustomHabitStore.Suggestions"/> to itself.</summary>
     public FakeHabitSuggestionStore(FakeCustomHabitStore customHabits)
@@ -186,6 +187,16 @@ public sealed class FakeHabitSuggestionStore : IHabitSuggestionStore
         set => Volatile.Write(ref _beforeNextWrite, value);
     }
 
+    /// <summary>
+    /// An action run once, at the start of the next <see cref="FindWaitingAsync"/>, outside every lock, and then cleared.
+    /// A UI test sets it to decide the suggestion between the page's queue read and its read of the current entry.
+    /// </summary>
+    public Action? BeforeNextFindWaiting
+    {
+        get => Volatile.Read(ref _beforeNextFindWaiting);
+        set => Volatile.Write(ref _beforeNextFindWaiting, value);
+    }
+
     /// <summary>The sender's one value for the review reads of the owner's suggestions: the account's name or email.</summary>
     public void SetSender(AccountId owner, string sender)
     {
@@ -314,6 +325,7 @@ public sealed class FakeHabitSuggestionStore : IHabitSuggestionStore
 
     public Task<HabitSuggestionRecord?> FindWaitingAsync(HabitSuggestionId suggestion, CancellationToken cancellationToken)
     {
+        Interlocked.Exchange(ref _beforeNextFindWaiting, null)?.Invoke();
         lock (_gate)
         {
             _findWaitingCalls++;
