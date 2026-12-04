@@ -3,16 +3,20 @@
 @rendermode InteractiveServer
 @implements IDisposable
 @using HT.Application.Habits
+@using HT.Application.Suggestions
 @using HT.Domain.Accounts
 @using HT.Domain.Habits
 @using HT.Ui.Account
+@using HT.Ui.Components.Suggestions
 @using HT.Ui.Habits
 @using Microsoft.AspNetCore.Authorization
 @inject UseCaseScope UseCases
 @inject ActingUserAccessor ActingUsers
 @inject NavigationManager Navigation
-@* design/pages/PageAdmin, slice 4 state (US3-AS20, HP-009, HP-010, HP-008): the catalog only, so no Tabs and no
-   "Updated" column. Publish and Unpublish act from the row and the row shows the new state at once. Unpublish of a
+@* design/pages/PageAdmin, slice 4 state (US3-AS20, HP-009, HP-010, HP-008): no "Updated" column. Slice 10 state
+   (HP-004): the heading alone, then under the neutral privacy Notice the AdminTabs with "Catalog" current, its count
+   the list call's Total and the Suggestions count from one ListQueueAsync call at the first load; "+ New catalog
+   habit" ends the search row of the Catalog tab. Publish and Unpublish act from the row and the row shows the new state at once. Unpublish of a
    habit that goals use gets "confirmation needed" from the use case and opens a Dialog with the use case's text (the
    number of goals only, ADR 0012); its "Unpublish" confirms, and Cancel, × and Esc change nothing and give the focus
    back to the row's button. A registered user gets the Not found page; the use cases refuse on their own (FR-014).
@@ -24,16 +28,16 @@
     <div class="ht-container">
         <div class="ht-page-head">
             <h1>Administration</h1>
-            <span class="ht-spacer"></span>
-            <HtButton Href="/admin/catalog/new">+ New catalog habit</HtButton>
         </div>
         <div class="ht-stack">
             <Notice Neutral="true"><b>Privacy:</b> admins manage public content and accounts. Private goals, records, notes and personal reports are not available here.</Notice>
+            <AdminTabs Current="AdminTabs.AdminSection.Catalog" CatalogCount="_total" SuggestionCount="_waiting" />
             <div>
                 <div class="ht-results-bar">
                     <SearchField Id="admin-search" Label="Search catalog" Value="@_search" ValueChanged="OnSearchChangedAsync" />
                     <span class="ht-spacer"></span>
                     <span>Showing @_habits.Count of @_total</span>
+                    <HtButton Href="/admin/catalog/new">+ New catalog habit</HtButton>
                 </div>
                 <DataTable Columns="Columns" Label="Catalog habits">
                     @foreach (var habit in _habits)
@@ -80,6 +84,10 @@
     private ActingUser _actingUser = ActingUser.Anonymous;
     private IReadOnlyList<CatalogHabitListItem> _habits = [];
     private int _total;
+
+    // The Suggestions tab's count: the waiting habit suggestions, read once at the first load (HP-004).
+    private int _waiting;
+    private bool _waitingRead;
     private string _search = string.Empty;
     private bool _loaded;
     private int _request;
@@ -131,6 +139,20 @@
         {
             Navigation.NotFound();
             return;
+        }
+
+        if (!_waitingRead)
+        {
+            var queue = await UseCases.RunAsync<SuggestionReviewService, SuggestionQueueResult>(
+                (service, token) => service.ListQueueAsync(_actingUser, token), CancellationToken.None);
+            if (queue.Outcome != SuggestionQueueOutcome.Found)
+            {
+                Navigation.NotFound();
+                return;
+            }
+
+            _waiting = queue.Count;
+            _waitingRead = true;
         }
 
         if (request != _request)

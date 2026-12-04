@@ -1,0 +1,34 @@
+@using HT.Application.Suggestions
+@* design/pages/PageAdmin.md, "Slice 10 state" (HP-004; contracts/host.md "Admin Tabs"): the link Tabs of the
+   administration pages, under the neutral privacy Notice of /admin and /admin/suggestions. "Catalog" (/admin) counts
+   every catalog habit, any state; "Suggestions" (/admin/suggestions) counts the waiting habit suggestions
+   (ListQueueAsync's Count). The page passes the current tab and both counts, so the component calls nothing. No
+   "Feedback" or "Accounts" until slice 11 (ADR 0008). *@
+<Tabs Links="true" Label="@SuggestionTexts.AdminTabsLabel" Items="Items" />
+
+@code {
+    /// <summary>The administration section the page shows.</summary>
+    [Parameter, EditorRequired]
+    public AdminSection Current { get; set; }
+
+    /// <summary>The number of every catalog habit, any state.</summary>
+    [Parameter, EditorRequired]
+    public int CatalogCount { get; set; }
+
+    /// <summary>The number of waiting habit suggestions.</summary>
+    [Parameter, EditorRequired]
+    public int SuggestionCount { get; set; }
+
+    private IReadOnlyList<Tabs.TabItem> Items =>
+    [
+        new(SuggestionTexts.CatalogTab, "/admin", CatalogCount, Current == AdminSection.Catalog),
+        new(SuggestionTexts.SuggestionsTab, "/admin/suggestions", SuggestionCount, Current == AdminSection.Suggestions),
+    ];
+
+    /// <summary>The administration sections of slice 10.</summary>
+    public enum AdminSection
+    {
+        Catalog,
+        Suggestions,
+    }
+}
