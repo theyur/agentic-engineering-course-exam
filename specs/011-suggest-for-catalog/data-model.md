@@ -184,7 +184,7 @@ The one source of the slice's texts (T028, research R-06). Its members and their
 | `DemoSuggestion` (sealed record) | `DateTimeOffset SentAt`, `SuggestionMessage? Message`, `HabitSuggestionDecision? Decision`, `DateTimeOffset? DecidedAt`, `RejectReason? Reason` |
 | `CreateDemoSuggesterOutcome` (enum) | `Created`, `EmailTaken`, `CatalogHabitNameTaken` |
 | `DemoSuggestionLoadingResult` | `Outcome` (`DemoSuggestionLoadingOutcome {NoPassword, PasswordRuleNotMet, Loaded}`), `Message`, `Accounts` |
-| `DemoSuggestionAccountResult` | `Email`, `Outcome` (`{Created, AlreadyExists, CatalogHabitNameTaken}`), `Message`, `CustomHabitsMessage`, `SuggestionsMessage` |
+| `DemoSuggestionAccountResult` | `Email`, `Outcome` (`DemoSuggestionAccountOutcome {Created, AlreadyExists, CatalogHabitNameTaken}`), `Message`, `CustomHabitsMessage`, `SuggestionsMessage` |
 
 `DemoSuggestions.For(T)` gives FR-030's table exactly: the habits with their category, intent, icon and description;
 the sent and decided instants `T.AddDays(-k)`; the messages and the reason. A Published or SavedAsDraft demo

@@ -81,7 +81,8 @@ demo on Azure App Service, refreshed daily (ADR 0015, ADR 0018). Unchanged.
 **Performance Goals**:
 
 - The queue and the history each cost one statement, whatever their length; the Suggestions page renders from three
-  calls (queue, the current waiting suggestion, history).
+  suggestion calls (queue, the current waiting suggestion, history), plus the Admin Tabs' catalog count from
+  `CatalogAdministrationService.ListAsync` (T051; read in T082).
 - Listing one's custom habits costs one more statement, scoped to the owner.
 - Each write is one short transaction. No new background work.
 
@@ -260,7 +261,8 @@ docs/operations/hosted-demo.md, docs/roadmap.md, README.md   # demo16 to demo18,
    - `AdminTabs` on `/admin`; `/admin/suggestions` with the queue, review form, `RejectDialog` and "Decided" table;
      route authorization (HP-006);
    - `NameForm.Help` (HP-011) and the Privacy page (HP-012);
-   - SC-001 and SC-002's action counts as host tests.
+   - SC-001 and SC-002's action counts as bUnit tests (T044, T059): a host test cannot press a button on the Blazor
+     circuit (ADR 0006), so the host tests check the routes, authorization and prerendered content (read in T082).
 
    The tests the spec's "Earlier requirements and tests this slice changes" names are updated in the step that
    changes their page: the Admin page's "no Tabs" tests, the custom-habit card and page tests, the Profile "Custom

@@ -117,7 +117,9 @@ only you or its daily schedule do (see "The daily refresh").
   target, an ended goal, a goal on its second attempt and a goal history relative to the same date (slice 8, demo
   goal-change loading, ADR 0026), and `demo8@example.com` to `demo15@example.com` with their community
   participation and their goals and records on the catalog habits Yoga, Reading and Walking relative to the same
-  date (slice 9, demo community loading, ADR 0029).
+  date (slice 9, demo community loading, ADR 0029), and `demo16@example.com` to `demo18@example.com` with two
+  custom habits each, one with a waiting habit suggestion and one with a decided one, sent and decided a number of
+  days before the start's time (slice 10, demo suggestion loading, ADR 0032).
 - A second run waits until the first one ends.
 - A failed run is recovered by the next run: start it again once the cause is fixed. After a failure at
   `7.1 Deploy the web app`, `Deployment__Commit` is empty and only a `deploy` run repairs it; `refresh` and
@@ -135,7 +137,9 @@ HP-011, ADR 0021) its full trends, streaks of several weeks and a result Missed 
 to 5 days after it, and `demo7@example.com` (slice 8 HP-011, ADR 0026) a target change still waiting for its
 boundary, an ended goal, a goal on attempt 2 and a filled goal history, and `demo8@example.com` to
 `demo15@example.com` (slice 9 HP-009, ADR 0029) the Community page's Consistency Bands and the catalog habit
-performance of Yoga, Reading and Walking. Its run is named `Demo (refresh)` and needs nothing from you.
+performance of Yoga, Reading and Walking, and `demo16@example.com` to `demo18@example.com` (slice 10 HP-008, ADR
+0032) three suggestions waiting on the administrator's Suggestions page and three decided ones under "Decided". Its
+run is named `Demo (refresh)` and needs nothing from you.
 
 - **After 2027-01-31** a scheduled run ends in **Gate** with the summary "Demo refresh: skipped after
   2027-01-31" and succeeds with `Demo (refresh)` skipped: it never enters the environment `demo` and changes
@@ -149,7 +153,8 @@ performance of Yoga, Reading and Walking. Its run is named `Demo (refresh)` and 
   refresh; from then "Reading" has no "From …" row in its Settings card, and `demo goal changes demo7@example.com`
   fails. Each day, a Missed result joins the 30-day window of every goal of demo8 to demo15, and most of them lose
   their oldest "Yes" from it; from the second day after the refresh "Yoga" is no longer in "90%+" on the Community page, and
-  `demo community demo8@example.com` fails.
+  `demo community demo8@example.com` fails. The demo suggestions of demo16 to demo18 only grow older; their dates
+  stay the same days apart, so `demo suggestions demo16@example.com` does not fail after a late run.
 - **A failed run** leaves the hosted demo as the step it failed at says ("Read the result"); a failure before
   `5.2 Delete the database` leaves the previous day's data. The next day's run, or a run by hand, recovers it.
 - **A refresh by hand.** Run the workflow with `mode` `refresh` (see the table above). Do this after a failed
@@ -198,6 +203,7 @@ PASS demo report demo5@example.com (<found> of <expected>)
 PASS demo pause demo6@example.com (3 of 3)
 PASS demo goal changes demo7@example.com (4 of 4)
 PASS demo community demo8@example.com (8 of 8)
+PASS demo suggestions demo16@example.com (3 of 3)
 TIMING first <ms> ms, later <ms> ms (<n> requests)
 RESULT PASS
 ```
@@ -248,6 +254,27 @@ page content. It needs demo community loading's accounts, so it fails when that 
 demo password, or when another account already held one of their public display names
 (`Demo account <email>: public display name already taken` in the operator log).
 
+`demo suggestions demo16@example.com` (slice 10, check 11) checks three parts. First, as an anonymous visitor, the
+catalog (`/catalog`) lists "Stretch breaks" and neither "Plant care" nor "Night jogging". Then `demo16@example.com` to
+`demo18@example.com` each sign in with the demo password, and My custom habits (`/custom-habits`) shows each of their
+habits with its suggestion Tag: "Suggested" and "Published in catalog" for demo16, "Suggested" and "Accepted" for
+demo17, "Suggested" and "Not accepted" with "Too close to Walking." for demo18. Last, the configured administrator
+signs in, and the Suggestions page (`/admin/suggestions`) lists "No phone in bed", "Gratitude notes" and "Cold
+shower" waiting in that order, their dates one day apart; the review of "Cold shower" names "Demo Hana" and quotes
+its message; and the table "Decided" lists "Night jogging", "Plant care" and "Stretch breaks" with their decisions,
+each decided a day after it was sent and the rows two days apart: 3 parts. The tool does not know the start's time,
+so it checks only the days between the dates. The expected habits, Tags, senders, messages and decisions come from
+`DemoSuggestions` and every text from `SuggestionTexts`, so none is typed in the tool. Its reasons, the first failing
+one in this order, are `GET /catalog gave status <code>`, `catalog does not list the published demo suggestion`,
+`catalog lists an unpublished demo suggestion`, `the sign-in was refused`, `GET /custom-habits gave status <code>`,
+`custom habits do not show the expected suggestion states`, `GET /admin/suggestions gave status <code>`, `queue does
+not hold the demo suggestions`, `queue dates do not match the demo suggestions`, `GET the review page gave status
+<code>`, `review does not show the demo sender`, `history does not hold the demo decisions`, and `history dates do
+not match the demo decisions`; they never print a habit name, a message, a reason, an account name, a state word, a
+date or page content (`specs/003-demo-hosting/contracts/smoke-check.md`). It needs demo suggestion loading's accounts,
+so it fails when that startup task failed or had no valid demo password, or when a catalog habit already held the
+name of one of their habits (`Demo account <email>: catalog habit name already taken` in the operator log).
+
 ## Read the operator log
 
 The operator log is the web app's console output: administrator creation, demo loading, demo history loading
@@ -266,7 +293,12 @@ a weak demo password; otherwise, for each of `demo8@example.com` to `demo15@exam
 `Demo account <email>: created`, `Demo goals <email>: demo goals added` and `Demo records <email>: demo records added`,
 or only `Demo account <email>: already exists` or `Demo account <email>: public display name already taken`;
 `Demo community loading failed; the app starts without it` for a fault; no line names a public display name, goal,
-habit or record) and faults. It
+habit or record), then, as the eighth startup task (slice 10 HP-008, ADR 0032), demo suggestion loading
+(`Demo suggestion loading: …` with no or a weak demo password; otherwise, for each of `demo16@example.com` to
+`demo18@example.com` in order, `Demo account <email>: created`, `Demo custom habits <email>: demo custom habits added`
+and `Demo suggestions <email>: demo suggestions added`, or only `Demo account <email>: already exists` or
+`Demo account <email>: catalog habit name already taken`; `Demo suggestion loading failed; the app starts without it`
+for a fault; no line names a habit, message, reason or account name) and faults. It
 needs an Azure sign-in, and it contains the administrator email, so never paste it into a public place.
 
 - Live: `az webapp log tail --name <app> --resource-group <rg>`, or the portal's Log stream.
@@ -314,7 +346,7 @@ The exam submission is written outside the repository. It gives reviewers:
 | Item | Value |
 |---|---|
 | Published address | `https://<app>.azurewebsites.net`, the `DEMO_BASE_URL` variable of the environment `demo` |
-| Demo emails | `demo1@example.com`, `demo2@example.com`, `demo3@example.com`; with history `demo4@example.com` (slice 5) and `demo5@example.com` (slice 6, the reports with full trends); with excusals and pauses `demo6@example.com` (slice 7); with goal changes `demo7@example.com` (slice 8); in the community `demo8@example.com` to `demo14@example.com`, with `demo15@example.com` not taking part (slice 9) |
+| Demo emails | `demo1@example.com`, `demo2@example.com`, `demo3@example.com`; with history `demo4@example.com` (slice 5) and `demo5@example.com` (slice 6, the reports with full trends); with excusals and pauses `demo6@example.com` (slice 7); with goal changes `demo7@example.com` (slice 8); in the community `demo8@example.com` to `demo14@example.com`, with `demo15@example.com` not taking part (slice 9); with habit suggestions `demo16@example.com` to `demo18@example.com` (slice 10) |
 | Demo password | the value of `Operator__DemoPassword`; not written here |
 | Administrator email | the value of `Operator__AdministratorEmail`; not written here |
 | Administrator password | the value of `Operator__AdministratorPassword`; not written here |

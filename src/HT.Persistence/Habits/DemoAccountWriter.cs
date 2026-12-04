@@ -269,7 +269,7 @@ internal sealed class DemoAccountWriter
     /// and list order among equal ones, so the stored orders follow the dates as the store's own writes do.
     /// </summary>
     private async Task WriteSuggestionsAsync(
-        AccountId owner, IReadOnlyList<DemoSuggestedHabit> habits, IReadOnlyList<Guid> customHabitIds, CancellationToken cancellationToken)
+        AccountId owner, IReadOnlyList<DemoSuggestedHabit> habits, List<Guid> customHabitIds, CancellationToken cancellationToken)
     {
         var events = habits
             .SelectMany((habit, index) => habit.Suggestion.DecidedAt is { } decidedAt
@@ -308,13 +308,14 @@ internal sealed class DemoAccountWriter
             var state = suggestion.Decision is { } decision ? HabitSuggestionMapping.StateText(decision) : nameof(HabitSuggestionState.Waiting);
             var message = suggestion.Message?.Value;
             var reason = suggestion.Reason?.Value;
+            var sentOrder = sentOrders[index];
             var decidedOrder = decidedOrders[index];
             await WriteAsync(() => _db.Database.ExecuteSqlInterpolatedAsync(
                     $"""
                     INSERT INTO [HabitSuggestions] ([Id], [OwnerId], [CustomHabitId], [Name], [Description], [Category], [Intent], [Icon],
                         [Message], [SentAt], [SentOrder], [State], [DecidedAt], [DecidedOrder], [Reason])
                     VALUES ({id}, {owner.Value}, {customHabitId}, {definition.Name.Value}, {definition.Description}, {category}, {intent},
-                        {definition.Icon.Name}, {message}, {suggestion.SentAt}, {sentOrders[index]}, {state}, {suggestion.DecidedAt},
+                        {definition.Icon.Name}, {message}, {suggestion.SentAt}, {sentOrder}, {state}, {suggestion.DecidedAt},
                         {decidedOrder}, {reason})
                     """,
                     cancellationToken))

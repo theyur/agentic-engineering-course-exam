@@ -70,7 +70,7 @@ public sealed class SuggestionQueueTests
     [Fact]
     public async Task US2_AS1_the_queue_lists_the_waiting_suggestions_oldest_first_with_their_fields_message_and_date()
     {
-        var later = _suggestions.SeedWaiting(SenderB, null, Definition("Gratitude notes", Category.Mind, Intent.Build, "book-open"), At1000);
+        var later = _suggestions.SeedWaiting(SenderB, null, Definition("Gratitude notes"), At1000);
         var earlier = _suggestions.SeedWaiting(SenderA, null, ColdShower(), At0900, "Many of my friends try this.");
 
         var result = await Queue(_admin);

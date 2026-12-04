@@ -32,6 +32,7 @@ public sealed class HabitSuggestionsMigrationTests(MigrationDatabaseFixture data
 
     /// <summary>The tables the migration does not change, compared row for row.</summary>
     private static readonly string[] UnchangedTables = ["AspNetUsers", "CustomHabits", "CatalogHabits"];
+    private static readonly string[] KeptAndDeletedNames = ["It-Sg Migration deleted", "It-Sg Migration kept"];
 
     [Fact]
     public async Task HabitSuggestions_adds_the_table_the_sequence_and_the_indexes_and_leaves_existing_data_unchanged()
@@ -97,7 +98,7 @@ public sealed class HabitSuggestionsMigrationTests(MigrationDatabaseFixture data
         {
             var store = scope.ServiceProvider.GetRequiredService<ICustomHabitStore>();
             var habits = await store.ListAsync(owner, CancellationToken.None);
-            Assert.Equal(new[] { "It-Sg Migration deleted", "It-Sg Migration kept" }, habits.Select(h => h.Definition.Name.Value).Order(StringComparer.Ordinal));
+            Assert.Equal(KeptAndDeletedNames, habits.Select(h => h.Definition.Name.Value).Order(StringComparer.Ordinal));
             Assert.All(habits, h => Assert.Null(h.Suggestion));
             Assert.Equal(DeleteCustomHabitOutcome.Deleted, await store.DeleteAsync(owner, deleted, CancellationToken.None));
             var found = await store.FindAsync(owner, kept, CancellationToken.None);

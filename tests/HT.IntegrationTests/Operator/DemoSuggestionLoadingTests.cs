@@ -88,7 +88,7 @@ public sealed class DemoSuggestionLoadingTests(SeedDatabaseFixture database)
         Assert.Equal(3, queue.Count);
         Assert.Equal(
             [
-                ("No phone in bed", (string?)"Leave the phone outside the bedroom at night.", Category.Health, Intent.Reduce, "smartphone", (string?)null, At(2026, 12, 1), new DateOnly(2026, 12, 1)),
+                ("No phone in bed", "Leave the phone outside the bedroom at night.", Category.Health, Intent.Reduce, "smartphone", null, At(2026, 12, 1), new DateOnly(2026, 12, 1)),
                 ("Gratitude notes", "Write down three things you are grateful for.", Category.Mind, Intent.Build, "pen-line", null, At(2026, 12, 2), new DateOnly(2026, 12, 2)),
                 ("Cold shower", "At least 1 minute of cold water at the end of a shower.", Category.Body, Intent.Build, "droplet", ColdShowerMessage, At(2026, 12, 3), new DateOnly(2026, 12, 3)),
             ],

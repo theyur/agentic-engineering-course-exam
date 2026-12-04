@@ -317,7 +317,7 @@ public sealed partial class ProfilePageTests(HostFixture host)
         Assert.DoesNotContain($"/custom-habits/{waiting.Value}?suggest=1", html, StringComparison.Ordinal);
         Assert.Contains($"href=\"/custom-habits/{never.Value}?suggest=1\" aria-label=\"Suggest Ui-Ch Profile never for catalog\">Suggest for catalog</a>",
             html, StringComparison.Ordinal);
-        Assert.Single(Regex.Matches(html, ">Suggested</span>"));
+        Assert.Single(SuggestedTagPattern().Matches(html));
     }
 
     [Fact]
@@ -655,6 +655,9 @@ public sealed partial class ProfilePageTests(HostFixture host)
 
     [GeneratedRegex("""<input[^>]*id="profile-name"[^>]*value="(?<value>[^"]*)"|<input[^>]*value="(?<value>[^"]*)"[^>]*id="profile-name"[^>]*>""")]
     private static partial Regex NameValuePattern();
+
+    [GeneratedRegex(""">Suggested</span>""")]
+    private static partial Regex SuggestedTagPattern();
 
     private static string? RedirectTarget(HttpResponseMessage response, HttpClient browser) =>
         response.Headers.Location is { } location ? new Uri(browser.BaseAddress!, location).AbsoluteUri : null;

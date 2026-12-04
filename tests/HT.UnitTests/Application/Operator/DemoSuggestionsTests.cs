@@ -159,7 +159,7 @@ public sealed class DemoSuggestionsTests
 
         Assert.Equal(waiting, DemoSuggestions.ExpectedQueue);
         Assert.Equal(
-            [("No phone in bed", "Demo Ivo", (string?)null), ("Gratitude notes", "demo17@example.com", null), ("Cold shower", "Demo Hana", ColdShowerMessage)],
+            [("No phone in bed", "Demo Ivo", null), ("Gratitude notes", "demo17@example.com", null), ("Cold shower", "Demo Hana", ColdShowerMessage)],
             DemoSuggestions.ExpectedQueue);
     }
 
@@ -198,7 +198,7 @@ public sealed class DemoSuggestionsTests
         Assert.Throws<ArgumentException>(() => new DemoSuggestion(RunTime, null, null, null, reason));
 
         var rejected = new DemoSuggestion(RunTime, null, HabitSuggestionDecision.Rejected, RunTime, reason);
-        Assert.Equal((HabitSuggestionDecision?)HabitSuggestionDecision.Rejected, rejected.Decision);
+        Assert.Equal(HabitSuggestionDecision.Rejected, rejected.Decision);
         Assert.Equal(reason, rejected.Reason);
         Assert.Null(new DemoSuggestion(RunTime, null, null, null, null).Decision);
     }

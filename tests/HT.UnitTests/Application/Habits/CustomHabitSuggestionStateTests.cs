@@ -152,7 +152,7 @@ public sealed class CustomHabitSuggestionStateTests
         var habit = Own(UserA);
         _suggestions.SeedWaiting(habit.Owner, habit.Id, habit.Definition, Dec1);
         var input = new HabitInput { Name = "Cold shower", Category = Category.Body, Intent = Intent.Build, Icon = "droplet" };
-        const string Refusal = "Custom habits are for registered users.";
+        const string refusal = "Custom habits are for registered users.";
 
         var list = await Service.ListAsync(Admin, CancellationToken.None);
         var read = await Service.GetAsync(Admin, habit.Id, CancellationToken.None);
@@ -160,13 +160,13 @@ public sealed class CustomHabitSuggestionStateTests
         var edit = await Service.EditAsync(Admin, habit.Id, input, CancellationToken.None);
         var delete = await Service.DeleteAsync(Admin, habit.Id, CancellationToken.None);
 
-        Assert.Equal((CustomHabitListOutcome.NotForAdministrators, Refusal), (list.Outcome, list.Message));
+        Assert.Equal((CustomHabitListOutcome.NotForAdministrators, refusal), (list.Outcome, list.Message));
         Assert.Empty(list.Habits);
-        Assert.Equal((CustomHabitOutcome.NotForAdministrators, Refusal), (read.Outcome, read.Message));
+        Assert.Equal((CustomHabitOutcome.NotForAdministrators, refusal), (read.Outcome, read.Message));
         Assert.Null(read.Habit);
-        Assert.Equal((CustomHabitCreateOutcome.NotForAdministrators, Refusal), (create.Outcome, create.Message));
-        Assert.Equal((CustomHabitEditOutcome.NotForAdministrators, Refusal), (edit.Outcome, edit.Message));
-        Assert.Equal((CustomHabitDeleteOutcome.NotForAdministrators, Refusal), (delete.Outcome, delete.Message));
+        Assert.Equal((CustomHabitCreateOutcome.NotForAdministrators, refusal), (create.Outcome, create.Message));
+        Assert.Equal((CustomHabitEditOutcome.NotForAdministrators, refusal), (edit.Outcome, edit.Message));
+        Assert.Equal((CustomHabitDeleteOutcome.NotForAdministrators, refusal), (delete.Outcome, delete.Message));
         Assert.Empty(_store.ReadOwners);
     }
 }

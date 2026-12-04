@@ -8,7 +8,14 @@ namespace HT.Domain.Suggestions;
 public readonly record struct HabitSuggestionFact(HabitSuggestionState State, DateTimeOffset? DecidedAt, long? DecidedOrder, string? Reason)
 {
     /// <summary>The stored state.</summary>
-    public HabitSuggestionState State { get; } = Checked(State, DecidedAt, DecidedOrder, Reason);
+    public HabitSuggestionState State { get; } =
+        State == HabitSuggestionState.Waiting && (DecidedAt is not null || DecidedOrder is not null)
+            ? throw new ArgumentException("A waiting suggestion has no decision date or order.", nameof(State))
+        : State != HabitSuggestionState.Waiting && (DecidedAt is null || DecidedOrder is null)
+            ? throw new ArgumentException("A decided suggestion needs its decision date and order.", nameof(State))
+        : Reason is not null && State != HabitSuggestionState.Rejected
+            ? throw new ArgumentException("Only a rejected suggestion has a reason.", nameof(Reason))
+        : State;
 
     /// <summary>When the decision was stored; null while waiting.</summary>
     public DateTimeOffset? DecidedAt { get; } = DecidedAt;
@@ -18,26 +25,4 @@ public readonly record struct HabitSuggestionFact(HabitSuggestionState State, Da
 
     /// <summary>The rejection's reason; only for <see cref="HabitSuggestionState.Rejected"/>.</summary>
     public string? Reason { get; } = Reason;
-
-    private static HabitSuggestionState Checked(HabitSuggestionState state, DateTimeOffset? decidedAt, long? decidedOrder, string? reason)
-    {
-        if (state == HabitSuggestionState.Waiting)
-        {
-            if (decidedAt is not null || decidedOrder is not null)
-            {
-                throw new ArgumentException("A waiting suggestion has no decision date or order.", nameof(State));
-            }
-        }
-        else if (decidedAt is null || decidedOrder is null)
-        {
-            throw new ArgumentException("A decided suggestion needs its decision date and order.", nameof(State));
-        }
-
-        if (reason is not null && state != HabitSuggestionState.Rejected)
-        {
-            throw new ArgumentException("Only a rejected suggestion has a reason.", nameof(Reason));
-        }
-
-        return state;
-    }
 }

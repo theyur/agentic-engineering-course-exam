@@ -20,26 +20,12 @@ public sealed record DemoSuggestion(
     RejectReason? Reason)
 {
     /// <summary>The decision; null while waiting. Checked against <see cref="DecidedAt"/> and <see cref="Reason"/>.</summary>
-    public HabitSuggestionDecision? Decision { get; } = Checked(SentAt, Decision, DecidedAt, Reason);
-
-    private static HabitSuggestionDecision? Checked(
-        DateTimeOffset sentAt, HabitSuggestionDecision? decision, DateTimeOffset? decidedAt, RejectReason? reason)
-    {
-        if (decision is null != decidedAt is null)
-        {
-            throw new ArgumentException("A demo suggestion has a decision date exactly when it has a decision.", nameof(DecidedAt));
-        }
-
-        if (decidedAt < sentAt)
-        {
-            throw new ArgumentException("A demo suggestion is decided after it is sent.", nameof(DecidedAt));
-        }
-
-        if (reason is not null && decision != HabitSuggestionDecision.Rejected)
-        {
-            throw new ArgumentException("Only a rejected demo suggestion has a reason.", nameof(Reason));
-        }
-
-        return decision;
-    }
+    public HabitSuggestionDecision? Decision { get; } =
+        Decision is null != DecidedAt is null
+            ? throw new ArgumentException("A demo suggestion has a decision date exactly when it has a decision.", nameof(DecidedAt))
+        : DecidedAt < SentAt
+            ? throw new ArgumentException("A demo suggestion is decided after it is sent.", nameof(DecidedAt))
+        : Reason is not null && Decision != HabitSuggestionDecision.Rejected
+            ? throw new ArgumentException("Only a rejected demo suggestion has a reason.", nameof(Reason))
+        : Decision;
 }

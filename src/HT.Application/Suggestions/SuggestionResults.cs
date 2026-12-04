@@ -99,7 +99,7 @@ public sealed class WaitingSuggestionResult
 
 /// <summary>
 /// The outcomes of <c>SuggestionReviewService.ApproveAsync</c> and <c>SaveAsDraftAsync</c>, in FR-016's check order.
-/// The field outcomes repeat <see cref="CatalogHabitCreateOutcome"/>'s by the same names, so a catalog field problem
+/// The field outcomes repeat <see cref="HT.Application.Habits.CatalogHabitCreateOutcome"/>'s by the same names, so a catalog field problem
 /// maps to them by name.
 /// </summary>
 public enum SuggestionDecisionOutcome

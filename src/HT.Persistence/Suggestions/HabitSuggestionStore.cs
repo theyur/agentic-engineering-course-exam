@@ -78,7 +78,7 @@ internal sealed class HabitSuggestionStore : IHabitSuggestionStore
 
     /// <summary>One statement: every waiting suggestion, by the time sent and then the order stored; no sender.</summary>
     public Task<IReadOnlyList<HabitSuggestionRecord>> ListWaitingAsync(CancellationToken cancellationToken) =>
-        RunAsync(async () =>
+        RunAsync<IReadOnlyList<HabitSuggestionRecord>>(async () =>
         {
             var rows = await _db.Database.SqlQuery<HabitSuggestionReadRow>(
                     $"""
@@ -112,7 +112,7 @@ internal sealed class HabitSuggestionStore : IHabitSuggestionStore
 
     /// <summary>One statement: every decided suggestion with its sender's one value, latest decision first.</summary>
     public Task<IReadOnlyList<HabitSuggestionRecord>> ListDecidedAsync(CancellationToken cancellationToken) =>
-        RunAsync(async () =>
+        RunAsync<IReadOnlyList<HabitSuggestionRecord>>(async () =>
         {
             var rows = await _db.Database.SqlQuery<HabitSuggestionReadRow>(
                     $"""
@@ -253,7 +253,7 @@ internal sealed class HabitSuggestionStore : IHabitSuggestionStore
         return (new DecideResult(DecideOutcome.Decided, catalogHabit), false);
     }
 
-    private static IReadOnlyList<HabitSuggestionRecord> ToRecords(List<HabitSuggestionReadRow> rows) =>
+    private static List<HabitSuggestionRecord> ToRecords(List<HabitSuggestionReadRow> rows) =>
         rows.Select(HabitSuggestionMapping.ToRecord).ToList();
 
     /// <summary>Runs a statement; a database fault becomes an exception with the SQL error number only (HP-013).</summary>

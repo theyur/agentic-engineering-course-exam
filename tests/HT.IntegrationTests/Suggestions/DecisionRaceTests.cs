@@ -1,4 +1,3 @@
-using HT.Application.Accounts;
 using HT.Application.Habits;
 using HT.Application.Suggestions;
 using HT.Domain.Accounts;

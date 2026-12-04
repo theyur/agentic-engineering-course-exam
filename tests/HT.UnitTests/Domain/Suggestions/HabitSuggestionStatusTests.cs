@@ -177,7 +177,7 @@ public class HabitSuggestionStatusTests
     public void A_custom_habit_has_no_suggestion_state_unless_a_read_sets_it()
     {
         Assert.True(HabitDefinition.TryCreate("Cold shower", null, Category.Health, Intent.Build, "droplet", out var definition, out _));
-        var habit = new CustomHabit(new HabitId(Guid.NewGuid()), new AccountId(Guid.NewGuid()), definition!);
+        var habit = new CustomHabit(new HabitId(Guid.NewGuid()), new AccountId(Guid.NewGuid()), definition);
         var status = new HabitSuggestionStatus(HabitSuggestionStatusKind.Suggested, null);
 
         Assert.Null(habit.Suggestion);

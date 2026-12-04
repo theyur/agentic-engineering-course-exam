@@ -11,7 +11,6 @@ using HT.IntegrationTests.Accounts;
 using HT.IntegrationTests.Goals;
 using HT.IntegrationTests.Habits;
 using Microsoft.Extensions.DependencyInjection;
-using static HT.IntegrationTests.Habits.HabitSamples;
 
 namespace HT.IntegrationTests.Suggestions;
 

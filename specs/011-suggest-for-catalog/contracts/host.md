@@ -32,7 +32,8 @@ Hiding a control is never the protection: every page calls its use case with the
   to the habit's Tag. Focus moves to the TextArea on open; Esc and × close; focus returns to the action.
 - The custom habit page's privacy card adds `SuggestionTexts.PrivacyLine`: "If you suggest it for the catalog,
   administrators see only what the suggestion sends, with your account name or email. An administrator may publish an
-  independent copy; your habit and goals stay private."
+  independent copy; your habit and goals stay private." The line is on the New page's privacy card too (T005, T043;
+  read in T082).
 - Settled in T040 to T043 (the components' surface in `HT.Ui`, no Application change):
   - `SuggestionStateTag` (`Components/Suggestions/`) takes `Status` (`HabitSuggestionStatusView?`), `Part` (`Tag` or
     `Reason`) and `Place` (`Card` or `Row`), because the Tag and the reason sit in different places on each surface: the
@@ -83,15 +84,18 @@ until slice 11 (ADR 0008). "+ New catalog habit" stays on the Catalog tab only.
   (constitution II).
 
 SC-002: opening the tab shows the oldest suggestion; "Approve & publish" decides it (2 actions); Reject takes 3
-(Reject, Reject in the dialog, after opening the tab). A host test counts them.
+(Reject, Reject in the dialog, after opening the tab). A bUnit test counts them (T059): a host test cannot press a
+button on the Blazor circuit (ADR 0006), so the host tests check the routes, authorization and prerendered content
+(read in T082).
 
 ## Name help and Privacy page (HP-011, HP-012)
 
 - `NameForm.Help` becomes "Home uses it to greet you. Administrators see it only on habits you suggest for the
   catalog." (Register and Profile Account tab).
 - Privacy page: "What administrators can see" adds "The habits you suggest for the catalog, with your message and
-  your account name (or email)."; the private-data card's custom-habit line ends "… unless you suggest a custom habit
-  for the catalog."
+  your account name (or email)."; the private-data card has one sentence for all four kinds of private data, whose
+  second part becomes "Only you can see them, unless you suggest a custom habit for the catalog." (T008, T062; read in
+  T082).
 
 ## Startup task (HP-008)
 

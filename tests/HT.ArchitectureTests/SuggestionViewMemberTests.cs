@@ -1,6 +1,7 @@
 using System.Reflection;
 using HT.Application.Suggestions;
 using HT.Domain.Accounts;
+using HT.Domain.Goals;
 using HT.Domain.Habits;
 using HT.Domain.Suggestions;
 using Xunit;
@@ -159,7 +160,7 @@ public sealed class SuggestionViewMemberTests
 
         public IReadOnlyList<HabitId> Habits { get; init; } = [];
 
-        public HT.Domain.Goals.GoalId[] Goals { get; init; } = [];
+        public GoalId[] Goals { get; init; } = [];
 
         public string Name { get; init; } = "";
     }

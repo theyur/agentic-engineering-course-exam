@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
@@ -160,10 +161,10 @@ public sealed class SmokeCheckRunner(Func<HttpClient> createClient, SmokeCheckOp
     /// Every text <see cref="DateTexts.DayMonth"/> writes, mapped to its month and day, over a leap year so that
     /// "29 Feb" is one of them: check 11 reads the dates on <c>/admin/suggestions</c> back with it (research R-12).
     /// </summary>
-    private static readonly IReadOnlyDictionary<string, (int Month, int Day)> DayMonths = Enumerable
+    private static readonly FrozenDictionary<string, (int Month, int Day)> DayMonths = Enumerable
         .Range(0, 366)
         .Select(offset => new DateOnly(2000, 1, 1).AddDays(offset))
-        .ToDictionary(date => DateTexts.DayMonth(date), date => (date.Month, date.Day), StringComparer.Ordinal);
+        .ToFrozenDictionary(date => DateTexts.DayMonth(date), date => (date.Month, date.Day), StringComparer.Ordinal);
 
     /// <summary>The pause between two tries of check 1, shortened to the warm-up time that is left.</summary>
     private static readonly TimeSpan RetryPause = TimeSpan.FromSeconds(5);

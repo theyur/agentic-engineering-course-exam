@@ -24,6 +24,8 @@ namespace HT.IntegrationTests.Suggestions;
 public sealed class HabitSuggestionStoreTests(DatabaseFixture database)
 {
     private static readonly DateTimeOffset Sent = new(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+    private static readonly string[] QueueOrder = ["It-Sg Queue early", "It-Sg Queue P", "It-Sg Queue Q", "It-Sg Queue S", "It-Sg Queue R"];
+    private static readonly string[] HistoryOrder = ["It-Sg History C", "It-Sg History B", "It-Sg History A", "It-Sg History D"];
 
     private async Task<T> WithAsync<T>(Func<IServiceProvider, Task<T>> call)
     {
@@ -115,7 +117,7 @@ public sealed class HabitSuggestionStoreTests(DatabaseFixture database)
 
         // An edit after sending changes the custom habit only.
         Assert.Equal(UpdateCustomHabitOutcome.Saved, await CustomHabitsAsync(s =>
-            s.UpdateAsync(owner, habit, Definition("It-Sg Copy edited", Category.Mind, Intent.Build, "book-open"), CancellationToken.None)));
+            s.UpdateAsync(owner, habit, Definition("It-Sg Copy edited"), CancellationToken.None)));
 
         var sent = await WaitingNamedAsync("It-Sg Copy");
         Assert.Equal(
@@ -169,7 +171,7 @@ public sealed class HabitSuggestionStoreTests(DatabaseFixture database)
         Assert.Equal(SuggestWriteOutcome.Sent, await SuggestAsync(owner, early, Sent));
 
         Assert.Equal(
-            new[] { "It-Sg Queue early", "It-Sg Queue P", "It-Sg Queue Q", "It-Sg Queue S", "It-Sg Queue R" },
+            QueueOrder,
             (await WaitingWithPrefixAsync("It-Sg Queue ")).Select(x => x.Name));
         Assert.All(await WaitingWithPrefixAsync("It-Sg Queue "), x => Assert.Null(x.Sender));
     }
@@ -249,10 +251,10 @@ public sealed class HabitSuggestionStoreTests(DatabaseFixture database)
                 new[]
                 {
                     (Measurement.YesNo, ScheduleKind.Times, (int?)null),
-                    (Measurement.Count, ScheduleKind.Times, (int?)10),
-                    (Measurement.Duration, ScheduleKind.FixedDays, (int?)20),
-                    (Measurement.YesNo, ScheduleKind.FixedDays, (int?)null),
-                    (Measurement.Count, ScheduleKind.Times, (int?)2),
+                    (Measurement.Count, ScheduleKind.Times, 10),
+                    (Measurement.Duration, ScheduleKind.FixedDays, 20),
+                    (Measurement.YesNo, ScheduleKind.FixedDays, null),
+                    (Measurement.Count, ScheduleKind.Times, 2),
                 },
                 items.Select(g => (g.Measurement, g.Schedule.Kind, g.Amount)));
             Assert.Equal(BuildOrReduce.Reduce, items[4].BuildOrReduce);
@@ -272,9 +274,9 @@ public sealed class HabitSuggestionStoreTests(DatabaseFixture database)
         Assert.Equal(
             new[]
             {
-                ("It-Sg Decide rejected", HabitSuggestionState.Rejected, (DateTimeOffset?)rejectedAt, (string?)"Too close to Swimming."),
-                ("It-Sg Decide drafted", HabitSuggestionState.SavedAsDraft, (DateTimeOffset?)draftedAt, (string?)null),
-                ("It-Sg Decide published", HabitSuggestionState.Published, (DateTimeOffset?)publishedAt, (string?)null),
+                ("It-Sg Decide rejected", HabitSuggestionState.Rejected, (DateTimeOffset?)rejectedAt, "Too close to Swimming."),
+                ("It-Sg Decide drafted", HabitSuggestionState.SavedAsDraft, draftedAt, null),
+                ("It-Sg Decide published", HabitSuggestionState.Published, publishedAt, null),
             },
             history.Select(h => (h.Name, h.State, h.DecidedAt, h.Reason)));
         var publishedRecord = history[2];
@@ -300,7 +302,7 @@ public sealed class HabitSuggestionStoreTests(DatabaseFixture database)
         Assert.Equal(DecideOutcome.Decided, (await DecideAsync(d, SuggestionDecisionCommand.Reject(null), day2.AddDays(-1))).Outcome);
 
         Assert.Equal(
-            new[] { "It-Sg History C", "It-Sg History B", "It-Sg History A", "It-Sg History D" },
+            HistoryOrder,
             (await DecidedWithPrefixAsync("It-Sg History ")).Select(h => h.Name));
     }
 

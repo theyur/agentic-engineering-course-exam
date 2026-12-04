@@ -40,6 +40,7 @@ public sealed class SuggestionPrivacyTests(DatabaseFixture database)
     private const string Message = "Zqspmessage many friends try it.";
     private const string RejectReasonText = "Zqspreason too close to Swimming.";
 
+    private static readonly string[] ReviewHabitNames = ["It-Sp Review waiting", "It-Sp Review published", "It-Sp Review draft", "It-Sp Review rejected"];
     private static readonly DateOnly Wed11 = new(2026, 11, 11);
     private static readonly DateOnly Thu12 = new(2026, 11, 12);
     private static readonly DateOnly Fri13 = new(2026, 11, 13);
@@ -288,7 +289,7 @@ public sealed class SuggestionPrivacyTests(DatabaseFixture database)
         Assert.Equal(ParticipationSaveOutcome.Saved, participation.Outcome);
 
         var habits = new List<HabitId>();
-        foreach (var name in new[] { "It-Sp Review waiting", "It-Sp Review published", "It-Sp Review draft", "It-Sp Review rejected" })
+        foreach (var name in ReviewHabitNames)
         {
             habits.Add(await HabitAsync(sender, name));
         }
@@ -316,7 +317,7 @@ public sealed class SuggestionPrivacyTests(DatabaseFixture database)
         Assert.Equal(GoalEndOutcome.Ended, ended.Outcome);
 
         var suggestions = new List<HabitSuggestionId>();
-        foreach (var (habit, name) in habits.Zip(new[] { "It-Sp Review waiting", "It-Sp Review published", "It-Sp Review draft", "It-Sp Review rejected" }))
+        foreach (var (habit, name) in habits.Zip(ReviewHabitNames))
         {
             suggestions.Add(await SuggestAsync(sender, habit, name, Message));
         }
@@ -370,7 +371,7 @@ public sealed class SuggestionPrivacyTests(DatabaseFixture database)
         var user = await UserAsync("it-sp-admin-habits-owner@example.com");
         var habit = await HabitAsync(user, "It-Sp Admin suggested");
         await SuggestAsync(user, habit, "It-Sp Admin suggested", Message);
-        const string Expected = "Custom habits are for registered users.";
+        const string expected = "Custom habits are for registered users.";
 
         var list = await CustomHabitsAsync(s => s.ListAsync(admin, None));
         var read = await CustomHabitsAsync(s => s.GetAsync(admin, habit, None));
@@ -381,13 +382,13 @@ public sealed class SuggestionPrivacyTests(DatabaseFixture database)
         var delete = await CustomHabitsAsync(s => s.DeleteAsync(admin, habit, None));
         var suggest = await WithAsync<HabitSuggestionService, SuggestResult>(s => s.SuggestAsync(admin, habit, null, None));
 
-        Assert.Equal((CustomHabitListOutcome.NotForAdministrators, Expected), (list.Outcome, list.Message));
+        Assert.Equal((CustomHabitListOutcome.NotForAdministrators, expected), (list.Outcome, list.Message));
         Assert.Empty(list.Habits);
-        Assert.Equal((CustomHabitOutcome.NotForAdministrators, Expected, (CustomHabitView?)null), (read.Outcome, read.Message, read.Habit));
-        Assert.Equal((CustomHabitCreateOutcome.NotForAdministrators, Expected), (create.Outcome, create.Message));
-        Assert.Equal((CustomHabitEditOutcome.NotForAdministrators, Expected), (edit.Outcome, edit.Message));
-        Assert.Equal((CustomHabitDeleteOutcome.NotForAdministrators, Expected), (delete.Outcome, delete.Message));
-        Assert.Equal((SuggestOutcome.NotForAdministrators, Expected), (suggest.Outcome, suggest.Message));
+        Assert.Equal((CustomHabitOutcome.NotForAdministrators, expected, (CustomHabitView?)null), (read.Outcome, read.Message, read.Habit));
+        Assert.Equal((CustomHabitCreateOutcome.NotForAdministrators, expected), (create.Outcome, create.Message));
+        Assert.Equal((CustomHabitEditOutcome.NotForAdministrators, expected), (edit.Outcome, edit.Message));
+        Assert.Equal((CustomHabitDeleteOutcome.NotForAdministrators, expected), (delete.Outcome, delete.Message));
+        Assert.Equal((SuggestOutcome.NotForAdministrators, expected), (suggest.Outcome, suggest.Message));
         Assert.All(new object[] { list, read, create, edit, delete, suggest }, r => AssertHoldsNone(r, ["It-Sp Admin suggested", "Zqspmessage"]));
 
         // The habit and its waiting suggestion are unchanged.

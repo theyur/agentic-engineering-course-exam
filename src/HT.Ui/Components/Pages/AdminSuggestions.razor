@@ -113,15 +113,15 @@
                 else
                 {
                     <DataTable Columns="SuggestionTexts.DecidedColumns" Label="@SuggestionTexts.DecidedTableLabel">
-                        @foreach (var decided in _history)
+                        @foreach (var entry in _history)
                         {
-                            <tr @key="decided.Id">
-                                <td><b>@decided.Name</b></td>
-                                <td>@decided.Sender</td>
-                                <td>@DateTexts.DayMonth(decided.SentOn)</td>
-                                <td><Tag Text="@decided.DecisionText" /></td>
-                                <td>@DateTexts.DayMonth(decided.DecidedOn)</td>
-                                <td class="ht-muted">@(decided.Reason ?? SuggestionTexts.NoReason)</td>
+                            <tr @key="entry.Id">
+                                <td><b>@entry.Name</b></td>
+                                <td>@entry.Sender</td>
+                                <td>@DateTexts.DayMonth(entry.SentOn)</td>
+                                <td><Tag Text="@entry.DecisionText" /></td>
+                                <td>@DateTexts.DayMonth(entry.DecidedOn)</td>
+                                <td class="ht-muted">@(entry.Reason ?? SuggestionTexts.NoReason)</td>
                             </tr>
                         }
                     </DataTable>
