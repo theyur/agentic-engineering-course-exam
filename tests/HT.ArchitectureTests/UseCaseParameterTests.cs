@@ -36,7 +36,7 @@ public sealed class UseCaseParameterTests
     public static TheoryData<Type> SignedInServices =>
         new(typeof(CatalogAdministrationService), typeof(CustomHabitService), typeof(GoalService), typeof(ProfileService),
             typeof(RecordingService), typeof(ReportService), typeof(ExcusalService), typeof(PauseService), typeof(GoalChangeService),
-            typeof(AttemptService));
+            typeof(AttemptService), typeof(HabitSuggestionService));
 
     [Fact]
     public void Every_public_method_of_GoalChangeService_takes_the_acting_user_first_and_the_cancellation_token_last()
@@ -233,6 +233,25 @@ public sealed class UseCaseParameterTests
             .Select(m => m.Name)
             .ToList();
         Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void SuggestAsync_takes_the_acting_user_first_and_the_cancellation_token_last()
+    {
+        // Slice 10 (T035, FR-007, contracts/application-api.md "HabitSuggestionService"): the one use case is async, the
+        // acting user first and the token last; SignedInServices also keeps every AccountId out of it, and no constructor
+        // takes one.
+        var method = Assert.Single(PublicMethods(typeof(HabitSuggestionService)));
+        Assert.Equal(nameof(HabitSuggestionService.SuggestAsync), method.Name);
+        Assert.True(
+            method.GetParameters() is [{ } first, .., { } last]
+                && first.ParameterType == typeof(ActingUser)
+                && last.ParameterType == typeof(CancellationToken)
+                && typeof(Task).IsAssignableFrom(method.ReturnType),
+            method.Name);
+        Assert.DoesNotContain(
+            typeof(HabitSuggestionService).GetConstructors().SelectMany(c => c.GetParameters()),
+            p => p.ParameterType == typeof(AccountId));
     }
 
     [Theory]

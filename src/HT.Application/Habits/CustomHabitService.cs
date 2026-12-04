@@ -147,7 +147,10 @@ public sealed class CustomHabitService
         habit.Definition.Description,
         habit.Definition.Category,
         habit.Definition.Intent,
-        habit.Definition.Icon.Name);
+        habit.Definition.Icon.Name)
+    {
+        Suggestion = HabitSuggestionStatusView.From(habit.Suggestion),
+    };
 
     /// <summary>FR-016 steps 1 and 2: signed in, then not an administrator (FR-025); null when both hold.</summary>
     private static AccessRefusal? Refusal(ActingUser actingUser, out AccountId owner)

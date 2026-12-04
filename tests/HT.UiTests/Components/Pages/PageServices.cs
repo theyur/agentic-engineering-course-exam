@@ -8,6 +8,7 @@ using HT.Application.Goals;
 using HT.Application.Habits;
 using HT.Application.Records;
 using HT.Application.Reports;
+using HT.Application.Suggestions;
 using HT.Ui.Account;
 using HT.Ui.Habits;
 using HT.UnitTests.Fakes;
@@ -62,10 +63,22 @@ public static class PageServices
     }
 
     /// <summary>
+    /// Slice 10: the habit suggestion fake that <see cref="AddGoals"/> registered over the page services'
+    /// <see cref="FakeCustomHabitStore"/> (registering the goal fakes first if needed), so a page test can seed and read
+    /// habit suggestions.
+    /// </summary>
+    public static FakeHabitSuggestionStore AddSuggestions(this BunitContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        context.AddGoals();
+        return Registered<IHabitSuggestionStore, FakeHabitSuggestionStore>(context.Services);
+    }
+
+    /// <summary>
     /// Registers, each with TryAdd, the goal fakes every page test resolves: a <see cref="FakeCustomHabitStore"/>, a
     /// <see cref="FakeAccountStore"/> that knows every signed-in user, a <see cref="FakeGoalStore"/> built from the
     /// registered fakes, a <see cref="FakeRecordStore"/> sharing that goal store's goals, a <see cref="FakeTimeProvider"/>, the UTC <see cref="InstallationTimeZone"/>, and the
-    /// <see cref="GoalService"/>, <see cref="GoalChangeService"/> (slice 8), <see cref="ProfileService"/>, <see cref="RecordingService"/>, <see cref="ReportService"/>, <see cref="AttemptService"/> (slice 8), <see cref="ExcusalService"/> and <see cref="PauseService"/> over them, and (slice 9) a <see cref="FakeCommunityStore"/> with the <see cref="CommunityService"/> over it. Returns the
+    /// <see cref="GoalService"/>, <see cref="GoalChangeService"/> (slice 8), <see cref="ProfileService"/>, <see cref="RecordingService"/>, <see cref="ReportService"/>, <see cref="AttemptService"/> (slice 8), <see cref="ExcusalService"/> and <see cref="PauseService"/> over them, and (slice 9) a <see cref="FakeCommunityStore"/> with the <see cref="CommunityService"/> over it, and (slice 10) a <see cref="FakeHabitSuggestionStore"/> attached to the custom-habit fake with the <see cref="HabitSuggestionService"/> over it. Returns the
     /// registered goal store. The catalog store is the one <see cref="AddCatalog"/> registered, or a new one.
     /// </summary>
     public static FakeGoalStore AddGoals(this BunitContext context)
@@ -99,6 +112,13 @@ public static class PageServices
         services.TryAddScoped<PauseService>();
         services.TryAddSingleton<ICommunityStore>(new FakeCommunityStore());
         services.TryAddScoped<CommunityService>();
+        if (!services.Any(d => d.ServiceType == typeof(IHabitSuggestionStore)))
+        {
+            // Constructing the fake attaches it to the custom-habit fake, so it is built only when none is registered.
+            services.AddSingleton<IHabitSuggestionStore>(new FakeHabitSuggestionStore(Registered<ICustomHabitStore, FakeCustomHabitStore>(services)));
+        }
+
+        services.TryAddScoped<HabitSuggestionService>();
         return Registered<IGoalStore, FakeGoalStore>(services);
     }
 

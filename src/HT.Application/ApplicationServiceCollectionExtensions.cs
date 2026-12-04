@@ -6,6 +6,7 @@ using HT.Application.Habits;
 using HT.Application.Operator;
 using HT.Application.Records;
 using HT.Application.Reports;
+using HT.Application.Suggestions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -45,6 +46,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ExcusalService>();
         services.AddScoped<PauseService>();
         services.AddScoped<CommunityService>();
+        services.AddScoped<HabitSuggestionService>();
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton(InstallationTimeZone.From(null));
         return services;

@@ -14,6 +14,7 @@ public sealed class FakeCustomHabitStore : ICustomHabitStore
 {
     private readonly object _gate = new();
     private readonly List<CustomHabit> _habits = [];
+    private readonly List<AccountId> _readOwners = [];
     private bool _refuseNameOnNextWrite;
 
     /// <summary>Writes that changed the store: creates, updates and deletes.</summary>
@@ -74,10 +75,26 @@ public sealed class FakeCustomHabitStore : ICustomHabitStore
         }
     }
 
+    /// <summary>
+    /// The owners <see cref="ListAsync"/> and <see cref="FindAsync"/> were called with, in call order, so an access test
+    /// can prove that a refusal read nothing and that only the acting user's account reached the store.
+    /// </summary>
+    public IReadOnlyList<AccountId> ReadOwners
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _readOwners];
+            }
+        }
+    }
+
     public Task<IReadOnlyList<CustomHabit>> ListAsync(AccountId owner, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
+            _readOwners.Add(owner);
             return Task.FromResult<IReadOnlyList<CustomHabit>>(_habits.Where(h => h.Owner == owner).Select(WithSuggestion).ToList());
         }
     }
@@ -86,6 +103,7 @@ public sealed class FakeCustomHabitStore : ICustomHabitStore
     {
         lock (_gate)
         {
+            _readOwners.Add(owner);
             var habit = _habits.FirstOrDefault(h => h.Owner == owner && h.Id == id);
             return Task.FromResult(habit is null ? null : WithSuggestion(habit));
         }
