@@ -147,7 +147,7 @@ Gains `public HabitSuggestionStatusView? Suggestion { get; init; }`, filled by `
 | `SuggestWriteOutcome` (enum) | `Sent`, `NotFound`, `AlreadyWaiting` (the store's; the use case's `SuggestOutcome` is below) |
 | `DecideOutcome` (enum) | `Decided`, `NotWaiting`, `NameTaken` |
 | `DecideResult` (sealed record) | `DecideOutcome Outcome`, `HabitId? CatalogHabit` (set for a Published or SavedAsDraft decision) |
-| `SuggestionDecisionCommand` (sealed record) | `HabitSuggestionDecision Decision`, `HabitDefinition? Definition`, `SuggestedStartingGoals? SuggestedStartingGoals`, `RejectReason? Reason` — the definition and goals for Published and SavedAsDraft only, the reason for Rejected only |
+| `SuggestionDecisionCommand` (sealed record) | `HabitSuggestionDecision Decision`, `HabitDefinition? Definition`, `SuggestedStartingGoals? SuggestedStartingGoals`, `RejectReason? Reason` — the definition and goals for Published and SavedAsDraft only, the reason for Rejected only. A private constructor and get-only members; built only by the static factories `Publish(HabitDefinition, SuggestedStartingGoals)`, `SaveAsDraft(HabitDefinition, SuggestedStartingGoals)` and `Reject(RejectReason?)`, so an inconsistent command cannot be written (T019) |
 
 
 ### Results (ADR 0005)

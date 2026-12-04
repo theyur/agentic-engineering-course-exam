@@ -6,6 +6,7 @@ using HT.Application.Goals;
 using HT.Application.Habits;
 using HT.Application.Records;
 using HT.Application.Reports;
+using HT.Application.Suggestions;
 using HT.Domain.Accounts;
 using HT.Domain.Goals;
 using Xunit;
@@ -18,7 +19,8 @@ namespace HT.ArchitectureTests;
 /// use cases for signed-in users take the acting user first and never an
 /// account identifier; the custom-habit port and the goal port take the owner first, and the record port the owner
 /// and then the goal (slice 5 research R-13). Slice 9: the community port takes the owner first, except its
-/// consent-scoped read, the named exception of ADR 0030.
+/// consent-scoped read, the named exception of ADR 0030. Slice 10: the habit suggestion port takes the owner first for
+/// sending, except its review members, the named exception of ADR 0031.
 /// </summary>
 public sealed class UseCaseParameterTests
 {
@@ -164,6 +166,36 @@ public sealed class UseCaseParameterTests
 
         var consentScopedRead = Assert.Single(methods, m => m.Name == nameof(ICommunityStore.ReadParticipantsAsync));
         Assert.False(Takes(consentScopedRead, typeof(AccountId)));
+    }
+
+    [Fact]
+    public void Every_method_of_the_habit_suggestion_port_takes_the_owner_first_except_the_review_members()
+    {
+        // Slice 10 (ADR 0031, plan Complexity Tracking): TrySuggestAsync acts only on the given owner's custom habit, so it
+        // takes the owner first. ListWaitingAsync, FindWaitingAsync, ListDecidedAsync and TryDecideAsync take no owner: they
+        // are ADR 0031's named exception, the administrator's review of the suggestions of every sender, which the
+        // Application rules fence to the two suggestion services. No other member is excepted by analogy.
+        var methods = typeof(IHabitSuggestionStore).GetMethods();
+        string[] review =
+        [
+            nameof(IHabitSuggestionStore.FindWaitingAsync),
+            nameof(IHabitSuggestionStore.ListDecidedAsync),
+            nameof(IHabitSuggestionStore.ListWaitingAsync),
+            nameof(IHabitSuggestionStore.TryDecideAsync),
+        ];
+        Assert.Equal(
+            review.Append(nameof(IHabitSuggestionStore.TrySuggestAsync)).Order(StringComparer.Ordinal),
+            methods.Select(m => m.Name).Order(StringComparer.Ordinal));
+
+        var offenders = methods
+            .Where(m => !review.Contains(m.Name))
+            .Where(m => m.GetParameters() is not [{ } first, ..] || first.ParameterType != typeof(AccountId))
+            .Select(m => m.Name)
+            .ToList();
+        Assert.Empty(offenders);
+
+        Assert.All(methods.Where(m => review.Contains(m.Name)), m => Assert.False(Takes(m, typeof(AccountId)), m.Name));
+        Assert.All(methods, m => Assert.Equal(typeof(CancellationToken), m.GetParameters()[^1].ParameterType));
     }
 
     [Fact]

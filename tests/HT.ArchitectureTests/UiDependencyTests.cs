@@ -5,6 +5,7 @@ using HT.Application.Goals;
 using HT.Application.Habits;
 using HT.Application.Operator;
 using HT.Application.Records;
+using HT.Application.Suggestions;
 using Xunit;
 
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
@@ -143,6 +144,15 @@ public sealed class UiDependencyTests
         Types().That().ResideInAssembly(ArchitectureModel.Ui)
             .Should().NotDependOnAny(Types(true).That().Are(typeof(ICommunityStore)))
             .Because("the port's consent-scoped read returns private facts of several owners without an acting user; the host reaches community data only through CommunityService's views (ADR 0010, ADR 0030, slice 9 research R-04)")
+            .Check(ArchitectureModel.Architecture);
+    }
+
+    [Fact]
+    public void NoUiTypeMayDependOnTheHabitSuggestionStorePort()
+    {
+        Types().That().ResideInAssembly(ArchitectureModel.Ui)
+            .Should().NotDependOnAny(Types(true).That().Are(typeof(IHabitSuggestionStore)))
+            .Because("the port's review members read and decide the suggestions of every sender without an acting user, ADR 0031's named exception; the host reaches suggestions only through HabitSuggestionService and SuggestionReviewService, which check the acting user first (ADR 0010, ADR 0031, specs/011 research R-04)")
             .Check(ArchitectureModel.Architecture);
     }
 

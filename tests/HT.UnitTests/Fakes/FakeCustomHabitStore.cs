@@ -1,6 +1,7 @@
 using HT.Application.Habits;
 using HT.Domain.Accounts;
 using HT.Domain.Habits;
+using HT.Domain.Suggestions;
 
 namespace HT.UnitTests.Fakes;
 
@@ -23,6 +24,14 @@ public sealed class FakeCustomHabitStore : ICustomHabitStore
     /// construction order and no cycle. The delete rule for habits that goals use reads it (FR-035).
     /// </summary>
     public FakeGoalStore? Goals { get; set; }
+
+    /// <summary>
+    /// The habit suggestion store attached to this store; set by <see cref="FakeHabitSuggestionStore"/>'s constructor.
+    /// When set, <see cref="ListAsync"/> and <see cref="FindAsync"/> give each habit its suggestion state, and a delete
+    /// removes the habit's waiting suggestion and clears the habit of its decided ones (specs/011 research R-04). When
+    /// null, the store behaves exactly as before.
+    /// </summary>
+    public FakeHabitSuggestionStore? Suggestions { get; set; }
 
     /// <summary>Every stored habit of every owner, for assertions.</summary>
     public IReadOnlyList<CustomHabit> Habits
@@ -69,7 +78,7 @@ public sealed class FakeCustomHabitStore : ICustomHabitStore
     {
         lock (_gate)
         {
-            return Task.FromResult<IReadOnlyList<CustomHabit>>(_habits.Where(h => h.Owner == owner).ToList());
+            return Task.FromResult<IReadOnlyList<CustomHabit>>(_habits.Where(h => h.Owner == owner).Select(WithSuggestion).ToList());
         }
     }
 
@@ -77,9 +86,30 @@ public sealed class FakeCustomHabitStore : ICustomHabitStore
     {
         lock (_gate)
         {
-            return Task.FromResult(_habits.FirstOrDefault(h => h.Owner == owner && h.Id == id));
+            var habit = _habits.FirstOrDefault(h => h.Owner == owner && h.Id == id);
+            return Task.FromResult(habit is null ? null : WithSuggestion(habit));
         }
     }
+
+    /// <summary>
+    /// Runs <paramref name="action"/> under this store's lock with the owner's habit, or null when the owner has none
+    /// with this identifier, so <see cref="FakeHabitSuggestionStore"/> copies and writes in one step, as the real
+    /// store's insert-select does. The suggestion store takes its own lock inside this one.
+    /// </summary>
+    internal T WithHabit<T>(AccountId owner, HabitId id, Func<CustomHabit?, T> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        lock (_gate)
+        {
+            return action(_habits.FirstOrDefault(h => h.Owner == owner && h.Id == id));
+        }
+    }
+
+    /// <summary>The habit with its suggestion state from <see cref="Suggestions"/>; the habit itself when none is attached.</summary>
+    private CustomHabit WithSuggestion(CustomHabit habit) =>
+        Suggestions is { } suggestions
+            ? new CustomHabit(habit.Id, habit.Owner, habit.Definition) { Suggestion = HabitSuggestionStatus.Of(suggestions.FactsOf(habit.Id)) }
+            : habit;
 
     public Task<CreateCustomHabitOutcome> CreateAsync(AccountId owner, HabitDefinition definition, CancellationToken cancellationToken)
     {
@@ -145,6 +175,7 @@ public sealed class FakeCustomHabitStore : ICustomHabitStore
             }
 
             _habits.RemoveAt(index);
+            Suggestions?.HabitDeleted(id);
             WriteCount++;
             return DeleteCustomHabitOutcome.Deleted;
         }

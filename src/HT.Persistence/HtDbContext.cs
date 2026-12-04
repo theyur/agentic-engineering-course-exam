@@ -4,10 +4,12 @@ using HT.Domain.Exemptions;
 using HT.Domain.Goals;
 using HT.Domain.Habits;
 using HT.Domain.Records;
+using HT.Domain.Suggestions;
 using HT.Persistence.Goals;
 using HT.Persistence.Habits;
 using HT.Persistence.Identity;
 using HT.Persistence.Records;
+using HT.Persistence.Suggestions;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -17,7 +19,7 @@ namespace HT.Persistence;
 /// <summary>
 /// Identity's user tables (no role tables, research R-02), the habit tables of slice 2, the goal tables of slice 4 and
 /// the record and note tables of slice 5 and the excusal and pause tables of slice 7; slice 9's participation columns on
-/// the user table.
+/// the user table; slice 10's habit suggestion table and its order sequence.
 /// </summary>
 internal sealed class HtDbContext(DbContextOptions<HtDbContext> options)
     : IdentityUserContext<HtUser, Guid>(options)
@@ -30,6 +32,15 @@ internal sealed class HtDbContext(DbContextOptions<HtDbContext> options)
 
     /// <summary>Slice 9 (data-model.md "Tables"): the filtered unique index on the public display name's key.</summary>
     public const string PublicDisplayNameKeyIndex = "IX_AspNetUsers_PublicDisplayNameKey";
+
+    /// <summary>Slice 10 (data-model.md "Tables"): the filtered unique index that allows one waiting suggestion per custom habit.</summary>
+    public const string HabitSuggestionWaitingIndex = "IX_HabitSuggestions_CustomHabitId_Waiting";
+
+    /// <summary>The unique index on a catalog habit's name key (slice 2; named here for slice 10's decisions).</summary>
+    public const string CatalogHabitNameKeyIndex = "IX_CatalogHabits_NameKey";
+
+    /// <summary>Slice 10 (data-model.md "Tables", research R-01): the sequence that orders suggestions sent and decisions stored.</summary>
+    public const string HabitSuggestionOrderSequence = "HabitSuggestionOrder";
 
     public DbSet<CatalogHabitRow> CatalogHabits => Set<CatalogHabitRow>();
 
@@ -48,6 +59,8 @@ internal sealed class HtDbContext(DbContextOptions<HtDbContext> options)
     public DbSet<GoalExcusalRow> GoalExcusals => Set<GoalExcusalRow>();
 
     public DbSet<GoalPauseRow> GoalPauses => Set<GoalPauseRow>();
+
+    public DbSet<HabitSuggestionRow> HabitSuggestions => Set<HabitSuggestionRow>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -103,7 +116,7 @@ internal sealed class HtDbContext(DbContextOptions<HtDbContext> options)
             habit.Property(h => h.Id).ValueGeneratedNever();
             habit.Property(h => h.Name).HasMaxLength(HabitName.MaxLength).IsRequired();
             habit.Property(h => h.NameKey).HasMaxLength(HabitName.MaxLength).IsRequired().UseCollation(BinaryCollation);
-            habit.HasIndex(h => h.NameKey).IsUnique().HasDatabaseName("IX_CatalogHabits_NameKey");
+            habit.HasIndex(h => h.NameKey).IsUnique().HasDatabaseName(CatalogHabitNameKeyIndex);
             habit.Property(h => h.Description).HasMaxLength(HabitDefinition.DescriptionMaxLength);
             habit.Property(h => h.Category).HasConversion<string>().HasMaxLength(16).IsUnicode(false).IsRequired();
             habit.Property(h => h.Intent).HasConversion<string>().HasMaxLength(16).IsUnicode(false).IsRequired();
@@ -238,6 +251,34 @@ internal sealed class HtDbContext(DbContextOptions<HtDbContext> options)
             pause.Property(p => p.FirstDay).HasColumnType("date");
             pause.Property(p => p.LastDay).HasColumnType("date");
             pause.Property(p => p.Reason).HasMaxLength(ExemptionLimits.MaxReasonLength);
+        });
+
+        // Slice 10 (data-model.md "Tables", research R-01): the copy's columns typed as CustomHabits' are, enums as
+        // strings, no check constraints and no default values. The reference to the custom habit takes no action on
+        // delete: a second cascade path from AspNetUsers is one that SQL Server refuses, and the custom habit's delete
+        // removes the waiting row and clears the decided ones itself (research R-04).
+        builder.HasSequence<long>(HabitSuggestionOrderSequence).StartsAt(1).IncrementsBy(1);
+        builder.Entity<HabitSuggestionRow>(suggestion =>
+        {
+            suggestion.ToTable("HabitSuggestions");
+            suggestion.HasKey(s => s.Id);
+            suggestion.Property(s => s.Id).ValueGeneratedNever();
+            suggestion.HasOne<HtUser>().WithMany().HasForeignKey(s => s.OwnerId).OnDelete(DeleteBehavior.Cascade);
+            suggestion.HasOne<CustomHabitRow>().WithMany().HasForeignKey(s => s.CustomHabitId).OnDelete(DeleteBehavior.NoAction);
+            suggestion.Property(s => s.Name).HasMaxLength(HabitName.MaxLength).IsRequired();
+            suggestion.Property(s => s.Description).HasMaxLength(HabitDefinition.DescriptionMaxLength);
+            suggestion.Property(s => s.Category).HasConversion<string>().HasMaxLength(16).IsUnicode(false).IsRequired();
+            suggestion.Property(s => s.Intent).HasConversion<string>().HasMaxLength(16).IsUnicode(false).IsRequired();
+            suggestion.Property(s => s.Icon).HasMaxLength(32).IsUnicode(false).IsRequired();
+            suggestion.Property(s => s.Message).HasMaxLength(SuggestionMessage.MaxLength);
+            suggestion.Property(s => s.State).HasConversion<string>().HasMaxLength(16).IsUnicode(false).IsRequired();
+            suggestion.Property(s => s.Reason).HasMaxLength(RejectReason.MaxLength);
+            suggestion.HasIndex(s => s.CustomHabitId)
+                .IsUnique()
+                .HasDatabaseName(HabitSuggestionWaitingIndex)
+                .HasFilter("[State] = 'Waiting'");
+            suggestion.HasIndex(s => new { s.State, s.SentOrder }).HasDatabaseName("IX_HabitSuggestions_State_SentOrder");
+            suggestion.HasIndex(s => new { s.OwnerId, s.CustomHabitId }).HasDatabaseName("IX_HabitSuggestions_OwnerId_CustomHabitId");
         });
     }
 }

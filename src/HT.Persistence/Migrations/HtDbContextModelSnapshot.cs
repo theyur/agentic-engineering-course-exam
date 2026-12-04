@@ -22,6 +22,8 @@ namespace HT.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.HasSequence("HabitSuggestionOrder");
+
             modelBuilder.Entity("HT.Persistence.Goals.GoalAttemptRow", b =>
                 {
                     b.Property<Guid>("GoalId")
@@ -472,6 +474,86 @@ namespace HT.Persistence.Migrations
                     b.ToTable("GoalRecords", (string)null);
                 });
 
+            modelBuilder.Entity("HT.Persistence.Suggestions.HabitSuggestionRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<Guid?>("CustomHabitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long?>("DecidedOrder")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Icon")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("Intent")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<string>("Message")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long>("SentOrder")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomHabitId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_HabitSuggestions_CustomHabitId_Waiting")
+                        .HasFilter("[State] = 'Waiting'");
+
+                    b.HasIndex("OwnerId", "CustomHabitId")
+                        .HasDatabaseName("IX_HabitSuggestions_OwnerId_CustomHabitId");
+
+                    b.HasIndex("State", "SentOrder")
+                        .HasDatabaseName("IX_HabitSuggestions_State_SentOrder");
+
+                    b.ToTable("HabitSuggestions", (string)null);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
                 {
                     b.Property<int>("Id")
@@ -689,6 +771,20 @@ namespace HT.Persistence.Migrations
                     b.HasOne("HT.Persistence.Goals.GoalRow", null)
                         .WithMany()
                         .HasForeignKey("GoalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HT.Persistence.Suggestions.HabitSuggestionRow", b =>
+                {
+                    b.HasOne("HT.Persistence.Habits.CustomHabitRow", null)
+                        .WithMany()
+                        .HasForeignKey("CustomHabitId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("HT.Persistence.Identity.HtUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

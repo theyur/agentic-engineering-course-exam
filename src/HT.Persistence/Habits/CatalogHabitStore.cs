@@ -54,16 +54,10 @@ internal sealed class CatalogHabitStore : ICatalogHabitStore
         _db.ChangeTracker.Clear();
         try
         {
-            var row = new CatalogHabitRow
-            {
-                Id = Guid.NewGuid(),
-                State = CatalogHabitState.Draft,
-                SuggestedStartingGoals = HabitMapping.ToRows(suggestedStartingGoals),
-            };
-            HabitMapping.CopyDefinition(definition, row);
-            _db.CatalogHabits.Add(row);
+            var id = new HabitId(Guid.NewGuid());
+            await InsertAsync(_db, id, definition, suggestedStartingGoals, CatalogHabitState.Draft, cancellationToken).ConfigureAwait(false);
             await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            return CreateCatalogHabitOutcome.Created(new HabitId(row.Id));
+            return CreateCatalogHabitOutcome.Created(id);
         }
         catch (DbUpdateException exception) when (HabitMapping.IsUniqueIndexViolation(exception))
         {
@@ -73,6 +67,34 @@ internal sealed class CatalogHabitStore : ICatalogHabitStore
         {
             _db.ChangeTracker.Clear();
         }
+    }
+
+    /// <summary>
+    /// Slice 10 (research R-04, R-09): adds the catalog habit row with its name key and its suggested starting goals, in
+    /// <paramref name="state"/>, to <paramref name="db"/>'s change tracker, without saving and without opening a
+    /// transaction, so the caller's save, in the caller's transaction if it has one, writes it. A taken name key is the
+    /// caller's to map, from the unique index's violation at the save. Shared by <see cref="CreateAsync"/> (Draft), the
+    /// habit suggestion store's decisions and demo suggestion loading.
+    /// </summary>
+    internal static async Task InsertAsync(
+        HtDbContext db,
+        HabitId id,
+        HabitDefinition definition,
+        SuggestedStartingGoals goals,
+        CatalogHabitState state,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(goals);
+        var row = new CatalogHabitRow
+        {
+            Id = id.Value,
+            State = state,
+            SuggestedStartingGoals = HabitMapping.ToRows(goals),
+        };
+        HabitMapping.CopyDefinition(definition, row);
+        await db.CatalogHabits.AddAsync(row, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<UpdateCatalogHabitOutcome> UpdateAsync(

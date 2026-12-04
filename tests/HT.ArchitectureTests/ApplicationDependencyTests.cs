@@ -2,6 +2,7 @@ using ArchUnitNET.xUnit;
 using HT.Application.Community;
 using HT.Application.Goals;
 using HT.Application.Operator;
+using HT.Application.Suggestions;
 using Xunit;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 
@@ -115,6 +116,20 @@ public sealed class ApplicationDependencyTests
             .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Community\.ICommunityStore$")
             .Should().NotDependOnAny(Types(true).That().Are(typeof(ICommunityStore)))
             .Because("the community port's consent-scoped read returns private facts of several owners without an acting user; only the community service may use it, and its facts never leave that service (ADR 0030, slice 9 research R-04)")
+            .Check(ArchitectureModel.Architecture);
+    }
+
+    [Fact]
+    public void OnlyTheSuggestionServicesMayDependOnTheHabitSuggestionStorePort()
+    {
+        // Nested types (async state machines, closures) belong to their service, so the names allow a nested suffix. The
+        // port's contract types (HabitSuggestionRecord, SuggestWriteOutcome, DecideOutcome, DecideResult,
+        // SuggestionDecisionCommand) do not depend on the port, so only the port itself is let through.
+        Types().That().ResideInAssembly(ArchitectureModel.Application)
+            .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Suggestions\.(HabitSuggestionService|SuggestionReviewService)([+/].*)?$")
+            .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Suggestions\.IHabitSuggestionStore$")
+            .Should().NotDependOnAny(Types(true).That().Are(typeof(IHabitSuggestionStore)))
+            .Because("the habit suggestion port's review members read and decide the suggestions of every sender without an acting user; only the two suggestion services, which check the acting user first, may use it (ADR 0031, specs/011 research R-04)")
             .Check(ArchitectureModel.Architecture);
     }
 
