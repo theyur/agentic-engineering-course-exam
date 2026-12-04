@@ -137,3 +137,48 @@ Coverage: `SmokeCheckCoverage.Entries` gains `IDemoSuggestionStore.CreateDemoSug
 headers. Dates use the existing `DateTexts.DayMonth`. Pages build none of them. Exact member names may be settled in tasks. Two texts stay
 where they are today and only change: the name help is the existing `NameForm.Help` constant (HP-011), and the
 Privacy page's two lines stay in `Privacy.razor` with its other lines (HP-012).
+
+Settled in T028 (`src/HT.Application/Suggestions/SuggestionTexts.cs`, public static); every member, with its text:
+
+| Member | Text |
+|---|---|
+| `MessageTooLong`, `AlreadyWaiting`, `NotWaiting`, `ReasonTooLong` | the refusals of application-api.md "Texts" |
+| `Suggested`, `PublishedInCatalog`, `Accepted`, `NotAccepted` | the state words of application-api.md "Texts" |
+| `StatusText(HabitSuggestionStatusKind)` | the state's word; throws `ArgumentOutOfRangeException` for an undefined value |
+| `DecisionText(HabitSuggestionDecision)` | Published → "Published in catalog", SavedAsDraft → "Accepted", Rejected → "Not accepted"; throws for an undefined value |
+| `SuggestAction` | Suggest for catalog |
+| `SuggestActionName(name)` | Suggest {name} for catalog |
+| `DialogTitle` | Suggest for catalog |
+| `DialogSubtitle(name)` | Custom habit · {name} |
+| `DialogPrivacy` | the privacy text of "Custom-habit surfaces" above |
+| `MessageLabel` | Why is it useful for others? |
+| `Optional` | (optional) — the `ht-muted` marker after `MessageLabel` and `ReasonLabel`, as the existing forms show it (`Reason <span class="ht-muted">(optional)</span>`); so "Reason (optional)" above is `ReasonLabel` + `Optional` |
+| `SendSuggestion` | Send suggestion |
+| `Cancel` | Cancel (both dialogs) |
+| `PrivacyLine` | the custom habit page's line of "Custom-habit surfaces" above |
+| `AdminTabsLabel` | Administration sections (the Tabs' `aria-label`, `PageAdmin.md` "Slice 10 state") |
+| `CatalogTab` | Catalog |
+| `SuggestionsTab` | Suggestions |
+| `QueueHeading` | Waiting for review · oldest first |
+| `SuggestedOn(DateOnly)` | suggested {d MMM} |
+| `QueueMeta(Category, Intent, DateOnly)` | {category} · {intent} · suggested {d MMM}, the enum names (`Category.ToString()`, `Intent.ToString()`) |
+| `ReviewHeading` | Review suggestion |
+| `From(sender, DateOnly)` | from {sender} · {d MMM} |
+| `Independence` | Publishing creates a new, independent catalog habit. The person's custom habit and goals are not changed or linked. |
+| `ApprovePublish` | Approve & publish |
+| `SaveAsDraft` | Save as draft |
+| `Reject` | Reject (the review's action and the dialog's danger button) |
+| `RejectTitle` | Reject this suggestion? |
+| `RejectSubtitle(name, sender, DateOnly)` | {name} · from {sender} · {d MMM} (the Reject dialog's sub line, `PageAdminSuggestions.md` "Slice 10 state") |
+| `ReasonLabel` | Reason |
+| `ReasonHelp` | The person sees it with "Not accepted". |
+| `PublishedNoticeLead`, `SavedAsDraftNoticeLead`, `NoticeEnd` | "Published in catalog:", "Saved as a draft:", "." — the parts around the linked name, so the page renders `{Lead} <a>{name}</a>{NoticeEnd}` without building text |
+| `PublishedNotice(name)` | Published in catalog: {name}. |
+| `SavedAsDraftNotice(name)` | Saved as a draft: {name}. |
+| `NoSuggestionsWaiting`, `NoSuggestionsWaitingText` | No suggestions waiting / Habits that registered users suggest for the catalog appear here, oldest first. |
+| `DecidedHeading` | Decided |
+| `DecidedTableLabel` | Decided suggestions (the table's `aria-label`) |
+| `NoDecidedSuggestions`, `NoDecidedSuggestionsText` | No decided suggestions / Suggestions you publish, save as draft or reject are listed here. |
+| `HabitColumn`, `FromColumn`, `SentColumn`, `DecisionColumn`, `DecidedColumn`, `ReasonColumn` | Habit, From, Sent, Decision, Decided, Reason |
+| `DecidedColumns` | the six headers in that order |
+| `NoReason` | — (the Reason cell without a reason) |

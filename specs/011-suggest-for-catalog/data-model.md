@@ -164,6 +164,16 @@ Each is a sealed class with `Outcome` and `Message`, internal static factories, 
 | `SuggestionRejectResult` | `SuggestionRejectOutcome {NotSignedIn, NotAdministrator, NotWaiting, ReasonTooLong, Rejected}` | none |
 | `SuggestionHistoryResult` | `SuggestionHistoryOutcome {NotSignedIn, NotAdministrator, Found}` | `IReadOnlyList<DecidedSuggestion> Entries` |
 
+The outcome enums have exactly these names (T030). `SuggestionQueueResult.Count` is `Entries.Count`; a refusal has
+empty `Entries` and so 0. `SuggestionDecisionResult` has `Published(HabitId)` and `SavedAsDraft(HabitId)` factories
+and a `Refused(outcome, message, position)`. The views are in `SuggestionViews.cs`, the results in
+`SuggestionResults.cs`.
+
+### `SuggestionTexts` (public static class, `HT.Application.Suggestions`)
+
+The one source of the slice's texts (T028, research R-06). Its members and their texts are listed in
+[contracts/host.md](contracts/host.md#shared-texts).
+
 ## Application: `HT.Application.Operator` (demo suggestion loading)
 
 | Type | Members |

@@ -10,6 +10,13 @@ public sealed record CustomHabitView(HabitId Id, string Name, string? Descriptio
     /// <see cref="CustomHabitService.GetAsync"/>; 0 in the list, and for a habit no goal uses, as in slice 2.
     /// </summary>
     public int GoalCount { get; init; }
+
+    /// <summary>
+    /// The habit's suggestion state (FR-006): null with no habit suggestion, otherwise its kind, word and, for "Not
+    /// accepted", the optional reason. Filled by <see cref="CustomHabitService.ListAsync"/> and
+    /// <see cref="CustomHabitService.GetAsync"/>.
+    /// </summary>
+    public HabitSuggestionStatusView? Suggestion { get; init; }
 }
 
 /// <summary>The outcomes of <see cref="CustomHabitService.ListAsync"/>, in FR-016's check order.</summary>
