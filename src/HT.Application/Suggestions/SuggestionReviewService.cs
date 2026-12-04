@@ -96,6 +96,55 @@ public sealed class SuggestionReviewService
     }
 
     /// <summary>
+    /// Approve and publish (FR-012, FR-013): a new independent Published catalog habit from the administrator's
+    /// <paramref name="input"/>, with no link to the suggester (FR-014), and the suggestion decided. FR-016's order:
+    /// access, a waiting suggestion, the fields, a free name; a lost race in the store maps as those steps.
+    /// </summary>
+    public Task<SuggestionDecisionResult> ApproveAsync(
+        ActingUser actingUser, HabitSuggestionId suggestion, CatalogHabitInput input, CancellationToken cancellationToken) =>
+        DecideWithHabitAsync(actingUser, suggestion, input, publish: true, cancellationToken);
+
+    /// <summary>
+    /// Save as draft (FR-012, FR-013): as <see cref="ApproveAsync"/>, but the new catalog habit is a Draft, not in the
+    /// public catalog.
+    /// </summary>
+    public Task<SuggestionDecisionResult> SaveAsDraftAsync(
+        ActingUser actingUser, HabitSuggestionId suggestion, CatalogHabitInput input, CancellationToken cancellationToken) =>
+        DecideWithHabitAsync(actingUser, suggestion, input, publish: false, cancellationToken);
+
+    /// <summary>
+    /// Reject (FR-012): no catalog habit; the optional reason is trimmed, empty means none, at most 500 characters.
+    /// FR-016's order: access, a waiting suggestion, the reason; a lost race in the store is not waiting.
+    /// </summary>
+    public async Task<SuggestionRejectResult> RejectAsync(
+        ActingUser actingUser, HabitSuggestionId suggestion, string? reason, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actingUser);
+        if (Refusal(actingUser) is { } refusal)
+        {
+            return SuggestionRejectResult.Refused(
+                refusal == Access.NotSignedIn ? SuggestionRejectOutcome.NotSignedIn : SuggestionRejectOutcome.NotAdministrator,
+                MessageOf(refusal));
+        }
+
+        if (await _suggestions.FindWaitingAsync(suggestion, cancellationToken).ConfigureAwait(false) is null)
+        {
+            return SuggestionRejectResult.Refused(SuggestionRejectOutcome.NotWaiting, SuggestionTexts.NotWaiting);
+        }
+
+        if (!RejectReason.TryCreate(reason, out var checkedReason, out _))
+        {
+            return SuggestionRejectResult.Refused(SuggestionRejectOutcome.ReasonTooLong, SuggestionTexts.ReasonTooLong);
+        }
+
+        var decided = await _suggestions.TryDecideAsync(
+            suggestion, SuggestionDecisionCommand.Reject(checkedReason), _clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        return decided.Outcome == DecideOutcome.Decided
+            ? SuggestionRejectResult.Rejected
+            : SuggestionRejectResult.Refused(SuggestionRejectOutcome.NotWaiting, SuggestionTexts.NotWaiting);
+    }
+
+    /// <summary>
     /// The Decided history (FR-017): every decided habit suggestion, latest decision first (by the time decided, then the
     /// order stored, both descending), also those whose custom habit was deleted later, with the fields as sent, the
     /// sender, the message, the dates sent and decided in the acting administrator's zone, the decision with its word
@@ -118,6 +167,57 @@ public sealed class SuggestionReviewService
 
         var decided = await _suggestions.ListDecidedAsync(cancellationToken).ConfigureAwait(false);
         return SuggestionHistoryResult.Found(decided.Select(r => Decided(r, zone)).ToList());
+    }
+
+    private async Task<SuggestionDecisionResult> DecideWithHabitAsync(
+        ActingUser actingUser, HabitSuggestionId suggestion, CatalogHabitInput input, bool publish, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actingUser);
+        ArgumentNullException.ThrowIfNull(input);
+        if (Refusal(actingUser) is { } refusal)
+        {
+            return SuggestionDecisionResult.Refused(
+                refusal == Access.NotSignedIn ? SuggestionDecisionOutcome.NotSignedIn : SuggestionDecisionOutcome.NotAdministrator,
+                MessageOf(refusal));
+        }
+
+        if (await _suggestions.FindWaitingAsync(suggestion, cancellationToken).ConfigureAwait(false) is null)
+        {
+            return NotWaitingDecision();
+        }
+
+        if (!CatalogHabitInputCheck.TryCheck(input, out var definition, out var goals, out var problem))
+        {
+            return SuggestionDecisionResult.Refused(problem!.As<SuggestionDecisionOutcome>(), problem.Message, problem.Position);
+        }
+
+        if (await _catalog.NameKeyExistsAsync(definition.Name.Key, null, cancellationToken).ConfigureAwait(false))
+        {
+            return NameTakenDecision();
+        }
+
+        var command = publish
+            ? SuggestionDecisionCommand.Publish(definition, goals)
+            : SuggestionDecisionCommand.SaveAsDraft(definition, goals);
+        var decided = await _suggestions.TryDecideAsync(suggestion, command, _clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        return decided.Outcome switch
+        {
+            DecideOutcome.Decided => Created(decided, publish),
+            DecideOutcome.NameTaken => NameTakenDecision(),
+            _ => NotWaitingDecision(),
+        };
+    }
+
+    private static SuggestionDecisionResult NotWaitingDecision() =>
+        SuggestionDecisionResult.Refused(SuggestionDecisionOutcome.NotWaiting, SuggestionTexts.NotWaiting);
+
+    private static SuggestionDecisionResult NameTakenDecision() =>
+        SuggestionDecisionResult.Refused(SuggestionDecisionOutcome.NameTaken, CatalogTexts.NameTaken);
+
+    private static SuggestionDecisionResult Created(DecideResult decided, bool publish)
+    {
+        var id = decided.CatalogHabit ?? throw new InvalidOperationException("A stored decision gave no catalog habit.");
+        return publish ? SuggestionDecisionResult.Published(id) : SuggestionDecisionResult.SavedAsDraft(id);
     }
 
     private enum Access
