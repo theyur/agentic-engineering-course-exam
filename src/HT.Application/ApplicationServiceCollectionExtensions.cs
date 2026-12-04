@@ -6,6 +6,7 @@ using HT.Application.Habits;
 using HT.Application.Operator;
 using HT.Application.Records;
 using HT.Application.Reports;
+using HT.Application.Suggestions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -30,6 +31,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<DemoPauseService>();
         services.AddScoped<DemoGoalChangeService>();
         services.AddScoped<DemoCommunityService>();
+        services.AddScoped<DemoSuggestionService>();
         // Slice 8 (research R-08): the catalog names goals at one time read, so the host builds it with the clock and
         // never falls back to the two-argument constructor. Only the clock is passed; the stores are resolved by the
         // constructor that takes it, so this file names no store port.
@@ -45,6 +47,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ExcusalService>();
         services.AddScoped<PauseService>();
         services.AddScoped<CommunityService>();
+        services.AddScoped<HabitSuggestionService>();
+        services.AddScoped<SuggestionReviewService>();
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton(InstallationTimeZone.From(null));
         return services;

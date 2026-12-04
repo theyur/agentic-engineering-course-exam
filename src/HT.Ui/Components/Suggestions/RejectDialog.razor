@@ -1,0 +1,121 @@
+@using HT.Application.Suggestions
+@using HT.Domain.Accounts
+@using HT.Domain.Suggestions
+@using HT.Ui.Habits
+@inject UseCaseScope UseCases
+@* design/pages/PageAdminSuggestions, slice 10 state (HP-005; contracts/host.md "Suggestions page"): rejects the waiting
+   habit suggestion under review. The title "Reject this suggestion?", the sub line "{name} · from {sender} · {d MMM}",
+   the optional TextArea "Reason (optional)" with its help (empty on open, no maxlength), danger "Reject" and secondary
+   "Cancel". "Reject" calls RejectAsync with the signed-in acting user in a scope of its own: ReasonTooLong shows under
+   the field after the help (aria-invalid, aria-describedby) and the field keeps what was entered; every other outcome
+   goes to the page through OnResult, which closes the dialog and reads everything again (Rejected with no Notice,
+   NotWaiting as the page's Notice). Focus moves to the field on open; Esc, × and Cancel close the dialog, and focus
+   returns to the page's "Reject" (FocusOnClose, or ReturnFocus). Every text comes from SuggestionTexts and the result;
+   the dialog builds, checks and logs none. *@
+<HtDialog Open="Open" OnClose="OnClose" ReturnFocus="ReturnFocus" FocusOnOpen="FocusReasonAsync" FocusOnClose="FocusOnClose">
+    <Title>@SuggestionTexts.RejectTitle</Title>
+    <Subtitle>@SuggestionTexts.RejectSubtitle(Name, Sender, SentOn)</Subtitle>
+    <ChildContent>
+        <TextArea @ref="_field" Id="@ReasonId" Label="@SuggestionTexts.ReasonLabel" Optional="true" OptionalText="@SuggestionTexts.Optional"
+                  Help="@SuggestionTexts.ReasonHelp" KeepHelp="true" Error="@_error" Value="@_reason" ValueChanged="value => _reason = value" />
+    </ChildContent>
+    <Footer>
+        <HtButton Variant="HtButton.ButtonVariant.Danger" @onclick="RejectAsync" disabled="@_rejecting">@SuggestionTexts.Reject</HtButton>
+        <HtButton Variant="HtButton.ButtonVariant.Secondary" @onclick="() => OnClose.InvokeAsync()">@SuggestionTexts.Cancel</HtButton>
+    </Footer>
+</HtDialog>
+
+@code {
+    private readonly string _id = $"reject-dialog-{Guid.NewGuid():N}";
+    private TextArea? _field;
+    private string? _reason;
+    private string? _error;
+    private bool _rejecting;
+    private bool _wasOpen;
+
+    /// <summary>Whether the dialog is shown; the page owns this value.</summary>
+    [Parameter]
+    public bool Open { get; set; }
+
+    /// <summary>Esc, × or Cancel: the page should close the dialog.</summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>The page's "Reject" that opened the dialog; it gets the focus back when the dialog closes.</summary>
+    [Parameter]
+    public ElementReference? ReturnFocus { get; set; }
+
+    /// <summary>Gives the focus back when the dialog closes, in place of <see cref="ReturnFocus"/>.</summary>
+    [Parameter]
+    public Func<ValueTask>? FocusOnClose { get; set; }
+
+    /// <summary>The waiting habit suggestion to reject.</summary>
+    [Parameter, EditorRequired]
+    public HabitSuggestionId Suggestion { get; set; }
+
+    /// <summary>The suggestion's name as sent, for the sub line.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The sender's one value, for the sub line.</summary>
+    [Parameter, EditorRequired]
+    public string Sender { get; set; } = string.Empty;
+
+    /// <summary>The date sent in the acting administrator's zone, for the sub line.</summary>
+    [Parameter, EditorRequired]
+    public DateOnly SentOn { get; set; }
+
+    /// <summary>The acting user the page read.</summary>
+    [Parameter, EditorRequired]
+    public ActingUser ActingUser { get; set; } = ActingUser.Anonymous;
+
+    /// <summary>Every result but ReasonTooLong: the page closes the dialog and reads everything again.</summary>
+    [Parameter]
+    public EventCallback<SuggestionRejectResult> OnResult { get; set; }
+
+    private string ReasonId => _id + "-reason";
+
+    protected override void OnParametersSet()
+    {
+        if (Open && !_wasOpen)
+        {
+            _reason = null;
+            _error = null;
+            _rejecting = false;
+        }
+
+        _wasOpen = Open;
+    }
+
+    private ValueTask FocusReasonAsync() => _field?.FocusAsync() ?? ValueTask.CompletedTask;
+
+    private async Task RejectAsync()
+    {
+        if (_rejecting)
+        {
+            return;
+        }
+
+        _rejecting = true;
+        try
+        {
+            var actingUser = ActingUser;
+            var suggestion = Suggestion;
+            var reason = _reason;
+            var result = await UseCases.RunAsync<SuggestionReviewService, SuggestionRejectResult>(
+                (service, token) => service.RejectAsync(actingUser, suggestion, reason, token), CancellationToken.None);
+            if (result.Outcome == SuggestionRejectOutcome.ReasonTooLong)
+            {
+                _error = result.Message;
+                return;
+            }
+
+            _error = null;
+            await OnResult.InvokeAsync(result);
+        }
+        finally
+        {
+            _rejecting = false;
+        }
+    }
+}

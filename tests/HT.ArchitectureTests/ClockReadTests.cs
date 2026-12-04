@@ -62,6 +62,8 @@ public sealed class ClockReadTests
     /// <summary>
     /// Slice 5 research R-13: <c>HT.Domain.Records</c> and <c>HT.Domain.Evaluation</c> exist, call no forbidden member,
     /// and use no clock, time zone or culture type at all: time enters only as <see cref="DateTimeOffset"/> parameters.
+    /// The list is <see cref="DomainDependencyTests.RecordsAndEvaluation"/>: slices 6 to 9 added their namespaces there,
+    /// and slice 10 (specs/011 research R-10) <c>HT.Domain.Suggestions</c>.
     /// </summary>
     [Fact]
     public void RecordsAndEvaluationReadNoClockTimeZoneOrCulture()

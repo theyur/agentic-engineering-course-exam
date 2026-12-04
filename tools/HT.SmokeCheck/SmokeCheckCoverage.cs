@@ -7,8 +7,8 @@ namespace HT.SmokeCheck;
 
 /// <summary>
 /// One data parameter of a demo data port, <see cref="IDemoDataStore"/>, <see cref="IDemoHistoryStore"/>,
-/// <see cref="IDemoReportStore"/>, <see cref="IDemoPauseStore"/>, <see cref="IDemoGoalChangeStore"/> or
-/// <see cref="IDemoCommunityStore"/>, and the
+/// <see cref="IDemoReportStore"/>, <see cref="IDemoPauseStore"/>, <see cref="IDemoGoalChangeStore"/>,
+/// <see cref="IDemoCommunityStore"/> or <see cref="IDemoSuggestionStore"/>, and the
 /// smoke check that verifies what it writes (contracts/smoke-check.md "Coverage rule").
 /// </summary>
 /// <param name="Port">The demo data port.</param>
@@ -21,7 +21,8 @@ public sealed record CoverageEntry(Type Port, string Method, string Parameter, T
 /// <summary>
 /// The coverage map of contracts/smoke-check.md "Coverage rule": every data parameter of every method of the demo data
 /// ports <see cref="IDemoDataStore"/>, <see cref="IDemoHistoryStore"/>, <see cref="IDemoReportStore"/>,
-/// <see cref="IDemoPauseStore"/>, <see cref="IDemoGoalChangeStore"/> and <see cref="IDemoCommunityStore"/>, with the check
+/// <see cref="IDemoPauseStore"/>, <see cref="IDemoGoalChangeStore"/>, <see cref="IDemoCommunityStore"/> and
+/// <see cref="IDemoSuggestionStore"/>, with the check
 /// that verifies it. A test fails
 /// when a port gains a method or a parameter, or changes a parameter's type, without an entry here, so a slice that adds
 /// demo data extends the checks.
@@ -63,5 +64,11 @@ public static class SmokeCheckCoverage
             "10 demo community: the names in their bands, and the Profile's band"),
         new(typeof(IDemoCommunityStore), nameof(IDemoCommunityStore.CreateDemoCommunityAccountAsync), "goals", typeof(IReadOnlyList<DemoHistoryGoal>),
             "10 demo community: the bands and the catalog habit performance of Yoga, Reading and Walking"),
+        new(typeof(IDemoSuggestionStore), nameof(IDemoSuggestionStore.CreateDemoSuggesterAsync), "email", typeof(Email), "11 demo suggestions: part 2, the sign-in"),
+        new(typeof(IDemoSuggestionStore), nameof(IDemoSuggestionStore.CreateDemoSuggesterAsync), "password", typeof(string), "11 demo suggestions: part 2, the sign-in"),
+        new(typeof(IDemoSuggestionStore), nameof(IDemoSuggestionStore.CreateDemoSuggesterAsync), "profile", typeof(DemoAccountProfile),
+            "11 demo suggestions: part 2, the sign-in, and part 3, the account name as the sender of the review"),
+        new(typeof(IDemoSuggestionStore), nameof(IDemoSuggestionStore.CreateDemoSuggesterAsync), "habits", typeof(IReadOnlyList<DemoSuggestedHabit>),
+            "11 demo suggestions: part 1, the published and unpublished habits in the catalog; part 2, the suggestion states; part 3, the queue, the review and the Decided history"),
     ];
 }

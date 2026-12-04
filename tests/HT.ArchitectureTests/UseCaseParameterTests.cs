@@ -6,6 +6,7 @@ using HT.Application.Goals;
 using HT.Application.Habits;
 using HT.Application.Records;
 using HT.Application.Reports;
+using HT.Application.Suggestions;
 using HT.Domain.Accounts;
 using HT.Domain.Goals;
 using Xunit;
@@ -18,7 +19,8 @@ namespace HT.ArchitectureTests;
 /// use cases for signed-in users take the acting user first and never an
 /// account identifier; the custom-habit port and the goal port take the owner first, and the record port the owner
 /// and then the goal (slice 5 research R-13). Slice 9: the community port takes the owner first, except its
-/// consent-scoped read, the named exception of ADR 0030.
+/// consent-scoped read, the named exception of ADR 0030. Slice 10: the habit suggestion port takes the owner first for
+/// sending, except its review members, the named exception of ADR 0031.
 /// </summary>
 public sealed class UseCaseParameterTests
 {
@@ -34,7 +36,7 @@ public sealed class UseCaseParameterTests
     public static TheoryData<Type> SignedInServices =>
         new(typeof(CatalogAdministrationService), typeof(CustomHabitService), typeof(GoalService), typeof(ProfileService),
             typeof(RecordingService), typeof(ReportService), typeof(ExcusalService), typeof(PauseService), typeof(GoalChangeService),
-            typeof(AttemptService));
+            typeof(AttemptService), typeof(HabitSuggestionService), typeof(SuggestionReviewService));
 
     [Fact]
     public void Every_public_method_of_GoalChangeService_takes_the_acting_user_first_and_the_cancellation_token_last()
@@ -167,6 +169,36 @@ public sealed class UseCaseParameterTests
     }
 
     [Fact]
+    public void Every_method_of_the_habit_suggestion_port_takes_the_owner_first_except_the_review_members()
+    {
+        // Slice 10 (ADR 0031, plan Complexity Tracking): TrySuggestAsync acts only on the given owner's custom habit, so it
+        // takes the owner first. ListWaitingAsync, FindWaitingAsync, ListDecidedAsync and TryDecideAsync take no owner: they
+        // are ADR 0031's named exception, the administrator's review of the suggestions of every sender, which the
+        // Application rules fence to the two suggestion services. No other member is excepted by analogy.
+        var methods = typeof(IHabitSuggestionStore).GetMethods();
+        string[] review =
+        [
+            nameof(IHabitSuggestionStore.FindWaitingAsync),
+            nameof(IHabitSuggestionStore.ListDecidedAsync),
+            nameof(IHabitSuggestionStore.ListWaitingAsync),
+            nameof(IHabitSuggestionStore.TryDecideAsync),
+        ];
+        Assert.Equal(
+            review.Append(nameof(IHabitSuggestionStore.TrySuggestAsync)).Order(StringComparer.Ordinal),
+            methods.Select(m => m.Name).Order(StringComparer.Ordinal));
+
+        var offenders = methods
+            .Where(m => !review.Contains(m.Name))
+            .Where(m => m.GetParameters() is not [{ } first, ..] || first.ParameterType != typeof(AccountId))
+            .Select(m => m.Name)
+            .ToList();
+        Assert.Empty(offenders);
+
+        Assert.All(methods.Where(m => review.Contains(m.Name)), m => Assert.False(Takes(m, typeof(AccountId)), m.Name));
+        Assert.All(methods, m => Assert.Equal(typeof(CancellationToken), m.GetParameters()[^1].ParameterType));
+    }
+
+    [Fact]
     public void The_participation_members_of_CommunityService_take_the_acting_user_first_and_the_cancellation_token_last()
     {
         // Slice 9 (T038, FR-005, contracts/application-api.md "CommunityService"): reading and saving one's own
@@ -201,6 +233,59 @@ public sealed class UseCaseParameterTests
             .Select(m => m.Name)
             .ToList();
         Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Every_public_member_of_SuggestionReviewService_takes_the_acting_user_first_the_cancellation_token_last_and_no_account_identifier()
+    {
+        // Slice 10 (T047, FR-016, FR-017, ADR 0031, contracts/application-api.md "SuggestionReviewService"): every review
+        // use case is async, the acting user first and the token last; no member, and no constructor, takes an AccountId,
+        // so the cross-sender reads cannot be aimed at an account. SignedInServices covers the methods too.
+        var methods = PublicMethods(typeof(SuggestionReviewService)).ToList();
+        Assert.NotEmpty(methods);
+
+        var offenders = methods
+            .Where(m => m.GetParameters() is not [{ } first, .., { } last]
+                || first.ParameterType != typeof(ActingUser)
+                || last.ParameterType != typeof(CancellationToken)
+                || !typeof(Task).IsAssignableFrom(m.ReturnType)
+                || Takes(m, typeof(AccountId)))
+            .Select(m => m.Name)
+            .ToList();
+        Assert.Empty(offenders);
+        Assert.DoesNotContain(
+            typeof(SuggestionReviewService).GetConstructors().SelectMany(c => c.GetParameters()),
+            p => p.ParameterType == typeof(AccountId) || Nullable.GetUnderlyingType(p.ParameterType) == typeof(AccountId));
+    }
+
+    [Theory]
+    [InlineData(nameof(SuggestionReviewService.ListQueueAsync))]
+    [InlineData(nameof(SuggestionReviewService.GetWaitingAsync))]
+    [InlineData(nameof(SuggestionReviewService.ListHistoryAsync))]
+    public void SuggestionReviewService_has_the_review_read(string name)
+    {
+        // Slice 10 (T047): each read of contracts/application-api.md "SuggestionReviewService" is a public method, so the
+        // rule above covers it.
+        Assert.Single(PublicMethods(typeof(SuggestionReviewService)), m => m.Name == name);
+    }
+
+    [Fact]
+    public void SuggestAsync_takes_the_acting_user_first_and_the_cancellation_token_last()
+    {
+        // Slice 10 (T035, FR-007, contracts/application-api.md "HabitSuggestionService"): the one use case is async, the
+        // acting user first and the token last; SignedInServices also keeps every AccountId out of it, and no constructor
+        // takes one.
+        var method = Assert.Single(PublicMethods(typeof(HabitSuggestionService)));
+        Assert.Equal(nameof(HabitSuggestionService.SuggestAsync), method.Name);
+        Assert.True(
+            method.GetParameters() is [{ } first, .., { } last]
+                && first.ParameterType == typeof(ActingUser)
+                && last.ParameterType == typeof(CancellationToken)
+                && typeof(Task).IsAssignableFrom(method.ReturnType),
+            method.Name);
+        Assert.DoesNotContain(
+            typeof(HabitSuggestionService).GetConstructors().SelectMany(c => c.GetParameters()),
+            p => p.ParameterType == typeof(AccountId));
     }
 
     [Theory]

@@ -1,0 +1,91 @@
+@using HT.Ui.Habits
+@* The "Suggested starting goals" section of an administrator's habit form (design/pages/PageAdminCatalogHabit; the
+   review of design/pages/PageAdminSuggestions, slice 10 state, D-7): its title and help, the list refusals above the
+   list, up to 5 SuggestedStartingGoalEditor items (add, remove, move up and down, mark the card's one) and
+   "+ Add suggested starting goal". A suggested starting goal's refusal sits under its field (HP-009). Used by
+   CatalogHabitForm and the Suggestions page's review form; the page decides what is done with the list. *@
+<div class="ht-form-section">
+    @if (HeadingLevel == 3)
+    {
+        <h3 class="ht-form-section__title">@Heading</h3>
+    }
+    else
+    {
+        <h2 class="ht-form-section__title">@Heading</h2>
+    }
+    <p class="ht-form-section__help">Examples to adjust, not prescribed targets. Up to 5, in the order you give; mark the one the catalog card shows.</p>
+    @if (Error?.For(HabitFormErrors.List) is { } listError)
+    {
+        <p class="ht-field__error" role="alert">@listError</p>
+    }
+    <div class="ht-stack">
+        @for (var i = 0; i < Goals.Count; i++)
+        {
+            var index = i;
+            <SuggestedStartingGoalEditor @key="Goals[index]" Model="Goals[index]" Position="index + 1" IsFirst="index == 0"
+                                         IsLast="index == Goals.Count - 1" Error="Error" IdPrefix="@IdPrefix"
+                                         OnMark="() => Mark(index)" OnMoveUp="() => Move(index, -1)"
+                                         OnMoveDown="() => Move(index, 1)" OnRemove="() => Remove(index)" />
+        }
+        @if (Goals.Count < MaxGoals)
+        {
+            <div><HtButton Variant="HtButton.ButtonVariant.Secondary" Small="true" @onclick="Add">+ Add suggested starting goal</HtButton></div>
+        }
+        else
+        {
+            <p class="ht-form-section__help">A habit can have at most 5 suggested starting goals.</p>
+        }
+    </div>
+</div>
+
+@code {
+    private const int MaxGoals = 5;
+    private const string Heading = "Suggested starting goals";
+
+    /// <summary>The suggested starting goals in order; this section changes the list.</summary>
+    [Parameter, EditorRequired]
+    public List<SuggestedStartingGoalFormModel> Goals { get; set; } = [];
+
+    [Parameter]
+    public FormError? Error { get; set; }
+
+    /// <summary>A prefix for the editors' element ids and radio group, unique on the page.</summary>
+    [Parameter]
+    public string IdPrefix { get; set; } = "suggested";
+
+    /// <summary>The section title's level: 2 on the catalog habit form, 3 inside the review card.</summary>
+    [Parameter]
+    public int HeadingLevel { get; set; } = 2;
+
+    // The first suggested starting goal is the card's one until the administrator marks another.
+    private void Add() => Goals.Add(new SuggestedStartingGoalFormModel { IsMarked = Goals.Count == 0 });
+
+    private void Mark(int index)
+    {
+        for (var i = 0; i < Goals.Count; i++)
+        {
+            Goals[i].IsMarked = i == index;
+        }
+    }
+
+    private void Move(int index, int by)
+    {
+        var target = index + by;
+        if (target < 0 || target >= Goals.Count)
+        {
+            return;
+        }
+
+        (Goals[index], Goals[target]) = (Goals[target], Goals[index]);
+    }
+
+    private void Remove(int index)
+    {
+        var wasMarked = Goals[index].IsMarked;
+        Goals.RemoveAt(index);
+        if (wasMarked && Goals.Count > 0)
+        {
+            Goals[0].IsMarked = true;
+        }
+    }
+}

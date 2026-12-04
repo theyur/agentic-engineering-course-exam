@@ -4,17 +4,17 @@
 <label class="ht-field">
     <span class="ht-field__label">@Label@(Optional ? " " : null)@if (Optional)
         {
-            <span class="ht-muted">(optional)</span>
+            <span class="ht-muted">@OptionalText</span>
         }</span>
     <textarea id="@Id" class="ht-input ht-textarea" placeholder="@Placeholder" aria-describedby="@DescribedBy"
               aria-invalid="@(Error is null ? null : "true")" @ref="_textarea" @bind="CurrentValue" @bind:event="oninput"></textarea>
+    @if (ShowsHelp)
+    {
+        <span class="ht-field__help" id="@HelpId">@Help</span>
+    }
     @if (Error is not null)
     {
         <span class="ht-field__error" id="@ErrorId">@Error</span>
-    }
-    else if (Help is not null)
-    {
-        <span class="ht-field__help" id="@HelpId">@Help</span>
     }
 </label>
 
@@ -32,12 +32,23 @@
     [Parameter]
     public bool Optional { get; set; }
 
+    /// <summary>The marker <see cref="Optional"/> adds after the label, for a page whose texts hold it (SuggestionTexts.Optional).</summary>
+    [Parameter]
+    public string OptionalText { get; set; } = "(optional)";
+
     [Parameter]
     public string? Help { get; set; }
 
-    /// <summary>The error text; shown in place of the help text.</summary>
+    /// <summary>The error text; shown in place of the help text, or after it with <see cref="KeepHelp"/>.</summary>
     [Parameter]
     public string? Error { get; set; }
+
+    /// <summary>
+    /// Keeps the help text with an error: the error follows it, and both are in <c>aria-describedby</c> (the Reject
+    /// dialog's reason, design/pages/PageAdminSuggestions, slice 10 state).
+    /// </summary>
+    [Parameter]
+    public bool KeepHelp { get; set; }
 
     [Parameter]
     public string? Placeholder { get; set; }
@@ -65,5 +76,13 @@
 
     private string ErrorId => Id + "-error";
 
-    private string? DescribedBy => Error is not null ? ErrorId : Help is not null ? HelpId : null;
+    private bool ShowsHelp => Help is not null && (Error is null || KeepHelp);
+
+    private string? DescribedBy => (ShowsHelp, Error is not null) switch
+    {
+        (true, true) => $"{HelpId} {ErrorId}",
+        (false, true) => ErrorId,
+        (true, false) => HelpId,
+        _ => null,
+    };
 }

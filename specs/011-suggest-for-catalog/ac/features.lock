@@ -1,0 +1,7 @@
+{
+  "group": "features",
+  "feature": "specs/011-suggest-for-catalog",
+  "files": {
+    "tests/HT.AcceptanceTests/Features/F011/suggest-for-catalog.feature": "629f4adcfff7d0cc2c262eca0eaded5980f4027173a1d1e8fe7e3a98d12d8647"
+  }
+}

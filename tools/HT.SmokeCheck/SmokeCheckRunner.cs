@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
@@ -6,6 +7,7 @@ using HT.Application.Community;
 using HT.Application.Operator;
 using HT.Application.Records;
 using HT.Application.Reports;
+using HT.Application.Suggestions;
 using HT.Domain.Community;
 using HT.Domain.Evaluation;
 using HT.Domain.Goals;
@@ -75,6 +77,9 @@ public sealed class SmokeCheckRunner(Func<HttpClient> createClient, SmokeCheckOp
 
     /// <summary>The Profile's Community tab (slice 9 HP-003), which check 10 reads signed in as <see cref="DemoCommunity.FirstEmail"/>.</summary>
     private const string CommunityTabPath = "/profile?tab=community";
+
+    /// <summary>The Suggestions page (slice 10 HP-005), which check 11 reads signed in as the configured administrator.</summary>
+    private const string SuggestionsPath = "/admin/suggestions";
 
     /// <summary>The title of the goal page's Settings card (<c>GoalSettingsCard.razor</c>), whose text check 9 reads.</summary>
     private const string SettingsTitle = "Settings";
@@ -146,6 +151,21 @@ public sealed class SmokeCheckRunner(Func<HttpClient> createClient, SmokeCheckOp
     /// <summary>The outcome check 9 finds in the Goal history: "Abandoned", that of "Meditation"'s ended attempt 1 (slice 8 FR-031).</summary>
     private static readonly string AbandonedOutcome = ReportText.OutcomeText(Outcome.Abandoned);
 
+    /// <summary>
+    /// How the review card's sender line starts for the sender of the queue's entry with a message, "from Demo Hana · "
+    /// (slice 10 HP-009): <see cref="SuggestionTexts.From"/> without its date, so no text is typed in the tool.
+    /// </summary>
+    private static readonly string ReviewSenderPrefix = FromSenderWithoutDate(ReviewedEntry().Sender, new DateOnly(2026, 12, 3));
+
+    /// <summary>
+    /// Every text <see cref="DateTexts.DayMonth"/> writes, mapped to its month and day, over a leap year so that
+    /// "29 Feb" is one of them: check 11 reads the dates on <c>/admin/suggestions</c> back with it (research R-12).
+    /// </summary>
+    private static readonly FrozenDictionary<string, (int Month, int Day)> DayMonths = Enumerable
+        .Range(0, 366)
+        .Select(offset => new DateOnly(2000, 1, 1).AddDays(offset))
+        .ToFrozenDictionary(date => DateTexts.DayMonth(date), date => (date.Month, date.Day), StringComparer.Ordinal);
+
     /// <summary>The pause between two tries of check 1, shortened to the warm-up time that is left.</summary>
     private static readonly TimeSpan RetryPause = TimeSpan.FromSeconds(5);
 
@@ -187,6 +207,7 @@ public sealed class SmokeCheckRunner(Func<HttpClient> createClient, SmokeCheckOp
         await WriteCheckAsync(lines, await CheckDemoPauseAsync().ConfigureAwait(false)).ConfigureAwait(false);
         await WriteCheckAsync(lines, await CheckDemoGoalChangesAsync().ConfigureAwait(false)).ConfigureAwait(false);
         await WriteCheckAsync(lines, await CheckDemoCommunityAsync().ConfigureAwait(false)).ConfigureAwait(false);
+        await WriteCheckAsync(lines, await CheckDemoSuggestionsAsync().ConfigureAwait(false)).ConfigureAwait(false);
 
         var laterMilliseconds = later?.Milliseconds;
         var laterRequests = later?.Requests ?? 0;
@@ -726,6 +747,281 @@ public sealed class SmokeCheckRunner(Func<HttpClient> createClient, SmokeCheckOp
             : string.Equals(row.Band, CommunityTexts.InsufficientCommunityData, StringComparison.Ordinal);
 
     /// <summary>
+    /// Check 11 (slice 10 HP-009, contracts/host.md "Smoke check 11", research R-12), in three parts: (1) as an anonymous
+    /// visitor, <c>GET /catalog</c> lists the published demo suggestion and neither decided one that was not published;
+    /// (2) each of <see cref="DemoSuggestions.Emails"/> signs in with the demo password and its custom habits show
+    /// <see cref="DemoSuggestions.ExpectedTags"/>; (3) the configured administrator signs in, and <c>GET
+    /// /admin/suggestions</c> holds <see cref="DemoSuggestions.ExpectedQueue"/> in order with dates one day apart, the
+    /// review reached through the link of the entry with a message names its sender and quotes the message, and the Decided
+    /// table holds <see cref="DemoSuggestions.ExpectedDecided"/> in order, each decided one day after it was sent and the
+    /// rows two days apart. The tool does not know the run time, so dates are checked relative to each other. Every
+    /// expected text comes from <c>HT.Application</c>. Every page that can be reached is read; the reason is the first
+    /// failing part's, in contracts/host.md's order, and never names a habit, message, reason or account name.
+    /// </summary>
+    private async Task<string> CheckDemoSuggestionsAsync()
+    {
+        var name = $"demo suggestions {DemoSuggestions.FirstEmail}";
+        return await GuardAsync(name, async () =>
+        {
+            List<NamesPart> parts = [];
+            using (var visitor = _createClient())
+            {
+                var (status, html) = await GetPageAsync(visitor, CatalogPath).ConfigureAwait(false);
+                parts.Add(SuggestionCatalogPart(status, html));
+            }
+
+            parts.Add(await SuggestionTagsPartAsync().ConfigureAwait(false));
+            parts.Add(await SuggestionReviewPartAsync().ConfigureAwait(false));
+            return PartsLine(name, parts);
+        }).ConfigureAwait(false);
+    }
+
+    /// <summary>Part 1 of check 11: the catalog lists the published demo suggestion and no decided one that was not published.</summary>
+    private static NamesPart SuggestionCatalogPart(HttpStatusCode status, string html)
+    {
+        if (status != HttpStatusCode.OK)
+        {
+            return new NamesPart(0, 1, $"GET {CatalogPath} gave {StatusText(status)}");
+        }
+
+        var names = PageReader.ReadHabitNames(html).ToHashSet(StringComparer.Ordinal);
+        var published = DemoSuggestions.ExpectedDecided.Where(d => d.Decision == SuggestionTexts.PublishedInCatalog).Select(d => d.Habit);
+        var unpublished = DemoSuggestions.ExpectedDecided.Where(d => d.Decision != SuggestionTexts.PublishedInCatalog).Select(d => d.Habit);
+        if (!published.All(names.Contains))
+        {
+            return new NamesPart(0, 1, "catalog does not list the published demo suggestion");
+        }
+
+        return unpublished.Any(names.Contains)
+            ? new NamesPart(0, 1, "catalog lists an unpublished demo suggestion")
+            : new NamesPart(1, 1, null);
+    }
+
+    /// <summary>
+    /// Part 2 of check 11: each demo suggester signs in on a new client, and on <c>GET /custom-habits</c> every expected
+    /// (habit, Tag, reason) of <see cref="DemoSuggestions.ExpectedTags"/> is one card's (<see cref="PageReader.ReadSuggestionTags"/>),
+    /// matched ordinally, whatever else the page shows. Every account is read; the first problem is kept.
+    /// </summary>
+    private async Task<NamesPart> SuggestionTagsPartAsync()
+    {
+        string? problem = null;
+        foreach (var email in DemoSuggestions.Emails)
+        {
+            using var client = _createClient();
+            if (!await SignInAsync(client, email, _options.DemoPassword).ConfigureAwait(false))
+            {
+                problem ??= "the sign-in was refused";
+                continue;
+            }
+
+            var (status, html) = await GetPageAsync(client, CustomHabitsPath).ConfigureAwait(false);
+            if (status != HttpStatusCode.OK)
+            {
+                problem ??= $"GET {CustomHabitsPath} gave {StatusText(status)}";
+                continue;
+            }
+
+            var cards = PageReader.ReadSuggestionTags(html);
+            if (!DemoSuggestions.ExpectedTags[email].All(expected => cards.Contains(new SuggestionTag(expected.Habit, expected.Tag, expected.Reason))))
+            {
+                problem ??= "custom habits do not show the expected suggestion states";
+            }
+        }
+
+        return new NamesPart(problem is null ? 1 : 0, 1, problem);
+    }
+
+    /// <summary>
+    /// Part 3 of check 11: the configured administrator signs in on a new client; <c>GET /admin/suggestions</c> gives the
+    /// queue (<see cref="PageReader.ReadSuggestionQueue"/>) and the Decided table (<see cref="PageReader.ReadTableText"/>);
+    /// the review is reached through the link of the queue entry with a message. The first problem is kept, in
+    /// contracts/host.md's order.
+    /// </summary>
+    private async Task<NamesPart> SuggestionReviewPartAsync()
+    {
+        using var client = _createClient();
+        if (!await SignInAsync(client, _options.AdministratorEmail, _options.AdministratorPassword).ConfigureAwait(false))
+        {
+            return new NamesPart(0, 1, "the sign-in was refused");
+        }
+
+        var (status, html) = await GetPageAsync(client, SuggestionsPath).ConfigureAwait(false);
+        if (status != HttpStatusCode.OK)
+        {
+            return new NamesPart(0, 1, $"GET {SuggestionsPath} gave {StatusText(status)}");
+        }
+
+        var queue = QueueRows(PageReader.ReadSuggestionQueue(html));
+        var review = await ReviewProblemAsync(client, queue).ConfigureAwait(false);
+        var history = HistoryRows(PageReader.ReadTableText(html, SuggestionTexts.DecidedTableLabel));
+        var problem = queue is null ? "queue does not hold the demo suggestions"
+            : !DatesStep([.. queue.Select(row => row.Date)], 1) ? "queue dates do not match the demo suggestions"
+            : review
+            ?? (history is null ? "history does not hold the demo decisions"
+                : !HistoryDatesMatch(history) ? "history dates do not match the demo decisions"
+                : null);
+        return new NamesPart(problem is null ? 1 : 0, 1, problem);
+    }
+
+    /// <summary>
+    /// The rows of <see cref="DemoSuggestions.ExpectedQueue"/> on the page, in its order: for each expected habit the first
+    /// row with its name, after the previous one's, with a link on this site and a date part
+    /// <see cref="SuggestionTexts.SuggestedOn"/> wrote; null when one is missing.
+    /// </summary>
+    private static List<(string Href, string Date)>? QueueRows(IReadOnlyList<SuggestionQueueRow> rows)
+    {
+        var prefix = SuggestedWithoutDate(new DateOnly(2026, 12, 3));
+        var found = new List<(string Href, string Date)>();
+        var from = 0;
+        foreach (var expected in DemoSuggestions.ExpectedQueue)
+        {
+            var index = -1;
+            for (var i = from; i < rows.Count; i++)
+            {
+                if (string.Equals(rows[i].Name, expected.Habit, StringComparison.Ordinal))
+                {
+                    index = i;
+                    break;
+                }
+            }
+
+            if (index < 0 || rows[index] is not { Href: { } href, Suggested: { } suggested } || !IsSitePath(href)
+                || !suggested.StartsWith(prefix, StringComparison.Ordinal) || !DayMonths.ContainsKey(suggested[prefix.Length..]))
+            {
+                return null;
+            }
+
+            found.Add((href, suggested[prefix.Length..]));
+            from = index + 1;
+        }
+
+        return found;
+    }
+
+    /// <summary>
+    /// The review of the queue entry with a message, through its link: null when its card "Review suggestion"
+    /// (<see cref="PageReader.ReadCardText"/>) holds the sender line of <see cref="ReviewSenderPrefix"/> and the message;
+    /// otherwise the reason, which names no habit, sender, message or link.
+    /// </summary>
+    private static async Task<string?> ReviewProblemAsync(HttpClient client, List<(string Href, string Date)>? queue)
+    {
+        const string problem = "review does not show the demo sender";
+        var entry = ReviewedEntry();
+        var position = DemoSuggestions.ExpectedQueue.ToList().IndexOf(entry);
+        if (queue is null || entry.Message is not { } message)
+        {
+            return problem;
+        }
+
+        var (status, html) = await GetPageAsync(client, queue[position].Href).ConfigureAwait(false);
+        if (status != HttpStatusCode.OK)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"GET the review page gave {StatusText(status)}");
+        }
+
+        var card = PageReader.ReadCardText(html, SuggestionTexts.ReviewHeading);
+        return card is not null && card.Contains(ReviewSenderPrefix, StringComparison.Ordinal) && card.Contains(message, StringComparison.Ordinal)
+            ? null
+            : problem;
+    }
+
+    /// <summary>
+    /// The Sent and Decided dates of <see cref="DemoSuggestions.ExpectedDecided"/> in the Decided table's text, in its
+    /// order: for each expected habit, its name, then any sender, the Sent date, its decision word, the Decided date and its
+    /// reason (or <see cref="SuggestionTexts.NoReason"/>), after the previous row's; null when one is missing.
+    /// </summary>
+    private static List<(string Sent, string Decided)>? HistoryRows(string? table)
+    {
+        if (table is null)
+        {
+            return null;
+        }
+
+        var found = new List<(string Sent, string Decided)>();
+        var from = 0;
+        foreach (var expected in DemoSuggestions.ExpectedDecided)
+        {
+            var start = table.IndexOf(expected.Habit + " ", from, StringComparison.Ordinal);
+            var word = start < 0 ? -1 : table.IndexOf(" " + expected.Decision + " ", start + expected.Habit.Length, StringComparison.Ordinal);
+            if (word < 0)
+            {
+                return null;
+            }
+
+            var before = table[(start + expected.Habit.Length + 1)..word].Split(' ');
+            var after = table[(word + expected.Decision.Length + 2)..].Split(' ', 3);
+            if (before.Length < 3 || after.Length < 3)
+            {
+                return null;
+            }
+
+            var sent = before[^2] + " " + before[^1];
+            var decided = after[0] + " " + after[1];
+            if (!DayMonths.ContainsKey(sent) || !DayMonths.ContainsKey(decided)
+                || !after[2].StartsWith(expected.Reason ?? SuggestionTexts.NoReason, StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            found.Add((sent, decided));
+            from = word + expected.Decision.Length + 2;
+        }
+
+        return found;
+    }
+
+    /// <summary>Each row decided one day after it was sent, and each row's dates two days after the next row's (FR-030).</summary>
+    private static bool HistoryDatesMatch(List<(string Sent, string Decided)> rows) =>
+        rows.All(row => Follows(row.Sent, row.Decided, 1))
+        && DatesStep([.. Enumerable.Reverse(rows).Select(row => row.Decided)], 2);
+
+    /// <summary>True when each date of <paramref name="dates"/> is <paramref name="days"/> days after the one before it.</summary>
+    private static bool DatesStep(IReadOnlyList<string> dates, int days) =>
+        Enumerable.Range(1, Math.Max(0, dates.Count - 1)).All(i => Follows(dates[i - 1], dates[i], days));
+
+    /// <summary>
+    /// True when <paramref name="later"/> is <paramref name="days"/> days after <paramref name="earlier"/>, both written by
+    /// <see cref="DateTexts.DayMonth"/> without a year: a later date before the earlier one in the year is in the next year
+    /// (a step across New Year), and the year is taken as a leap year or not, whichever fits, as the run's year is unknown.
+    /// </summary>
+    private static bool Follows(string earlier, string later, int days)
+    {
+        var (earlierMonth, earlierDay) = DayMonths[earlier];
+        var (laterMonth, laterDay) = DayMonths[later];
+        // 2000 is a leap year, 2001 is not.
+        for (var year = 2000; year <= 2001; year++)
+        {
+            if (!IsDate(year, earlierMonth, earlierDay))
+            {
+                continue;
+            }
+
+            var first = new DateOnly(year, earlierMonth, earlierDay);
+            var laterYear = (laterMonth, laterDay).CompareTo((earlierMonth, earlierDay)) < 0 ? year + 1 : year;
+            if (IsDate(laterYear, laterMonth, laterDay) && new DateOnly(laterYear, laterMonth, laterDay).DayNumber - first.DayNumber == days)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsDate(int year, int month, int day) => day <= DateTime.DaysInMonth(year, month);
+
+    /// <summary>The queue entry check 11 opens: the one with a message, "Cold shower" from "Demo Hana" (FR-030).</summary>
+    private static (string Habit, string Sender, string? Message) ReviewedEntry() =>
+        DemoSuggestions.ExpectedQueue.First(entry => entry.Message is not null);
+
+    /// <summary>"suggested 3 Dec" without "3 Dec".</summary>
+    private static string SuggestedWithoutDate(DateOnly date) =>
+        SuggestionTexts.SuggestedOn(date)[..^DateTexts.DayMonth(date).Length];
+
+    /// <summary>"from Demo Hana · 3 Dec" without "3 Dec".</summary>
+    private static string FromSenderWithoutDate(string sender, DateOnly date) =>
+        SuggestionTexts.From(sender, date)[..^DateTexts.DayMonth(date).Length];
+
+    /// <summary>
     /// One goal page of check 9: the status of <c>GET /goals</c>, then the page through its link there, then whether it
     /// <paramref name="shows"/> its expected text. The page is named by its position in <see cref="DemoGoalChanges.GoalNames"/> only.
     /// </summary>
@@ -912,7 +1208,7 @@ public sealed class SmokeCheckRunner(Func<HttpClient> createClient, SmokeCheckOp
     /// <summary>
     /// Signs in through the sign-in page as a browser does: <c>GET /sign-in</c>, its antiforgery token and the
     /// <c>sign-in</c> form handler, then <c>POST /sign-in</c>. True when the answer is a redirect that does not go back
-    /// to <c>/sign-in</c>; the client then holds the session cookie. Used by checks 4, 5, 6, 7, 8, 9 and 10.
+    /// to <c>/sign-in</c>; the client then holds the session cookie. Used by checks 4 to 11.
     /// </summary>
     private static async Task<bool> SignInAsync(HttpClient client, string email, string password)
     {

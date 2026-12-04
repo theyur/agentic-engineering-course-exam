@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using HT.Application.Community;
 using HT.Application.Operator;
+using HT.Application.Suggestions;
 using HT.Domain.Community;
 using HT.SmokeCheck;
 using Microsoft.Data.SqlClient;
@@ -11,13 +12,14 @@ namespace HT.UiTests.Host;
 /// HP-017, SC-005 (research R-11): the smoke check in process against a real host on database <c>HT-UI-SMOKE</c>,
 /// reset before each case, with check 2 skipped (no HTTP front end). A freshly seeded host passes every check; a
 /// demo password that fails the password rule (no demo accounts, no seed catalog) fails <c>catalog</c>, every
-/// <c>demo</c> check, <c>demo history</c>, <c>demo report</c>, <c>demo pause</c>, <c>demo goal changes</c> and
-/// <c>demo community</c>; a demo
+/// <c>demo</c> check, <c>demo history</c>, <c>demo report</c>, <c>demo pause</c>, <c>demo goal changes</c>,
+/// <c>demo community</c> and <c>demo suggestions</c>; a demo
 /// account that lost a custom habit or a goal fails that account's check only. The output never contains a password, the
 /// administrator email, a demo custom-habit name, a demo goal name, demo1's account name (slice 4 HP-018), demo4's goal
 /// names, notes and amounts (slice 5 HP-008), demo5's goal names and notes (slice 6 HP-008), demo6's goal names, reasons
 /// and notes (slice 7 HP-011), demo7's goal names, notes, ending notes, outcomes and later target (slice 8 HP-012), or the
-/// demo community accounts' public display names, catalog habits, bands and figures (slice 9 HP-012).
+/// demo community accounts' public display names, catalog habits, bands and figures (slice 9 HP-012), or the demo
+/// suggestions' habit names, messages, reason, senders and state words (slice 10 HP-009, HP-013).
 /// </summary>
 [Collection(DerivedDatabaseHostCollection.Name)]
 public sealed partial class SmokeCheckHostTests
@@ -43,7 +45,7 @@ public sealed partial class SmokeCheckHostTests
                 "home", "https-redirect", "catalog", "administrator", .. DemoDataService.DemoEmails.Select(e => "demo " + e),
                 "demo history " + DemoHistoryService.DemoEmail, "demo report " + DemoReportService.DemoEmail,
                 "demo pause " + DemoPauseService.DemoEmail, "demo goal changes " + DemoGoalChangeService.DemoEmail,
-                "demo community " + DemoCommunity.FirstEmail,
+                "demo community " + DemoCommunity.FirstEmail, "demo suggestions " + DemoSuggestions.FirstEmail,
             ],
             result.CheckLines.Select(CheckName));
 
@@ -70,6 +72,10 @@ public sealed partial class SmokeCheckHostTests
         // Slice 9 HP-012: one demo participant in each band and the rows of Yoga, Reading and Walking on the Community page,
         // and demo8's band on the Profile's Community tab.
         Assert.Equal("PASS demo community demo8@example.com (8 of 8)", Line(result, "demo community " + DemoCommunity.FirstEmail));
+
+        // Slice 10 HP-009: the published demo suggestion in the catalog, the suggestion states of demo16 to demo18, and the
+        // queue, the review of "Cold shower" and the Decided history on /admin/suggestions.
+        Assert.Equal("PASS demo suggestions demo16@example.com (3 of 3)", Line(result, "demo suggestions " + DemoSuggestions.FirstEmail));
         Assert.Matches(LaterTiming(), result.TimingLine);
         Assert.True(result.LaterRequests >= 1);
     }
@@ -105,6 +111,11 @@ public sealed partial class SmokeCheckHostTests
         Assert.Equal(
             "FAIL demo community demo8@example.com: 0 of 4 band names on the Community page shown",
             Line(result, "demo community " + DemoCommunity.FirstEmail));
+
+        // Slice 10 HP-009: no demo suggestion was published, so the catalog, which is read first, does not list it.
+        Assert.Equal(
+            "FAIL demo suggestions demo16@example.com: catalog does not list the published demo suggestion",
+            Line(result, "demo suggestions " + DemoSuggestions.FirstEmail));
         Assert.EndsWith(", later n/a", result.TimingLine, StringComparison.Ordinal);
     }
 
@@ -207,6 +218,18 @@ public sealed partial class SmokeCheckHostTests
             CommunityTexts.FewerThanFive,
             "contributors",
             CommunityTexts.YourBandNow,
+
+            // Slice 10 HP-009, HP-013: the demo suggestions' habit names, messages, reason and senders, the demo suggester
+            // accounts other than the check's own, and the state words check 11 finds.
+            .. DemoSuggestions.For(new DateTimeOffset(2026, 12, 4, 8, 0, 0, TimeSpan.Zero)).SelectMany(a => a.Habits).Select(h => h.Habit.Name.Value),
+            .. DemoSuggestions.ExpectedQueue.Select(q => q.Message).OfType<string>(),
+            .. DemoSuggestions.ExpectedDecided.Select(d => d.Reason).OfType<string>(),
+            .. DemoSuggestions.ExpectedQueue.Select(q => q.Sender),
+            .. DemoSuggestions.Emails.Skip(1),
+            SuggestionTexts.Suggested,
+            SuggestionTexts.PublishedInCatalog,
+            SuggestionTexts.Accepted,
+            SuggestionTexts.NotAccepted,
         ];
         Assert.All(forbidden, value => Assert.DoesNotContain(value, text, StringComparison.OrdinalIgnoreCase));
         return (result, text);

@@ -5,10 +5,13 @@
 @using HT.Application.Community
 @using HT.Application.Habits
 @using HT.Application.Reports
+@using HT.Application.Suggestions
 @using HT.Domain.Accounts
+@using HT.Domain.Suggestions
 @using HT.Ui.Account
 @using HT.Ui.Components.Account
 @using HT.Ui.Components.Community
+@using HT.Ui.Components.Suggestions
 @using Microsoft.AspNetCore.Authorization
 @inject ActingUserAccessor ActingUsers
 @inject ProfileService Profiles
@@ -36,7 +39,10 @@
    Goal history · Custom habits. It reads the participation (CommunityService.GetParticipationAsync) only when that tab
    is shown: the left card is ParticipationForm, the right card "What others can see" its three lines, then "Your band
    now" with the band in a .ht-num element, or "Your band now" with the view's whole "Not in a band yet: …" sentence,
-   or "You do not take part." alone while off. An administrator's Profile ignores ?tab=community. *@
+   or "You do not take part." alone while off. An administrator's Profile ignores ?tab=community. Slice 10 (HP-001;
+   PageProfile.md "Slice 10 state"): each Custom habits row shows the suggestion Tag after "Private", the reason under
+   "Not accepted" as a second .ht-row__meta line, and, but while "Suggested", the ghost link "Suggest for catalog" to
+   /custom-habits/{id}?suggest=1, since the page stays static. *@
 <PageTitle>Profile · Habit Tracker</PageTitle>
 
 @if (_profile is { } profile)
@@ -69,7 +75,7 @@
                         <span class="ht-spacer"></span>
                         <HtButton Variant="HtButton.ButtonVariant.Secondary" Small="true" Href="/custom-habits/new">+ Create custom habit</HtButton>
                     </div>
-                    <p class="ht-card__sub">Private habits for your own goals. Only you can see them.</p>
+                    <p class="ht-card__sub">Private habits for your own goals. Only you can see them, unless you suggest one for the catalog.</p>
                     @foreach (var habit in habits)
                     {
                         <div class="ht-row">
@@ -77,9 +83,16 @@
                             <div class="ht-row__main">
                                 <div class="ht-row__name">@habit.Name</div>
                                 <div class="ht-row__meta">@habit.Category · @habit.Intent</div>
+                                <SuggestionStateTag Status="habit.Suggestion" Part="SuggestionStateTag.SuggestionStatePart.Reason"
+                                                    Place="SuggestionStateTag.SuggestionReasonPlace.Row" />
                             </div>
-                            <Tag Text="Private" Strong="true" />
+                            <Tag Text="Private" Strong="true" /><SuggestionStateTag Status="habit.Suggestion" />
                             <a class="ht-btn ht-btn--ghost ht-btn--sm" href="@($"/custom-habits/{habit.Id.Value}")" aria-label="@($"Edit {habit.Name}")">Edit</a>
+                            @if (habit.Suggestion?.Kind != HabitSuggestionStatusKind.Suggested)
+                            {
+                                <a class="ht-btn ht-btn--ghost ht-btn--sm" href="@($"/custom-habits/{habit.Id.Value}?suggest=1")"
+                                   aria-label="@SuggestionTexts.SuggestActionName(habit.Name)">@SuggestionTexts.SuggestAction</a>
+                            }
                         </div>
                     }
                 </section>

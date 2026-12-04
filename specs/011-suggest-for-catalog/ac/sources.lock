@@ -1,0 +1,11 @@
+{
+  "group": "sources",
+  "feature": "specs/011-suggest-for-catalog",
+  "files": {
+    "specs/011-suggest-for-catalog/acceptance.md": "9c9c16570ad663195d9ba6ebf19c2da9b4072a2d9338149d840eaeb4470a4214"
+  },
+  "spec": {
+    "path": "specs/011-suggest-for-catalog/spec.md",
+    "sha256": "b4545e151597775676f917008230d6346744373e88a2ee8708472a668f44e7bc"
+  }
+}

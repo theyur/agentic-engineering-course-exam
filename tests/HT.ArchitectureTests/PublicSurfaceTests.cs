@@ -37,6 +37,9 @@ public sealed class PublicSurfaceTests
     /// views and results of <c>HT.Application.Goals</c> and <c>HT.Application.Reports</c> and the demo goal-change types
     /// of <c>HT.Application.Operator</c> (research R-09). The community types of <c>HT.Domain.Community</c> join them with
     /// specs/010-community (research R-10), with the community port and its facts, the texts, the views and the results of <c>HT.Application.Community</c>.
+    /// The habit suggestion types of <c>HT.Domain.Suggestions</c> join them with specs/011-suggest-for-catalog (research R-10),
+    /// with the habit suggestion port, its contract types, the texts, the views, the results and the use cases
+    /// <c>HabitSuggestionService</c> and <c>SuggestionReviewService</c> of <c>HT.Application.Suggestions</c> and the owner's <c>HabitSuggestionStatusView</c> on <c>CustomHabitView</c> of <c>HT.Application.Habits</c>.
     /// </summary>
     [Theory]
     [InlineData("HT.Domain.Records", "RecordValue")]
@@ -166,6 +169,51 @@ public sealed class PublicSurfaceTests
     [InlineData("HT.Application.Operator", "DemoCommunityLoadingOutcome")]
     [InlineData("HT.Application.Operator", "DemoCommunityAccountResult")]
     [InlineData("HT.Application.Operator", "DemoCommunityAccountOutcome")]
+    [InlineData("HT.Domain.Suggestions", "HabitSuggestionId")]
+    [InlineData("HT.Domain.Suggestions", "SuggestionMessage")]
+    [InlineData("HT.Domain.Suggestions", "RejectReason")]
+    [InlineData("HT.Domain.Suggestions", "HabitSuggestionDecision")]
+    [InlineData("HT.Domain.Suggestions", "HabitSuggestionState")]
+    [InlineData("HT.Domain.Suggestions", "HabitSuggestionStatusKind")]
+    [InlineData("HT.Domain.Suggestions", "HabitSuggestionFact")]
+    [InlineData("HT.Domain.Suggestions", "HabitSuggestionStatus")]
+    [InlineData("HT.Application.Suggestions", "IHabitSuggestionStore")]
+    [InlineData("HT.Application.Suggestions", "HabitSuggestionRecord")]
+    [InlineData("HT.Application.Suggestions", "SuggestWriteOutcome")]
+    [InlineData("HT.Application.Suggestions", "DecideOutcome")]
+    [InlineData("HT.Application.Suggestions", "DecideResult")]
+    [InlineData("HT.Application.Suggestions", "SuggestionDecisionCommand")]
+    [InlineData("HT.Application.Suggestions", "SuggestionTexts")]
+    [InlineData("HT.Application.Suggestions", "SuggestionQueueEntry")]
+    [InlineData("HT.Application.Suggestions", "WaitingSuggestion")]
+    [InlineData("HT.Application.Suggestions", "DecidedSuggestion")]
+    [InlineData("HT.Application.Suggestions", "SuggestResult")]
+    [InlineData("HT.Application.Suggestions", "SuggestOutcome")]
+    [InlineData("HT.Application.Suggestions", "SuggestionQueueResult")]
+    [InlineData("HT.Application.Suggestions", "SuggestionQueueOutcome")]
+    [InlineData("HT.Application.Suggestions", "WaitingSuggestionResult")]
+    [InlineData("HT.Application.Suggestions", "WaitingSuggestionOutcome")]
+    [InlineData("HT.Application.Suggestions", "SuggestionDecisionResult")]
+    [InlineData("HT.Application.Suggestions", "SuggestionDecisionOutcome")]
+    [InlineData("HT.Application.Suggestions", "SuggestionRejectResult")]
+    [InlineData("HT.Application.Suggestions", "SuggestionRejectOutcome")]
+    [InlineData("HT.Application.Suggestions", "SuggestionHistoryResult")]
+    [InlineData("HT.Application.Suggestions", "SuggestionHistoryOutcome")]
+    [InlineData("HT.Application.Suggestions", "HabitSuggestionService")]
+    [InlineData("HT.Application.Suggestions", "SuggestionReviewService")]
+    [InlineData("HT.Application.Habits", "HabitSuggestionStatusView")]
+    [InlineData("HT.Application.Habits", "CustomHabitView")]
+    [InlineData("HT.Application.Operator", "DemoSuggestions")]
+    [InlineData("HT.Application.Operator", "DemoSuggesterAccount")]
+    [InlineData("HT.Application.Operator", "DemoSuggestedHabit")]
+    [InlineData("HT.Application.Operator", "DemoSuggestion")]
+    [InlineData("HT.Application.Operator", "IDemoSuggestionStore")]
+    [InlineData("HT.Application.Operator", "CreateDemoSuggesterOutcome")]
+    [InlineData("HT.Application.Operator", "DemoSuggestionService")]
+    [InlineData("HT.Application.Operator", "DemoSuggestionLoadingResult")]
+    [InlineData("HT.Application.Operator", "DemoSuggestionLoadingOutcome")]
+    [InlineData("HT.Application.Operator", "DemoSuggestionAccountResult")]
+    [InlineData("HT.Application.Operator", "DemoSuggestionAccountOutcome")]
     public void TheNewRecordingTypesHaveNoNodaTimeTypeInTheirSignatures(string ns, string typeName)
     {
         var types = new[] { ArchitectureModel.Domain, ArchitectureModel.Application }

@@ -515,3 +515,7 @@ input.ht-toggle:focus-visible { outline:2px solid var(--accent); outline-offset:
 /* the form variant's row: its visible label and help on the left, the switch on the right */
 .ht-toggle-field { display:flex; align-items:flex-start; gap:var(--space-3); }
 .ht-toggle-field__text { flex:1; display:flex; flex-direction:column; gap:var(--space-1); }
+
+/* ---------- slice 10: suggest for catalog ---------- */
+/* a select row that is a link (PageAdminSuggestions' queue: each waiting suggestion opens with ?suggestion={id}): the ink colour and no underline of the button rows */
+a.ht-select-row { color:var(--ink); text-decoration:none; }

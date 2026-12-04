@@ -5,6 +5,7 @@ using HT.Application.Goals;
 using HT.Application.Habits;
 using HT.Application.Operator;
 using HT.Application.Records;
+using HT.Application.Suggestions;
 using Xunit;
 
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
@@ -138,6 +139,15 @@ public sealed class UiDependencyTests
     }
 
     [Fact]
+    public void NoUiTypeMayDependOnTheDemoSuggestionStorePort()
+    {
+        Types().That().ResideInAssembly(ArchitectureModel.Ui)
+            .Should().NotDependOnAny(Types(true).That().Are(typeof(IDemoSuggestionStore)))
+            .Because("the port writes private demo custom habits, habit suggestions and catalog habits without an acting user; the host reaches it only through DemoSuggestionService (ADR 0010, ADR 0013, ADR 0032, slice 10 research R-09)")
+            .Check(ArchitectureModel.Architecture);
+    }
+
+    [Fact]
     public void NoUiTypeMayDependOnTheCommunityStorePort()
     {
         Types().That().ResideInAssembly(ArchitectureModel.Ui)
@@ -147,12 +157,21 @@ public sealed class UiDependencyTests
     }
 
     [Fact]
+    public void NoUiTypeMayDependOnTheHabitSuggestionStorePort()
+    {
+        Types().That().ResideInAssembly(ArchitectureModel.Ui)
+            .Should().NotDependOnAny(Types(true).That().Are(typeof(IHabitSuggestionStore)))
+            .Because("the port's review members read and decide the suggestions of every sender without an acting user, ADR 0031's named exception; the host reaches suggestions only through HabitSuggestionService and SuggestionReviewService, which check the acting user first (ADR 0010, ADR 0031, specs/011 research R-04)")
+            .Check(ArchitectureModel.Architecture);
+    }
+
+    [Fact]
     public void OnlyTheHostsOperatorTypesMayDependOnTheOperatorServices()
     {
         Types().That().ResideInAssembly(ArchitectureModel.Ui)
             .And().DoNotResideInNamespaceMatching(@"^HT\.Ui\.Operator(\..*)?$")
-            .Should().NotDependOnAny(Types(true).That().Are(typeof(OperatorService), typeof(DemoDataService), typeof(DemoHistoryService), typeof(DemoReportService), typeof(DemoPauseService), typeof(DemoGoalChangeService), typeof(DemoCommunityService)))
-            .Because("no page offers administrator creation, demo loading, demo history loading, demo report loading, demo pause loading, demo goal-change loading or demo community loading; only the startup tasks run them (FR-014, FR-016, research R-13, slice 5 research R-13, slice 6 research R-14, slice 7 research R-08, slice 8 research R-09, slice 9 research R-07)")
+            .Should().NotDependOnAny(Types(true).That().Are(typeof(OperatorService), typeof(DemoDataService), typeof(DemoHistoryService), typeof(DemoReportService), typeof(DemoPauseService), typeof(DemoGoalChangeService), typeof(DemoCommunityService), typeof(DemoSuggestionService)))
+            .Because("no page offers administrator creation, demo loading, demo history loading, demo report loading, demo pause loading, demo goal-change loading, demo community loading or demo suggestion loading; only the startup tasks run them (FR-014, FR-016, research R-13, slice 5 research R-13, slice 6 research R-14, slice 7 research R-08, slice 8 research R-09, slice 9 research R-07, slice 10 research R-09)")
             .Check(ArchitectureModel.Architecture);
     }
 }

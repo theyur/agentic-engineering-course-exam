@@ -133,7 +133,7 @@ public sealed class RegisterFormTests : BunitContext
         Assert.Equal("Name (optional)", fields[0].QuerySelector(".ht-field__label")!.TextContent.Trim());
         Assert.Equal("(optional)", fields[0].QuerySelector(".ht-field__label .ht-muted")!.TextContent);
         Assert.Equal("name", cut.Find("#register-name").GetAttribute("autocomplete"));
-        Assert.Equal("Only you can see it. Home uses it to greet you.", cut.Find("#register-name-help").TextContent);
+        Assert.Equal("Home uses it to greet you. Administrators see it only on habits you suggest for the catalog.", cut.Find("#register-name-help").TextContent);
         Assert.Equal("register-name-help", cut.Find("#register-name").GetAttribute("aria-describedby"));
     }
 

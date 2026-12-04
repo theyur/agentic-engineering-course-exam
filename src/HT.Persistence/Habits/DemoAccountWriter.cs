@@ -4,9 +4,11 @@ using HT.Domain.Accounts;
 using HT.Domain.Community;
 using HT.Domain.Goals;
 using HT.Domain.Habits;
+using HT.Domain.Suggestions;
 using HT.Persistence.Goals;
 using HT.Persistence.Identity;
 using HT.Persistence.Records;
+using HT.Persistence.Suggestions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -19,8 +21,10 @@ namespace HT.Persistence.Habits;
 /// FR-031, research R-08), which also writes each goal's excusals and pauses after its records and notes, and by
 /// <see cref="DemoGoalChangeStore"/> (slice 8 FR-031, research R-09), which writes each goal's attempts with their endings
 /// and per-attempt versions in place of version 1 and attempt 1, and by <see cref="DemoCommunityStore"/> (slice 9 FR-031,
-/// research R-07), which also checks and writes the account's public display name and participation, so the ports write
-/// in exactly the same way (ADR 0013, ADR 0021, ADR 0023, ADR 0026, ADR 0029). Each of its members is one transaction on the scoped context,
+/// research R-07), which also checks and writes the account's public display name and participation, and by
+/// <see cref="DemoSuggestionStore"/> (slice 10 FR-030, research R-09), which writes custom habits, catalog habits and habit
+/// suggestions in place of goals (<see cref="CreateSuggesterAsync"/>), so the ports write in exactly the same way
+/// (ADR 0013, ADR 0021, ADR 0023, ADR 0026, ADR 0029, ADR 0032). Each of its members is one transaction on the scoped context,
 /// which Identity's user manager uses too: the demo account is inserted with its profile, then each goal whose catalog
 /// habit, looked up by name key under the key-range locks of goal creation, is in one of the goal's accepted states,
 /// with settings version 1 in the profile's zone and attempt 1 from its start date, its records in list order (one
@@ -134,6 +138,190 @@ internal sealed class DemoAccountWriter
             static goal => (goal.Goal.CatalogHabitName, goal.Goal.AcceptedStates),
             (owner, habit, goal, ct) => WriteGoalAsync(owner, habit, goal, profile, ct),
             cancellationToken);
+
+    /// <summary>
+    /// Slice 10 (FR-030, research R-09): the demo suggester account in one transaction: the user with the profile's name
+    /// and zone; its custom habits through <see cref="CustomHabitStore.InsertAsync"/>, in list order; for each Published or
+    /// SavedAsDraft suggestion, its catalog habit's name key checked under UPDLOCK, HOLDLOCK until the end of the
+    /// transaction (held by a catalog habit in any state gives <see cref="CreateDemoSuggesterOutcome.CatalogHabitNameTaken"/>,
+    /// with everything rolled back), then the catalog habit through <see cref="CatalogHabitStore.InsertAsync"/>, Published
+    /// or Draft, with the custom habit's fields and no suggested starting goal (a violation of the name key's index also
+    /// gives <see cref="CreateDemoSuggesterOutcome.CatalogHabitNameTaken"/>); then the suggestion rows, written directly
+    /// with their given states, instants, messages and reason, their <c>SentOrder</c> and <c>DecidedOrder</c> taken from
+    /// the <c>HabitSuggestionOrder</c> sequence in the order of their instants. An email that already has an account gives
+    /// <see cref="CreateDemoSuggesterOutcome.EmailTaken"/> with nothing written. Any other fault rolls everything back, and
+    /// its exception names the SQL error number only, with no inner exception, so no habit, message, reason or name
+    /// reaches a log (HP-013). The other members are not changed by it.
+    /// </summary>
+    public async Task<CreateDemoSuggesterOutcome> CreateSuggesterAsync(
+        Email email,
+        string password,
+        DemoAccountProfile profile,
+        IReadOnlyList<DemoSuggestedHabit> habits,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(password);
+        ArgumentNullException.ThrowIfNull(profile);
+        ArgumentNullException.ThrowIfNull(habits);
+        _db.ChangeTracker.Clear();
+        try
+        {
+            // Disposed without a commit, the transaction rolls back: the account, its habits and suggestions, or nothing.
+            await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            var (created, refusal) = await CreateUserAsync(email, password, profile, null).ConfigureAwait(false);
+            if (created is not { } owner)
+            {
+                return refusal == CreateDemoCommunityAccountOutcome.EmailTaken
+                    ? CreateDemoSuggesterOutcome.EmailTaken
+                    : throw new InvalidOperationException(_failure + ": a demo account with no public display name was refused for one.");
+            }
+
+            // Identity's user manager tracks the new user; the rows below must not write it again.
+            _db.ChangeTracker.Clear();
+
+            var customHabitIds = new List<Guid>(habits.Count);
+            foreach (var habit in habits)
+            {
+                ArgumentNullException.ThrowIfNull(habit);
+                var id = Guid.NewGuid();
+                if (await CustomHabitStore.InsertAsync(_db, id, owner, habit.Habit, cancellationToken).ConfigureAwait(false) != 1)
+                {
+                    throw new InvalidOperationException(_failure + ": a demo custom habit could not be written.");
+                }
+
+                customHabitIds.Add(id);
+            }
+
+            foreach (var habit in habits)
+            {
+                if (CatalogStateOf(habit.Suggestion.Decision) is { } state
+                    && !await TryInsertCatalogHabitAsync(habit.Habit, state, cancellationToken).ConfigureAwait(false))
+                {
+                    return CreateDemoSuggesterOutcome.CatalogHabitNameTaken;
+                }
+            }
+
+            await WriteSuggestionsAsync(owner, habits, customHabitIds, cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return CreateDemoSuggesterOutcome.Created;
+        }
+        finally
+        {
+            _db.ChangeTracker.Clear();
+        }
+    }
+
+    /// <summary>The catalog habit state a decision creates: Published or Draft; none for a waiting or rejected suggestion.</summary>
+    private static CatalogHabitState? CatalogStateOf(HabitSuggestionDecision? decision) => decision switch
+    {
+        HabitSuggestionDecision.Published => CatalogHabitState.Published,
+        HabitSuggestionDecision.SavedAsDraft => CatalogHabitState.Draft,
+        _ => null,
+    };
+
+    /// <summary>
+    /// Slice 10: the name key of <paramref name="definition"/> checked under UPDLOCK, HOLDLOCK on the catalog's unique name
+    /// key index until the end of the transaction, then the catalog habit in <paramref name="state"/> with no suggested
+    /// starting goal. False, with nothing of it written, when any catalog habit holds the key, or when the index is
+    /// violated at the insert; only the count is read.
+    /// </summary>
+    private async Task<bool> TryInsertCatalogHabitAsync(HabitDefinition definition, CatalogHabitState state, CancellationToken cancellationToken)
+    {
+        var key = definition.Name.Key;
+        var counts = await WriteAsync(() => _db.Database.SqlQuery<int>(
+                    $"SELECT COUNT(*) AS [Value] FROM [CatalogHabits] WITH (UPDLOCK, HOLDLOCK) WHERE [NameKey] = {key}")
+                .ToListAsync(cancellationToken))
+            .ConfigureAwait(false);
+        if (counts is not [0])
+        {
+            return false;
+        }
+
+        await CatalogHabitStore.InsertAsync(_db, new HabitId(Guid.NewGuid()), definition, SuggestedStartingGoals.None, state, cancellationToken)
+            .ConfigureAwait(false);
+        try
+        {
+            return await WriteAsync(async () =>
+                {
+                    try
+                    {
+                        await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                        return true;
+                    }
+                    catch (DbUpdateException exception)
+                        when (exception.InnerException is SqlException sql && HabitMapping.IsUniqueIndexViolation(sql, HtDbContext.CatalogHabitNameKeyIndex))
+                    {
+                        return false;
+                    }
+                })
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            _db.ChangeTracker.Clear();
+        }
+    }
+
+    /// <summary>
+    /// Slice 10: the suggestion rows of <paramref name="habits"/>, each for its custom habit of
+    /// <paramref name="customHabitIds"/>. Every sending and every decision takes the next value of the
+    /// <c>HabitSuggestionOrder</c> sequence in the order of its instant, a sending before a decision at the same instant,
+    /// and list order among equal ones, so the stored orders follow the dates as the store's own writes do.
+    /// </summary>
+    private async Task WriteSuggestionsAsync(
+        AccountId owner, IReadOnlyList<DemoSuggestedHabit> habits, List<Guid> customHabitIds, CancellationToken cancellationToken)
+    {
+        var events = habits
+            .SelectMany((habit, index) => habit.Suggestion.DecidedAt is { } decidedAt
+                ? new[] { (At: habit.Suggestion.SentAt, Index: index, IsDecision: false), (At: decidedAt, Index: index, IsDecision: true) }
+                : [(At: habit.Suggestion.SentAt, Index: index, IsDecision: false)])
+            .OrderBy(e => e.At)
+            .ThenBy(e => e.IsDecision)
+            .ThenBy(e => e.Index)
+            .ToList();
+        var sentOrders = new long[habits.Count];
+        var decidedOrders = new long?[habits.Count];
+        foreach (var (_, index, isDecision) in events)
+        {
+            var next = await WriteAsync(() => _db.Database.SqlQuery<long>(
+                        $"SELECT NEXT VALUE FOR [HabitSuggestionOrder] AS [Value]")
+                    .ToListAsync(cancellationToken))
+                .ConfigureAwait(false);
+            if (isDecision)
+            {
+                decidedOrders[index] = next[0];
+            }
+            else
+            {
+                sentOrders[index] = next[0];
+            }
+        }
+
+        for (var index = 0; index < habits.Count; index++)
+        {
+            var definition = habits[index].Habit;
+            var suggestion = habits[index].Suggestion;
+            var id = Guid.NewGuid();
+            var customHabitId = customHabitIds[index];
+            var category = definition.Category.ToString();
+            var intent = definition.Intent.ToString();
+            var state = suggestion.Decision is { } decision ? HabitSuggestionMapping.StateText(decision) : nameof(HabitSuggestionState.Waiting);
+            var message = suggestion.Message?.Value;
+            var reason = suggestion.Reason?.Value;
+            var sentOrder = sentOrders[index];
+            var decidedOrder = decidedOrders[index];
+            await WriteAsync(() => _db.Database.ExecuteSqlInterpolatedAsync(
+                    $"""
+                    INSERT INTO [HabitSuggestions] ([Id], [OwnerId], [CustomHabitId], [Name], [Description], [Category], [Intent], [Icon],
+                        [Message], [SentAt], [SentOrder], [State], [DecidedAt], [DecidedOrder], [Reason])
+                    VALUES ({id}, {owner.Value}, {customHabitId}, {definition.Name.Value}, {definition.Description}, {category}, {intent},
+                        {definition.Icon.Name}, {message}, {suggestion.SentAt}, {sentOrder}, {state}, {suggestion.DecidedAt},
+                        {decidedOrder}, {reason})
+                    """,
+                    cancellationToken))
+                .ConfigureAwait(false);
+        }
+    }
 
     /// <summary>
     /// The entries of slices 5 to 8, which never set a public display name: the one transaction with no name, so no

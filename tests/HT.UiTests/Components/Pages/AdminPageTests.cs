@@ -79,10 +79,14 @@ public sealed class AdminPageTests : BunitContext
     [Fact]
     public void US3_AS20_the_Admin_page_follows_the_slice_2_preview()
     {
+        // Slice 10 (HP-004, a change on purpose): the Admin Tabs under the Notice, and "+ New catalog habit" on the
+        // Catalog tab's search row instead of the page head.
+        this.AddSuggestions().SeedWaiting(new AccountId(Guid.NewGuid()), null, Definition("Cold plunge"), new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero));
         var cut = Render<Admin>();
 
         Assert.Equal("Administration", cut.Find("h1").TextContent);
-        var create = cut.Find(".ht-page-head a.ht-btn");
+        Assert.Empty(cut.FindAll(".ht-page-head a"));
+        var create = cut.Find(".ht-results-bar a.ht-btn");
         Assert.Equal("+ New catalog habit", create.TextContent);
         Assert.Equal("/admin/catalog/new", create.GetAttribute("href"));
         Assert.Equal("Privacy: admins manage public content and accounts. Private goals, records, notes and personal reports are not available here.",
@@ -90,9 +94,12 @@ public sealed class AdminPageTests : BunitContext
         Assert.Equal("Search catalog", cut.Find("input[type=search]").GetAttribute("aria-label"));
         Assert.Contains("Showing 3 of 3", cut.Find(".ht-results-bar").TextContent, StringComparison.Ordinal);
         Assert.Equal(["Habit", "Category", "Intent", "Status", ""], cut.FindAll("th").Select(th => th.TextContent));
-        Assert.Empty(cut.FindAll(".ht-tabs"));
+        Assert.Equal("Administration sections", cut.Find("nav.ht-tabs").GetAttribute("aria-label"));
+        Assert.Equal(
+            [("Catalog3", "/admin", "page"), ("Suggestions1", "/admin/suggestions", null)],
+            cut.FindAll("nav.ht-tabs a.ht-tab").Select(a => (a.TextContent, a.GetAttribute("href"), a.GetAttribute("aria-current"))));
+        Assert.Equal(["3", "1"], cut.FindAll("nav.ht-tabs .ht-count").Select(c => c.TextContent));
         Assert.DoesNotContain("Updated", cut.Markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("Suggestions", cut.Markup, StringComparison.Ordinal);
 
         var rows = cut.FindAll("tbody tr");
         Assert.Equal(["Cold shower", "Reading", "Sugar"], rows.Select(r => r.QuerySelector("td b")!.TextContent));

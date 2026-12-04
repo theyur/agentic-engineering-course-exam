@@ -3,8 +3,10 @@
 @rendermode InteractiveServer
 @using HT.Application.Habits
 @using HT.Domain.Accounts
+@using HT.Domain.Habits
 @using HT.Ui.Account
 @using HT.Ui.Components.Habits
+@using HT.Ui.Components.Suggestions
 @using HT.Ui.Habits
 @using Microsoft.AspNetCore.Authorization
 @inject UseCaseScope UseCases
@@ -13,7 +15,11 @@
 @* design/pages/PageCatalogSignedIn, slice 2, the "My custom habits" tab (HP-002, US4-AS12, US4-AS15): the
    Catalog page head without the search, the Tabs, "+ Create custom habit", and the user's custom habits as
    cards with the "Private" Tag and "Edit", or an EmptyState. An administrator gets the Not found page; the use
-   case refuses on its own (FR-025). Every use case runs in its own scope. *@
+   case refuses on its own (FR-025). Every use case runs in its own scope. Slice 10 (HP-001, SC-001;
+   PageCatalogSignedIn.md "Slice 10 state"): each card shows its suggestion state and, but while "Suggested",
+   "Suggest for catalog", which opens the SuggestDialog for that habit. After "Send suggestion" the list is read
+   again, the dialog closes and the focus goes to that habit's new Tag; Esc, × and Cancel give it back to the
+   action. *@
 <PageTitle>My custom habits · Habit Tracker</PageTitle>
 
 @if (_habits is { } habits)
@@ -37,24 +43,32 @@
             <div class="ht-grid-cards">
                 @foreach (var habit in habits)
                 {
-                    <HabitCard Icon="@habit.Icon" Name="@habit.Name" Category="@habit.Category.ToString()"
+                    <HabitCard @key="habit.Id" @ref="_cards[habit.Id]" Icon="@habit.Icon" Name="@habit.Name" Category="@habit.Category.ToString()"
                                Intent="@habit.Intent.ToString()" Description="@habit.Description"
-                               Variant="HabitCard.HabitCardVariant.CustomHabit" Href="@($"/custom-habits/{habit.Id.Value}")" />
+                               Variant="HabitCard.HabitCardVariant.CustomHabit" Href="@($"/custom-habits/{habit.Id.Value}")"
+                               Suggestion="habit.Suggestion" OnSuggest="() => OpenSuggest(habit)" />
                 }
             </div>
         }
+        <SuggestDialog Open="@(_suggesting is not null)" OnClose="CloseSuggest" FocusOnClose="FocusAfterSuggestAsync"
+                       HabitId="@(_suggesting?.Id ?? default)" HabitName="@(_suggesting?.Name ?? string.Empty)"
+                       ActingUser="_actingUser" OnSent="SentAsync" />
     </div>
 }
 
 @code {
+    private readonly Dictionary<HabitId, HabitCard> _cards = [];
+    private ActingUser _actingUser = ActingUser.Anonymous;
     private IReadOnlyList<CustomHabitView>? _habits;
     private int _publicCount;
+    private CustomHabitView? _suggesting;
+    private HabitId? _focusHabit;
+    private bool _sent;
 
     protected override async Task OnInitializedAsync()
     {
-        var actingUser = await ActingUsers.GetAsync();
-        var list = await UseCases.RunAsync<CustomHabitService, CustomHabitListResult>(
-            (service, token) => service.ListAsync(actingUser, token), CancellationToken.None);
+        _actingUser = await ActingUsers.GetAsync();
+        var list = await ListAsync();
         if (list.Outcome != CustomHabitListOutcome.Found)
         {
             Navigation.NotFound();
@@ -65,5 +79,50 @@
             (service, token) => service.BrowseAsync(new CatalogFilter(), token), CancellationToken.None);
         _publicCount = catalog.Count;
         _habits = list.Habits;
+    }
+
+    private Task<CustomHabitListResult> ListAsync()
+    {
+        var actingUser = _actingUser;
+        return UseCases.RunAsync<CustomHabitService, CustomHabitListResult>(
+            (service, token) => service.ListAsync(actingUser, token), CancellationToken.None);
+    }
+
+    private void OpenSuggest(CustomHabitView habit)
+    {
+        _suggesting = habit;
+        _focusHabit = habit.Id;
+        _sent = false;
+    }
+
+    private void CloseSuggest() => _suggesting = null;
+
+    /// <summary>"Sent": the list is read again (the card now shows "Suggested"), then the dialog closes.</summary>
+    private async Task SentAsync()
+    {
+        var list = await ListAsync();
+        if (list.Outcome != CustomHabitListOutcome.Found)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        _habits = list.Habits;
+        _sent = true;
+        _suggesting = null;
+    }
+
+    /// <summary>
+    /// After "Sent" the focus goes to the habit's new Tag (its "Suggest for catalog" is gone); otherwise back to the
+    /// action that opened the dialog.
+    /// </summary>
+    private ValueTask FocusAfterSuggestAsync()
+    {
+        if (_focusHabit is not { } id || !_cards.TryGetValue(id, out var card))
+        {
+            return ValueTask.CompletedTask;
+        }
+
+        return _sent ? card.FocusSuggestionTagAsync() : card.FocusSuggestActionAsync();
     }
 }

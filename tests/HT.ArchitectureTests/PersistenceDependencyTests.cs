@@ -57,12 +57,32 @@ public sealed class PersistenceDependencyTests
     }
 
     /// <summary>
-    /// Slice 6 (research R-09, R-14), slice 7 (research R-08), slice 8 (research R-09) and slice 9 (research R-07): the
-    /// shared demo account writer, the demo report store, the demo pause store, the demo goal-change store and the demo
-    /// community store are internal, so the demo report data is written only through <c>IDemoReportStore</c>, the demo
-    /// pause data only through <c>IDemoPauseStore</c>, the demo goal-change data only through <c>IDemoGoalChangeStore</c>
-    /// and the demo community data only through <c>IDemoCommunityStore</c> (ADR 0010, ADR 0013, ADR 0023, ADR 0026,
-    /// ADR 0029). The named types must exist, so a rename cannot make the rule pass on nothing.
+    /// Slice 10 (specs/011 research R-04, R-10, ADR 0031): the habit suggestion store and its rows are internal, so the
+    /// suggestions of every sender are reached only through <c>IHabitSuggestionStore</c>, which the Application rules
+    /// fence to <c>HabitSuggestionService</c> and <c>SuggestionReviewService</c> (ADR 0010). The named type must exist, so
+    /// a rename cannot make the rule pass on nothing.
+    /// </summary>
+    [Fact]
+    public void TheHabitSuggestionStoreIsInternal()
+    {
+        var suggestions = ArchitectureModel.Persistence.GetTypes()
+            .Where(t => t.Namespace == "HT.Persistence.Suggestions" && !t.IsNested)
+            .ToList();
+
+        Assert.Contains(suggestions, t => t.FullName == "HT.Persistence.Suggestions.HabitSuggestionStore");
+        Assert.All(suggestions, t => Assert.False(t.IsPublic, $"{t.FullName} is public."));
+        Assert.DoesNotContain(ArchitectureModel.Persistence.GetExportedTypes(), t => t.Namespace == "HT.Persistence.Suggestions");
+    }
+
+    /// <summary>
+    /// Slice 6 (research R-09, R-14), slice 7 (research R-08), slice 8 (research R-09), slice 9 (research R-07) and slice
+    /// 10 (specs/011 research R-09): the shared demo account writer, the demo report store, the demo pause store, the demo
+    /// goal-change store, the demo community store and the demo suggestion store are internal, so the demo report data is
+    /// written only through <c>IDemoReportStore</c>, the demo pause data only through <c>IDemoPauseStore</c>, the demo
+    /// goal-change data only through <c>IDemoGoalChangeStore</c>, the demo community data only through
+    /// <c>IDemoCommunityStore</c> and the demo suggestion data only through <c>IDemoSuggestionStore</c> (ADR 0010,
+    /// ADR 0013, ADR 0023, ADR 0026, ADR 0029, ADR 0032). The named types must exist, so a rename cannot make the rule
+    /// pass on nothing.
     /// </summary>
     [Theory]
     [InlineData("HT.Persistence.Habits.DemoAccountWriter")]
@@ -70,7 +90,8 @@ public sealed class PersistenceDependencyTests
     [InlineData("HT.Persistence.Habits.DemoPauseStore")]
     [InlineData("HT.Persistence.Habits.DemoGoalChangeStore")]
     [InlineData("HT.Persistence.Habits.DemoCommunityStore")]
-    public void TheDemoAccountWriterTheDemoReportStoreTheDemoPauseStoreTheDemoGoalChangeStoreAndTheDemoCommunityStoreAreInternal(string name)
+    [InlineData("HT.Persistence.Habits.DemoSuggestionStore")]
+    public void TheDemoAccountWriterAndTheDemoReportPauseGoalChangeCommunityAndSuggestionStoresAreInternal(string name)
     {
         var type = ArchitectureModel.Persistence.GetType(name);
 

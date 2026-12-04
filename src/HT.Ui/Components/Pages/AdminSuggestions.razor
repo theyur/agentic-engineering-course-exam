@@ -1,0 +1,316 @@
+@page "/admin/suggestions"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.Globalization
+@using HT.Application.Accounts
+@using HT.Application.Habits
+@using HT.Application.Suggestions
+@using HT.Domain.Accounts
+@using HT.Domain.Suggestions
+@using HT.Ui.Account
+@using HT.Domain.Habits
+@using HT.Ui.Components.Habits
+@using HT.Ui.Components.Suggestions
+@using HT.Ui.Habits
+@using Microsoft.AspNetCore.Authorization
+@inject UseCaseScope UseCases
+@inject ActingUserAccessor ActingUsers
+@inject NavigationManager Navigation
+@* design/pages/PageAdminSuggestions, slice 10 state (HP-005, HP-006; contracts/host.md "Suggestions page"): the
+   heading, the neutral privacy Notice and the AdminTabs with "Suggestions" current. Left, the queue (ListQueueAsync,
+   oldest first) as link rows to /admin/suggestions?suggestion={id}; the current one is the parameter's when it names
+   a waiting suggestion, else the oldest, and has aria-current="true". Right, the current one's review
+   (GetWaitingAsync): "Review suggestion", "from {sender} · {d MMM}" and the message as a quote, then the review form
+   (US3, T058): HabitFieldsEditor with the icon picker and SuggestedStartingGoalList (0 to 5), as CatalogHabitForm uses
+   them, starting from the suggestion's five fields and no suggested starting goal; the independence statement;
+   primary "Approve & publish", secondary "Save as draft" and danger "Reject", which opens the RejectDialog. A field
+   refusal sits under its field (a suggested starting goal's with its position), NameTaken under Name; any other
+   refusal (NotWaiting) is a Notice role="alert" above the grid and everything is read again. On Published or
+   SavedAsDraft a Notice role="status" "{Lead} <a href="/admin/catalog/{id}">{name}</a>{NoticeEnd}" above the grid and
+   everything is read again, so the next oldest becomes current. After the dialog's "Reject" everything is read again
+   with no Notice. Below, "Decided" (ListHistoryAsync) as a read-only table, the decision a neutral Tag with its word.
+   Nothing waiting or nothing decided shows its EmptyState. The Tabs' catalog count is one ListAsync call with no
+   search (its Total). A registered user gets the Not found page (ListQueueAsync's NotAdministrator); the use case's
+   text is not shown. Every text comes from SuggestionTexts, the views and the results; the page orders, filters,
+   checks and counts nothing itself. Every use case runs in its own scope. *@
+<PageTitle>Suggestions · Administration · Habit Tracker</PageTitle>
+
+@if (_loaded)
+{
+    <div class="ht-container">
+        <div class="ht-page-head">
+            <h1>Administration</h1>
+        </div>
+        <div class="ht-stack">
+            <Notice Neutral="true"><b>Privacy:</b> admins manage public content and accounts. Private goals, records, notes and personal reports are not available here.</Notice>
+            <AdminTabs Current="AdminTabs.AdminSection.Suggestions" CatalogCount="_catalogCount" SuggestionCount="_queue.Count" />
+            @if (_alert is { } alert)
+            {
+                <Notice Role="alert">@alert</Notice>
+            }
+            @if (_decided is { } decided)
+            {
+                <Notice Role="status">@decided.Lead <a href="@($"/admin/catalog/{decided.CatalogHabit.Value}")">@decided.Name</a>@SuggestionTexts.NoticeEnd</Notice>
+            }
+            @if (_queue.Count == 0)
+            {
+                <EmptyState Icon="list-checks" Title="@SuggestionTexts.NoSuggestionsWaiting" Text="@SuggestionTexts.NoSuggestionsWaitingText" />
+            }
+            else
+            {
+                <div class="ht-grid-2 ht-grid-2--list">
+                    <section class="ht-card">
+                        <h2 class="ht-eyebrow">@SuggestionTexts.QueueHeading</h2>
+                        @foreach (var entry in _queue)
+                        {
+                            <a @key="entry.Id" class="ht-select-row" href="@($"/admin/suggestions?suggestion={entry.Id.Value}")"
+                               aria-current="@(entry.Id == _current ? "true" : null)">
+                                <span class="ht-row__main">
+                                    <span class="ht-row__name">@entry.Name</span>
+                                    <span class="ht-row__meta">@SuggestionTexts.QueueMeta(entry.Category, entry.Intent, entry.SentOn)</span>
+                                </span>
+                                <HtIcon Name="chevron-right" Size="HtIcon.IconSize.Small" />
+                            </a>
+                        }
+                    </section>
+                    @if (_review is { } review)
+                    {
+                        <section class="ht-card">
+                            <div class="ht-card__head">
+                                <h2 class="ht-card__title">@SuggestionTexts.ReviewHeading</h2>
+                                <span class="ht-spacer"></span>
+                                <span class="ht-muted">@SuggestionTexts.From(review.Sender, review.SentOn)</span>
+                            </div>
+                            @if (review.Message is { } message)
+                            {
+                                <blockquote class="ht-quote">@message</blockquote>
+                            }
+                            <EditForm Model="_model" FormName="suggestion-review">
+                                <HabitFieldsEditor Model="_model" Error="_error" IdPrefix="review" />
+                                <SuggestedStartingGoalList Goals="_goals" Error="_error" IdPrefix="review-suggested" HeadingLevel="3" />
+                                <p class="ht-field__help">@SuggestionTexts.Independence</p>
+                                <div class="ht-form-actions">
+                                    <HtButton @onclick="ApproveAsync" disabled="@_deciding">@SuggestionTexts.ApprovePublish</HtButton>
+                                    <HtButton Variant="HtButton.ButtonVariant.Secondary" @onclick="SaveAsDraftAsync" disabled="@_deciding">@SuggestionTexts.SaveAsDraft</HtButton>
+                                    <span class="ht-spacer"></span>
+                                    <button type="button" class="ht-btn ht-btn--danger" aria-haspopup="dialog" @ref="_rejectButton"
+                                            @onclick="OpenReject">@SuggestionTexts.Reject</button>
+                                </div>
+                            </EditForm>
+                            <RejectDialog Open="_rejectOpen" OnClose="CloseReject" FocusOnClose="FocusRejectAsync" Suggestion="review.Id"
+                                          Name="@review.Name" Sender="@review.Sender" SentOn="review.SentOn" ActingUser="_actingUser"
+                                          OnResult="RejectedAsync" />
+                        </section>
+                    }
+                </div>
+            }
+            <section class="ht-section">
+                <h2 class="ht-card__title">@SuggestionTexts.DecidedHeading</h2>
+                @if (_history.Count == 0)
+                {
+                    <EmptyState Icon="list-checks" Title="@SuggestionTexts.NoDecidedSuggestions" Text="@SuggestionTexts.NoDecidedSuggestionsText" />
+                }
+                else
+                {
+                    <DataTable Columns="SuggestionTexts.DecidedColumns" Label="@SuggestionTexts.DecidedTableLabel">
+                        @foreach (var entry in _history)
+                        {
+                            <tr @key="entry.Id">
+                                <td><b>@entry.Name</b></td>
+                                <td>@entry.Sender</td>
+                                <td>@DateTexts.DayMonth(entry.SentOn)</td>
+                                <td><Tag Text="@entry.DecisionText" /></td>
+                                <td>@DateTexts.DayMonth(entry.DecidedOn)</td>
+                                <td class="ht-muted">@(entry.Reason ?? SuggestionTexts.NoReason)</td>
+                            </tr>
+                        }
+                    </DataTable>
+                }
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    private ActingUser _actingUser = ActingUser.Anonymous;
+    private IReadOnlyList<SuggestionQueueEntry> _queue = [];
+    private IReadOnlyList<DecidedSuggestion> _history = [];
+    private WaitingSuggestion? _review;
+    private HabitSuggestionId? _current;
+    private int _catalogCount;
+    private bool _loaded;
+
+    // The review form: its values start from the suggestion under review (_formFor) and stay while it is refused.
+    private HabitFormModel _model = new();
+    private List<SuggestedStartingGoalFormModel> _goals = [];
+    private HabitSuggestionId? _formFor;
+    private FormError? _error;
+    private bool _deciding;
+
+    // The Notices above the grid: a refusal that belongs to no field (NotWaiting), or the catalog habit just created.
+    private string? _alert;
+    private DecidedNotice? _decided;
+
+    private ElementReference _rejectButton;
+    private bool _rejectOpen;
+
+    // The address last loaded; null before the first load.
+    private string? _loadedAddress;
+
+    /// <summary>The habit suggestion to review, from the address; the oldest when it names no waiting one.</summary>
+    [SupplyParameterFromQuery(Name = "suggestion")]
+    public string? SuggestionValue { get; set; }
+
+    protected override async Task OnInitializedAsync() => _actingUser = await ActingUsers.GetAsync();
+
+    /// <summary>A queue row's link changes "suggestion" while the page stays open, so each new address loads again.</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        var address = SuggestionValue ?? string.Empty;
+        if (string.Equals(address, _loadedAddress, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _loadedAddress = address;
+        _alert = null;
+        _decided = null;
+        await LoadAsync();
+    }
+
+    /// <summary>
+    /// Reads the queue, the catalog count, the history and the current suggestion. When the current entry is decided
+    /// or deleted between the queue and its read, the page shows NotWaiting as its Notice and reads everything once
+    /// more (contracts/host.md, as after a decision).
+    /// </summary>
+    private async Task LoadAsync(bool rereadAfterNotWaiting = true)
+    {
+        var queue = await UseCases.RunAsync<SuggestionReviewService, SuggestionQueueResult>(
+            (service, token) => service.ListQueueAsync(_actingUser, token), CancellationToken.None);
+        if (queue.Outcome != SuggestionQueueOutcome.Found)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        var catalog = await UseCases.RunAsync<CatalogAdministrationService, CatalogHabitListResult>(
+            (service, token) => service.ListAsync(_actingUser, string.Empty, token), CancellationToken.None);
+        var history = await UseCases.RunAsync<SuggestionReviewService, SuggestionHistoryResult>(
+            (service, token) => service.ListHistoryAsync(_actingUser, token), CancellationToken.None);
+
+        var asked = Guid.TryParse(SuggestionValue, CultureInfo.InvariantCulture, out var parsed) ? new HabitSuggestionId(parsed) : (HabitSuggestionId?)null;
+        var current = queue.Entries.FirstOrDefault(e => e.Id == asked) ?? queue.Entries.FirstOrDefault();
+        WaitingSuggestion? review = null;
+        if (current is not null)
+        {
+            var waiting = await UseCases.RunAsync<SuggestionReviewService, WaitingSuggestionResult>(
+                (service, token) => service.GetWaitingAsync(_actingUser, current.Id, token), CancellationToken.None);
+            if (waiting.Outcome == WaitingSuggestionOutcome.NotWaiting && rereadAfterNotWaiting)
+            {
+                _alert = waiting.Message;
+                await LoadAsync(rereadAfterNotWaiting: false);
+                return;
+            }
+
+            review = waiting.Suggestion;
+        }
+
+        _queue = queue.Entries;
+        _catalogCount = catalog.Total;
+        _history = history.Entries;
+        _current = current?.Id;
+        _review = review;
+        if (review?.Id != _formFor)
+        {
+            StartForm(review);
+        }
+
+        _loaded = true;
+    }
+
+    /// <summary>The review form of a newly current suggestion: its five fields as sent and no suggested starting goal.</summary>
+    private void StartForm(WaitingSuggestion? review)
+    {
+        _formFor = review?.Id;
+        _model = review is null ? new() : HabitFormModel.From(review.Name, review.Description, review.Category, review.Intent, review.Icon);
+        _goals = [];
+        _error = null;
+        _rejectOpen = false;
+    }
+
+    private Task ApproveAsync() => DecideAsync(publish: true);
+
+    private Task SaveAsDraftAsync() => DecideAsync(publish: false);
+
+    private async Task DecideAsync(bool publish)
+    {
+        if (_deciding || _review is not { } review)
+        {
+            return;
+        }
+
+        _deciding = true;
+        try
+        {
+            var actingUser = _actingUser;
+            var suggestion = review.Id;
+            var name = _model.Name?.Trim() ?? string.Empty;
+            var input = new CatalogHabitInput
+            {
+                Name = _model.Name,
+                Description = _model.Description,
+                Category = _model.Category,
+                Intent = _model.Intent,
+                Icon = _model.Icon,
+                SuggestedStartingGoals = _goals.Select(g => g.ToInput()).ToList(),
+            };
+            var result = await UseCases.RunAsync<SuggestionReviewService, SuggestionDecisionResult>(
+                (service, token) => publish
+                    ? service.ApproveAsync(actingUser, suggestion, input, token)
+                    : service.SaveAsDraftAsync(actingUser, suggestion, input, token),
+                CancellationToken.None);
+
+            _alert = null;
+            _decided = null;
+            if (result.CatalogHabitId is { } catalogHabit)
+            {
+                var lead = result.Outcome == SuggestionDecisionOutcome.Published
+                    ? SuggestionTexts.PublishedNoticeLead
+                    : SuggestionTexts.SavedAsDraftNoticeLead;
+                _decided = new DecidedNotice(lead, name, catalogHabit);
+                await LoadAsync();
+                return;
+            }
+
+            _error = FormError.Of(result.Outcome.ToString(), result.Message, result.Position);
+            if (_error is null)
+            {
+                // Decided or deleted in the meantime (or no longer an administrator): no field to show it under.
+                _alert = result.Message;
+                await LoadAsync();
+            }
+        }
+        finally
+        {
+            _deciding = false;
+        }
+    }
+
+    private void OpenReject() => _rejectOpen = true;
+
+    private void CloseReject() => _rejectOpen = false;
+
+    private ValueTask FocusRejectAsync() => _review is null ? ValueTask.CompletedTask : _rejectButton.FocusAsync();
+
+    /// <summary>The dialog's result other than ReasonTooLong: rejected with no Notice, or NotWaiting as the Notice.</summary>
+    private async Task RejectedAsync(SuggestionRejectResult result)
+    {
+        _rejectOpen = false;
+        _decided = null;
+        _alert = result.Outcome == SuggestionRejectOutcome.Rejected ? null : result.Message;
+        await LoadAsync();
+    }
+
+    /// <summary>The Notice after Approve &amp; publish or Save as draft: its lead, the new catalog habit's name and its form's identifier.</summary>
+    private sealed record DecidedNotice(string Lead, string Name, HabitId CatalogHabit);
+}

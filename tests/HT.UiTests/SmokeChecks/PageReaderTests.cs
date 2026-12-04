@@ -482,6 +482,122 @@ public sealed class PageReaderTests
         Assert.Null(PageReader.ReadBandNow(html));
     }
 
+    /// <summary>
+    /// "My custom habits" as the prerendered page writes it for demo18 (T042, HabitCard and SuggestionStateTag): a card under
+    /// "Not accepted" with its reason line and the "Suggest for catalog" action, then a "Suggested" card without the
+    /// action; copied from the host's output after demo suggestion loading, with a never-suggested card (no state Tag, no
+    /// reason line) and demo16's "Published in catalog" card after them.
+    /// </summary>
+    private const string CustomHabitsHtml = """
+        <nav class="ht-tabs" aria-label="Catalog views"><a class="ht-tab" href="/catalog">Public catalog<span class="ht-count">21</span></a><a class="ht-tab" href="/custom-habits" aria-current="page">My custom habits<span class="ht-count">2</span></a></nav><div class="ht-grid-cards"><article class="ht-card ht-habit"><div class="ht-habit__glyph"><svg class="ht-icon ht-icon--lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 17h4"></path><path d="M4 13h4"></path></svg></div>
+            <div class="ht-habit__head"><h3 class="ht-habit__name">Night jogging</h3></div>
+            <div class="ht-habit__tags"><span class="ht-chip">Body</span><span class="ht-chip">Build</span><span class="ht-chip ht-chip--strong">Private</span><span class="ht-chip" tabindex="-1">Not accepted</span></div><p class="ht-muted ht-card__sub">Too close to Walking.</p><p class="ht-habit__desc">A short run after dark.</p><div class="ht-habit__actions"><a class="ht-btn ht-btn--ghost ht-btn--sm" href="/custom-habits/fb114754-df61-4219-995e-c555c67c4154" aria-label="Edit Night jogging">Edit</a><button type="button" class="ht-btn ht-btn--ghost ht-btn--sm" aria-haspopup="dialog" aria-label="Suggest Night jogging for catalog">Suggest for catalog</button></div></article><article class="ht-card ht-habit"><div class="ht-habit__glyph"><svg class="ht-icon ht-icon--lg" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"></rect><path d="M12 18h.01"></path></svg></div>
+            <div class="ht-habit__head"><h3 class="ht-habit__name">No phone in bed</h3></div>
+            <div class="ht-habit__tags"><span class="ht-chip">Health</span><span class="ht-chip">Reduce</span><span class="ht-chip ht-chip--strong">Private</span><span class="ht-chip" tabindex="-1">Suggested</span></div><p class="ht-habit__desc">Leave the phone outside the bedroom at night.</p><div class="ht-habit__actions"><a class="ht-btn ht-btn--ghost ht-btn--sm" href="/custom-habits/730fd115-7e20-4d87-828a-f7f95ed32ca3" aria-label="Edit No phone in bed">Edit</a></div></article><article class="ht-card ht-habit"><div class="ht-habit__glyph"><svg class="ht-icon ht-icon--lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 18h.01"></path></svg></div>
+            <div class="ht-habit__head"><h3 class="ht-habit__name">Tea &amp; tidy</h3></div>
+            <div class="ht-habit__tags"><span class="ht-chip">Home</span><span class="ht-chip">Build</span><span class="ht-chip ht-chip--strong">Private</span></div><p class="ht-habit__desc">Ten minutes of tidying with a cup of tea.</p><div class="ht-habit__actions"><a class="ht-btn ht-btn--ghost ht-btn--sm" href="/custom-habits/0b0c1e57-0e2d-4c39-9d7e-0d7d6e0ad001" aria-label="Edit Tea &amp; tidy">Edit</a><button type="button" class="ht-btn ht-btn--ghost ht-btn--sm" aria-haspopup="dialog" aria-label="Suggest Tea &amp; tidy for catalog">Suggest for catalog</button></div></article><article class="ht-card ht-habit"><div class="ht-habit__glyph"><svg class="ht-icon ht-icon--lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1"></circle><path d="M12 10v4"></path></svg></div>
+            <div class="ht-habit__head"><h3 class="ht-habit__name">Stretch breaks</h3></div>
+            <div class="ht-habit__tags"><span class="ht-chip">Body</span><span class="ht-chip">Build</span><span class="ht-chip ht-chip--strong">Private</span><span class="ht-chip" tabindex="-1">Published in catalog</span></div><p class="ht-habit__desc">A few minutes of stretching after each hour at a desk.</p><div class="ht-habit__actions"><a class="ht-btn ht-btn--ghost ht-btn--sm" href="/custom-habits/e59ea16a-9567-4ac7-b497-f3a185166093" aria-label="Edit Stretch breaks">Edit</a><button type="button" class="ht-btn ht-btn--ghost ht-btn--sm" aria-haspopup="dialog" aria-label="Suggest Stretch breaks for catalog">Suggest for catalog</button></div></article></div></div><!--Blazor:{"prerenderId":"d3c3b0f0879646c6bf5d4761e0d92edb"}--></main>
+        """;
+
+    [Fact]
+    public void ReadSuggestionTags_reads_each_custom_habit_cards_name_state_tag_and_reason()
+    {
+        Assert.Equal(
+            [
+                new SuggestionTag("Night jogging", "Not accepted", "Too close to Walking."),
+                new SuggestionTag("No phone in bed", "Suggested", null),
+                new SuggestionTag("Tea & tidy", null, null),
+                new SuggestionTag("Stretch breaks", "Published in catalog", null),
+            ],
+            PageReader.ReadSuggestionTags(CustomHabitsHtml));
+    }
+
+    [Theory]
+    // A chip before "Private" or outside the Tags, or a reason line with only one of its classes, is not the state.
+    [InlineData("""<article class="ht-card ht-habit"><div class="ht-habit__head"><h3 class="ht-habit__name">Night jogging</h3></div><div class="ht-habit__tags"><span class="ht-chip">Not accepted</span><span class="ht-chip ht-chip--strong">Private</span></div><span class="ht-chip">Suggested</span><p class="ht-muted">Too close to Walking.</p><p class="ht-card__sub">Too close to Walking.</p></article>""")]
+    // Catalog cards, with no "Private" chip.
+    [InlineData("""<article class="ht-card ht-habit"><div class="ht-habit__head"><h3 class="ht-habit__name">Night jogging</h3></div><div class="ht-habit__tags"><span class="ht-chip">Body</span><span class="ht-chip">Build</span></div></article>""")]
+    public void ReadSuggestionTags_gives_no_state_without_a_tag_after_private_or_a_reason_line(string html)
+    {
+        Assert.Equal([new SuggestionTag("Night jogging", null, null)], PageReader.ReadSuggestionTags(html));
+    }
+
+    [Theory]
+    [InlineData("""<div class="ht-card ht-habit"><h3 class="ht-habit__name">Night jogging</h3></div>""")]
+    [InlineData("""<article class="ht-card ht-habits"><h3 class="ht-habit__name">Night jogging</h3></article>""")]
+    [InlineData("""<article class="ht-card ht-habit"><h3 class="ht-goal__name">Night jogging</h3></article>""")]
+    [InlineData("""<article class="ht-card ht-habit"><h3 class="ht-habit__name">Night jogging</h3>""")]
+    public void ReadSuggestionTags_is_empty_without_a_closed_custom_habit_card_with_a_name(string html)
+    {
+        Assert.Empty(PageReader.ReadSuggestionTags(html));
+    }
+
+    /// <summary>
+    /// The queue of <c>/admin/suggestions</c> as the prerendered page writes it (T051), copied from the host's output after
+    /// demo suggestion loading: the three waiting demo suggestions, oldest first, the first one current.
+    /// </summary>
+    private const string SuggestionQueueHtml = """
+        <nav class="ht-tabs" aria-label="Administration sections"><a class="ht-tab" href="/admin">Catalog<span class="ht-count">24</span></a><a class="ht-tab" href="/admin/suggestions" aria-current="page">Suggestions<span class="ht-count">3</span></a></nav><div class="ht-grid-2 ht-grid-2--list"><section class="ht-card"><h2 class="ht-eyebrow">Waiting for review &#xB7; oldest first</h2><a class="ht-select-row" href="/admin/suggestions?suggestion=6f4b966c-1561-4ca3-b82c-07f7a3e29131" aria-current="true"><span class="ht-row__main"><span class="ht-row__name">No phone in bed</span>
+                                <span class="ht-row__meta">Health &#xB7; Reduce &#xB7; suggested 1 Dec</span></span>
+                            <svg class="ht-icon ht-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a><a class="ht-select-row" href="/admin/suggestions?suggestion=0f37fd02-7e4f-4fb2-85df-152276949824"><span class="ht-row__main"><span class="ht-row__name">Gratitude notes</span>
+                                <span class="ht-row__meta">Mind &#xB7; Build &#xB7; suggested 2 Dec</span></span>
+                            <svg class="ht-icon ht-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a><a class="ht-select-row" href="/admin/suggestions?suggestion=d17a98dd-037e-4714-88af-f83c87617c19"><span class="ht-row__main"><span class="ht-row__name">Cold shower</span>
+                                <span class="ht-row__meta">Body &#xB7; Build &#xB7; suggested 3 Dec</span></span>
+                            <svg class="ht-icon ht-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a></section><section class="ht-card"><div class="ht-card__head"><h2 class="ht-card__title">Review suggestion</h2>
+                            <span class="ht-spacer"></span>
+                            <span class="ht-muted">from Demo Ivo &#xB7; 1 Dec</span></div></section></div>
+        """;
+
+    [Fact]
+    public void ReadSuggestionQueue_reads_each_rows_name_suggested_date_and_link_in_order()
+    {
+        Assert.Equal(
+            [
+                new SuggestionQueueRow("No phone in bed", "suggested 1 Dec", "/admin/suggestions?suggestion=6f4b966c-1561-4ca3-b82c-07f7a3e29131"),
+                new SuggestionQueueRow("Gratitude notes", "suggested 2 Dec", "/admin/suggestions?suggestion=0f37fd02-7e4f-4fb2-85df-152276949824"),
+                new SuggestionQueueRow("Cold shower", "suggested 3 Dec", "/admin/suggestions?suggestion=d17a98dd-037e-4714-88af-f83c87617c19"),
+            ],
+            PageReader.ReadSuggestionQueue(SuggestionQueueHtml));
+    }
+
+    [Fact]
+    public void ReadSuggestionQueue_gives_no_date_without_suggested_and_no_link_without_href_and_skips_rows_without_a_name()
+    {
+        const string html = """
+            <a class="ht-select-row"><span class="ht-row__main"><span class="ht-row__name">Tea &amp; tidy</span><span class="ht-row__meta">Home &#xB7; Build</span></span></a>
+            <a class="ht-select-row" href="/admin/suggestions?suggestion=1"><span class="ht-row__main"><span class="ht-row__meta">Body &#xB7; Build &#xB7; suggested 3 Dec</span></span></a>
+            <a class="ht-row" href="/admin/suggestions?suggestion=2"><span class="ht-row__name">Cold shower</span></a>
+            """;
+
+        Assert.Equal([new SuggestionQueueRow("Tea & tidy", null, null)], PageReader.ReadSuggestionQueue(html));
+    }
+
+    [Fact]
+    public void ReadTableText_reads_the_Decided_table_of_the_suggestions_page()
+    {
+        // The Decided section as the prerendered page writes it (T051), copied from the host's output after demo
+        // suggestion loading.
+        const string html = """
+            <section class="ht-section"><h2 class="ht-card__title">Decided</h2><div class="ht-table-wrap"><table class="ht-table" aria-label="Decided suggestions"><thead><tr><th scope="col">Habit</th><th scope="col">From</th><th scope="col">Sent</th><th scope="col">Decision</th><th scope="col">Decided</th><th scope="col">Reason</th></tr></thead>
+                <tbody><tr><td><b>Night jogging</b></td>
+                                        <td>Demo Ivo</td>
+                                        <td>28 Nov</td>
+                                        <td><span class="ht-chip">Not accepted</span></td>
+                                        <td>29 Nov</td>
+                                        <td class="ht-muted">Too close to Walking.</td></tr><tr><td><b>Plant care</b></td>
+                                        <td>demo17@example.com</td>
+                                        <td>26 Nov</td>
+                                        <td><span class="ht-chip">Accepted</span></td>
+                                        <td>27 Nov</td>
+                                        <td class="ht-muted">&#x2014;</td></tr></tbody></table></div></section>
+            """;
+
+        Assert.Equal(
+            "Habit From Sent Decision Decided Reason Night jogging Demo Ivo 28 Nov Not accepted 29 Nov Too close to Walking. Plant care demo17@example.com 26 Nov Accepted 27 Nov —",
+            PageReader.ReadTableText(html, "Decided suggestions"));
+    }
+
     [Fact]
     public void ReadAssetUrls_returns_stylesheets_and_scripts_in_document_order_without_inline_scripts()
     {

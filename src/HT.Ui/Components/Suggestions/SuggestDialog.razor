@@ -1,0 +1,125 @@
+@using HT.Application.Suggestions
+@using HT.Domain.Accounts
+@using HT.Domain.Habits
+@using HT.Ui.Habits
+@inject UseCaseScope UseCases
+@* design/components/SuggestDialog, slice 10 state (HP-002; contracts/host.md "Custom-habit surfaces"): sends one of the
+   acting user's custom habits as a habit suggestion. The title "Suggest for catalog", the sub line "Custom habit ·
+   {name}", the privacy text, "Why is it useful for others? (optional)" (no placeholder, no maxlength, empty on open),
+   primary "Send suggestion" and "Cancel". "Send suggestion" calls SuggestAsync with the signed-in acting user in a
+   scope of its own and raises OnSent on "Sent"; the opener reads the habit again and closes the dialog. A refusal
+   shows with the result's message as it is, one at a time: MessageTooLong under the field (aria-invalid and
+   aria-describedby), any other as a Notice (role="alert") at the top of the body. The field keeps what was entered.
+   Focus moves to the field on open; Esc, × and Cancel close the dialog, and focus returns to the opener (FocusOnClose,
+   or ReturnFocus). Every text comes from SuggestionTexts and the result; the dialog builds, checks and logs none. *@
+<HtDialog Open="Open" OnClose="OnClose" ReturnFocus="ReturnFocus" FocusOnOpen="FocusMessageAsync" FocusOnClose="FocusOnClose">
+    <Title>@SuggestionTexts.DialogTitle</Title>
+    <Subtitle>@SuggestionTexts.DialogSubtitle(HabitName)</Subtitle>
+    <ChildContent>
+        @if (_error is { } alert && !_messageError)
+        {
+            <Notice Role="alert">@alert</Notice>
+        }
+        <p>@SuggestionTexts.DialogPrivacy</p>
+        <TextArea @ref="_field" Id="@MessageId" Label="@SuggestionTexts.MessageLabel" Optional="true" OptionalText="@SuggestionTexts.Optional"
+                  Error="@(_messageError ? _error : null)" Value="@_message" ValueChanged="value => _message = value" />
+    </ChildContent>
+    <Footer>
+        <HtButton @onclick="SendAsync" disabled="@_sending">@SuggestionTexts.SendSuggestion</HtButton>
+        <HtButton Variant="HtButton.ButtonVariant.Secondary" @onclick="() => OnClose.InvokeAsync()">@SuggestionTexts.Cancel</HtButton>
+    </Footer>
+</HtDialog>
+
+@code {
+    private readonly string _id = $"suggest-dialog-{Guid.NewGuid():N}";
+    private TextArea? _field;
+    private string? _message;
+    private string? _error;
+    private bool _messageError;
+    private bool _sending;
+    private bool _wasOpen;
+
+    /// <summary>Whether the dialog is shown; the page owns this value.</summary>
+    [Parameter]
+    public bool Open { get; set; }
+
+    /// <summary>Esc, × or Cancel: the page should close the dialog.</summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>The "Suggest for catalog" that opened the dialog; it gets the focus back when the dialog closes.</summary>
+    [Parameter]
+    public ElementReference? ReturnFocus { get; set; }
+
+    /// <summary>
+    /// Gives the focus back when the dialog closes, in place of <see cref="ReturnFocus"/>: for an opener that the
+    /// closing render or the re-read after "Sent" may have replaced or removed (the habit's new "Suggested" Tag).
+    /// </summary>
+    [Parameter]
+    public Func<ValueTask>? FocusOnClose { get; set; }
+
+    /// <summary>The custom habit to suggest.</summary>
+    [Parameter, EditorRequired]
+    public HabitId HabitId { get; set; }
+
+    /// <summary>The custom habit's name, for the sub line.</summary>
+    [Parameter, EditorRequired]
+    public string HabitName { get; set; } = string.Empty;
+
+    /// <summary>The acting user the page read.</summary>
+    [Parameter, EditorRequired]
+    public ActingUser ActingUser { get; set; } = ActingUser.Anonymous;
+
+    /// <summary>The suggestion was sent: the opener reads the habit again and closes the dialog.</summary>
+    [Parameter]
+    public EventCallback OnSent { get; set; }
+
+    private string MessageId => _id + "-message";
+
+    protected override void OnParametersSet()
+    {
+        if (Open && !_wasOpen)
+        {
+            _message = null;
+            _error = null;
+            _messageError = false;
+            _sending = false;
+        }
+
+        _wasOpen = Open;
+    }
+
+    private ValueTask FocusMessageAsync() => _field?.FocusAsync() ?? ValueTask.CompletedTask;
+
+    private async Task SendAsync()
+    {
+        if (_sending)
+        {
+            return;
+        }
+
+        _sending = true;
+        try
+        {
+            var actingUser = ActingUser;
+            var habit = HabitId;
+            var message = _message;
+            var result = await UseCases.RunAsync<HabitSuggestionService, SuggestResult>(
+                (service, token) => service.SuggestAsync(actingUser, habit, message, token), CancellationToken.None);
+            if (result.Outcome == SuggestOutcome.Sent)
+            {
+                _error = null;
+                _messageError = false;
+                await OnSent.InvokeAsync();
+                return;
+            }
+
+            _error = result.Message;
+            _messageError = result.Outcome == SuggestOutcome.MessageTooLong;
+        }
+        finally
+        {
+            _sending = false;
+        }
+    }
+}
