@@ -20,6 +20,7 @@ public sealed class FakeAccountStore : IAccountStore
     private Action? _beforeNextFindById;
     private AccountDeactivation? _deactivateOnNextPasswordChange;
     private AccountDeactivation? _deactivateAfterNextCheck;
+    private AccountDeactivation? _deactivateBeforeNextCheck;
 
     /// <summary>Calls of <see cref="TrySaveSignInBlockAsync"/>, lost ones included.</summary>
     public int SaveCount { get; private set; }
@@ -223,6 +224,20 @@ public sealed class FakeAccountStore : IAccountStore
         }
     }
 
+    /// <summary>
+    /// Slice 11 (research R-04): makes the next <see cref="CheckPasswordAsync"/> deactivate the account first (renewing its
+    /// password version) and then check against the new version, as a deactivation right between a sign-in's email lookup
+    /// and its password check would.
+    /// </summary>
+    public void DeactivateBeforeNextCheck(DateTimeOffset at, string reason)
+    {
+        var deactivation = new AccountDeactivation(at, ReasonOf(reason));
+        lock (_gate)
+        {
+            _deactivateBeforeNextCheck = deactivation;
+        }
+    }
+
     /// <summary>Sets the stored time zone (null for none), for arranging a test and for the goal fake's first goal.</summary>
     public void SetStoredTimeZone(AccountId id, string? timeZone)
     {
@@ -352,6 +367,12 @@ public sealed class FakeAccountStore : IAccountStore
         {
             PasswordCheckCount++;
             var entry = FindEntry(id);
+            if (entry is not null && _deactivateBeforeNextCheck is { } before)
+            {
+                _deactivateBeforeNextCheck = null;
+                entry.Deactivate(before);
+            }
+
             var version = entry is not null && string.Equals(entry.Password, password, StringComparison.Ordinal)
                 ? entry.PasswordVersion
                 : null;

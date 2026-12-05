@@ -106,9 +106,25 @@ public sealed class AccountService
             {
                 // Slice 11 (FR-030): a correct password resets the count as for a success, then a deactivated account
                 // gets its notice and no acting user.
-                return passwordVersion is null ? SignInResult.Failed
-                    : account.Deactivation is not null ? SignInResult.Deactivated
-                    : SignInResult.SignedIn(account, passwordVersion);
+                if (passwordVersion is null)
+                {
+                    return SignInResult.Failed;
+                }
+
+                if (account.Deactivation is not null)
+                {
+                    return SignInResult.Deactivated;
+                }
+
+                // A deactivation between the email lookup and the password check renewed the version before the check,
+                // so the save above won with it while this account still reads active: read it once more before a
+                // session is issued (research R-04).
+                return await _store.FindByIdAsync(account.Id, cancellationToken) switch
+                {
+                    null => SignInResult.Failed,
+                    { Deactivation: not null } => SignInResult.Deactivated,
+                    { } current => SignInResult.SignedIn(current, passwordVersion),
+                };
             }
 
             if (await _store.FindByIdAsync(account.Id, cancellationToken) is not { } reread)

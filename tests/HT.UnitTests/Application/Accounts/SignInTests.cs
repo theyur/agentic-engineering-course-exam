@@ -328,6 +328,25 @@ public sealed class SignInTests
     }
 
     [Fact]
+    public async Task A_deactivation_between_the_lookup_and_the_check_gives_the_notice_and_no_session()
+    {
+        // PR #48 review: the deactivation renews the version before the check, so the save binds to the new version and
+        // wins while the account read by email is still active; the account is read once more before a session is issued.
+        _store.Add("deact-race-early@example.com", Password, block: new SignInBlock(2, null));
+        _store.DeactivateBeforeNextCheck(At(9, 0, 0), "Spam display name x7");
+
+        var result = await SignInAsync("deact-race-early@example.com", Password);
+
+        Assert.Equal(SignInOutcome.Deactivated, result.Outcome);
+        Assert.Equal(AccountTexts.SignInDeactivated, result.Message);
+        Assert.Null(result.ActingUser);
+        Assert.Null(result.PasswordVersion);
+        Assert.Equal(1, _store.PasswordCheckCount);
+        Assert.Equal(1, _store.SuccessfulSaveCount);
+        Assert.Equal(SignInBlock.None, _store.Find("deact-race-early@example.com")!.SignInBlock);
+    }
+
+    [Fact]
     public async Task A_deactivated_account_whose_saves_keep_losing_has_its_password_checked_again_only_once()
     {
         // Research R-04: the second check happens once per attempt; later lost saves retry with its version.
