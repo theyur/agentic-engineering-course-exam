@@ -5,6 +5,7 @@ using HT.Domain.Community;
 using HT.Domain.Goals;
 using HT.Domain.Habits;
 using HT.Domain.Suggestions;
+using HT.Persistence.Feedback;
 using HT.Persistence.Goals;
 using HT.Persistence.Identity;
 using HT.Persistence.Records;
@@ -23,8 +24,10 @@ namespace HT.Persistence.Habits;
 /// and per-attempt versions in place of version 1 and attempt 1, and by <see cref="DemoCommunityStore"/> (slice 9 FR-031,
 /// research R-07), which also checks and writes the account's public display name and participation, and by
 /// <see cref="DemoSuggestionStore"/> (slice 10 FR-030, research R-09), which writes custom habits, catalog habits and habit
-/// suggestions in place of goals (<see cref="CreateSuggesterAsync"/>), so the ports write in exactly the same way
-/// (ADR 0013, ADR 0021, ADR 0023, ADR 0026, ADR 0029, ADR 0032). Each of its members is one transaction on the scoped context,
+/// suggestions in place of goals (<see cref="CreateSuggesterAsync"/>), and by <see cref="DemoAdministrationStore"/> (slice 11
+/// FR-050, research R-12), which writes the account's deactivation and feedback items in place of goals
+/// (<see cref="CreateAdministrationAccountAsync"/>), so the ports write in exactly the same way
+/// (ADR 0013, ADR 0021, ADR 0023, ADR 0026, ADR 0029, ADR 0032, ADR 0035). Each of its members is one transaction on the scoped context,
 /// which Identity's user manager uses too: the demo account is inserted with its profile, then each goal whose catalog
 /// habit, looked up by name key under the key-range locks of goal creation, is in one of the goal's accepted states,
 /// with settings version 1 in the profile's zone and attempt 1 from its start date, its records in list order (one
@@ -204,6 +207,70 @@ internal sealed class DemoAccountWriter
             await WriteSuggestionsAsync(owner, habits, customHabitIds, cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return CreateDemoSuggesterOutcome.Created;
+        }
+        finally
+        {
+            _db.ChangeTracker.Clear();
+        }
+    }
+
+    /// <summary>
+    /// Slice 11 (FR-050, research R-12, ADR 0035): the demo administration account in one transaction: the registered user
+    /// with the profile's zone and creation time, no name, not taking part and with no public display name, as
+    /// <see cref="CreateSuggesterAsync"/> creates its account, with <see cref="HtUser.DeactivatedAt"/> and
+    /// <see cref="HtUser.DeactivationReason"/> written at the insert when a deactivation is given; then each feedback row
+    /// in list order, one save each, with its topic, message, time of sending, state and internal note. An email that
+    /// already has an account gives <see cref="CreateDemoAdministrationAccountOutcome.AlreadyExists"/> with nothing
+    /// written. Any other fault rolls everything back, and its exception names the SQL error number only, with no inner
+    /// exception, so no message, note or reason reaches a log (HP-010). The other members are not changed by it.
+    /// </summary>
+    public async Task<CreateDemoAdministrationAccountOutcome> CreateAdministrationAccountAsync(
+        Email email,
+        string password,
+        DemoAccountProfile profile,
+        DemoDeactivation? deactivation,
+        IReadOnlyList<DemoFeedback> feedback,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(password);
+        ArgumentNullException.ThrowIfNull(profile);
+        ArgumentNullException.ThrowIfNull(feedback);
+        _db.ChangeTracker.Clear();
+        try
+        {
+            // Disposed without a commit, the transaction rolls back: the account with its feedback, or nothing.
+            await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            var (created, refusal) = await CreateUserAsync(email, password, profile, null, deactivation).ConfigureAwait(false);
+            if (created is not { } owner)
+            {
+                return refusal == CreateDemoCommunityAccountOutcome.EmailTaken
+                    ? CreateDemoAdministrationAccountOutcome.AlreadyExists
+                    : throw new InvalidOperationException(_failure + ": a demo account with no public display name was refused for one.");
+            }
+
+            // Identity's user manager tracks the new user; the rows below must not write it again.
+            _db.ChangeTracker.Clear();
+
+            foreach (var item in feedback)
+            {
+                ArgumentNullException.ThrowIfNull(item);
+                await SaveAsync(
+                        new FeedbackRow
+                        {
+                            Id = Guid.NewGuid(),
+                            SenderId = owner.Value,
+                            Topic = item.Topic,
+                            Message = item.Message.Value,
+                            SentAt = item.SentAt,
+                            IsResolved = item.Resolved,
+                            InternalNote = item.Note?.Value,
+                        },
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return CreateDemoAdministrationAccountOutcome.Created;
         }
         finally
         {
@@ -424,9 +491,11 @@ internal sealed class DemoAccountWriter
     /// <see cref="CreateDemoCommunityAccountOutcome.EmailTaken"/>, as before slice 9. Without a name the name's filtered
     /// index holds no key of the new row, so the earlier entries' results stay the same. Any other database fault of the
     /// insert names the SQL error number only, with no inner exception, so no name or value reaches a log (HP-011).
+    /// Slice 11 (FR-050): a given <paramref name="deactivation"/> is written at the insert too, so the account is never
+    /// active in between; the earlier callers pass none.
     /// </summary>
     private async Task<(AccountId? Owner, CreateDemoCommunityAccountOutcome Refusal)> CreateUserAsync(
-        Email email, string password, DemoAccountProfile profile, PublicDisplayName? publicDisplayName)
+        Email email, string password, DemoAccountProfile profile, PublicDisplayName? publicDisplayName, DemoDeactivation? deactivation = null)
     {
         var user = new HtUser
         {
@@ -440,6 +509,8 @@ internal sealed class DemoAccountWriter
             TakesPartInCommunity = publicDisplayName is not null,
             PublicDisplayName = publicDisplayName?.Value,
             PublicDisplayNameKey = publicDisplayName?.Key,
+            DeactivatedAt = deactivation?.At,
+            DeactivationReason = deactivation?.Reason.Value,
         };
 
         IdentityResult result;

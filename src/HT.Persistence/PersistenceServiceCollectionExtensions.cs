@@ -78,6 +78,7 @@ public static class PersistenceServiceCollectionExtensions
         services.AddScoped<IDemoGoalChangeStore, DemoGoalChangeStore>();
         services.AddScoped<IDemoCommunityStore, DemoCommunityStore>();
         services.AddScoped<IDemoSuggestionStore, DemoSuggestionStore>();
+        services.AddScoped<IDemoAdministrationStore, DemoAdministrationStore>();
         services.AddScoped<IGoalStore, GoalStore>();
         services.AddScoped<IRecordStore, RecordStore>();
         services.AddScoped<ICommunityStore, CommunityStore>();

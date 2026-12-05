@@ -140,3 +140,25 @@ day offsets into absolute times and passes `DemoDeactivation(DateTimeOffset At, 
 `DemoFeedback(FeedbackTopic Topic, FeedbackMessage Message, DateTimeOffset SentAt, bool Resolved, InternalNote? Note)`
 to the port. The writer inserts the account row (with `DeactivatedAt` and `DeactivationReason` for `demo19`) and its feedback
 rows in one transaction.
+
+As built (T070 to T072), all public in `HT.Application.Operator`:
+
+- `DemoAdministration` (static): the constants `DeactivatedEmail` (`demo19@example.com`), `TimeZoneId` (`Europe/Kyiv`),
+  `RegisteredDaysBefore` (10), `DeactivationReasonText` and `ResolvedNote`; `Emails` (the four, in order) and
+  `Accounts`. The texts are the spec's, word for word; smoke check 12 takes its expected values from here.
+- `DemoAdministrationAccount(string Email, (int DaysBefore, string Reason)? Deactivation, IReadOnlyList<(FeedbackTopic
+  Topic, string Message, int SentDaysBefore, bool Resolved, string? InternalNote)> Feedback)`: raw data with day
+  offsets. It holds no `DemoAccountProfile`: the profile is the same for the four accounts and depends on T, so
+  `DemoAdministrationService` builds it once per run (no name, `Europe/Kyiv`, `T − 10 days`) and creates the domain
+  values (`DeactivationReason`, `FeedbackMessage`, `InternalNote`) from the texts, throwing on a failure.
+- `DemoDeactivation`, `DemoFeedback` as above.
+- `IDemoAdministrationStore.CreateDemoAdministrationAccountAsync(Email email, string password, DemoAccountProfile
+  profile, DemoDeactivation? deactivation, IReadOnlyList<DemoFeedback> feedback, CancellationToken)` →
+  `CreateDemoAdministrationAccountOutcome` (`Created`, `AlreadyExists`).
+- `DemoAdministrationService(IDemoAdministrationStore, IAccountStore, TimeProvider)` with `LoadAsync(string?
+  demoPassword, CancellationToken)` → `DemoAdministrationLoadingResult` (`Outcome`: `DemoAdministrationLoadingOutcome`
+  `NoPassword`, `PasswordRuleNotMet`, `Loaded`; `Message`; `Accounts`), each account a `DemoAdministrationAccountResult`
+  (`Email`, `Outcome`: `DemoAdministrationAccountOutcome` `Created`, `AlreadyExists`; `Message`). As
+  `DemoSuggestionService`, an existing account of the email is reported as "already exists" before the port is called.
+- No new `OperatorTexts` constant: "created" and "already exists" (`DemoAccountCreated`, `DemoAccountAlreadyExists`)
+  fit.

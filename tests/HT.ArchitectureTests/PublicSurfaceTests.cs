@@ -266,6 +266,17 @@ public sealed class PublicSurfaceTests
     [InlineData("HT.Application.Feedback", "FeedbackCountResult")]
     [InlineData("HT.Application.Feedback", "FeedbackCountOutcome")]
     [InlineData("HT.Application.Feedback", "FeedbackReviewService")]
+    [InlineData("HT.Application.Operator", "DemoAdministration")]
+    [InlineData("HT.Application.Operator", "DemoAdministrationAccount")]
+    [InlineData("HT.Application.Operator", "DemoDeactivation")]
+    [InlineData("HT.Application.Operator", "DemoFeedback")]
+    [InlineData("HT.Application.Operator", "IDemoAdministrationStore")]
+    [InlineData("HT.Application.Operator", "CreateDemoAdministrationAccountOutcome")]
+    [InlineData("HT.Application.Operator", "DemoAdministrationService")]
+    [InlineData("HT.Application.Operator", "DemoAdministrationLoadingResult")]
+    [InlineData("HT.Application.Operator", "DemoAdministrationLoadingOutcome")]
+    [InlineData("HT.Application.Operator", "DemoAdministrationAccountResult")]
+    [InlineData("HT.Application.Operator", "DemoAdministrationAccountOutcome")]
     public void TheNewRecordingTypesHaveNoNodaTimeTypeInTheirSignatures(string ns, string typeName)
     {
         var types = new[] { ArchitectureModel.Domain, ArchitectureModel.Application }

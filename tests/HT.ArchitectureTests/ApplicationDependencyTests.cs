@@ -121,6 +121,18 @@ public sealed class ApplicationDependencyTests
     }
 
     [Fact]
+    public void OnlyTheDemoAdministrationServiceMayDependOnTheDemoAdministrationStorePort()
+    {
+        // Nested types (async state machines, closures) belong to their service, so the name allows a nested suffix.
+        Types().That().ResideInAssembly(ArchitectureModel.Application)
+            .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Operator\.DemoAdministrationService([+/].*)?$")
+            .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Operator\.IDemoAdministrationStore$")
+            .Should().NotDependOnAny(Types(true).That().Are(typeof(IDemoAdministrationStore)))
+            .Because("the demo administration port writes feedback and a deactivation without an acting user; only demo administration loading may use it (ADR 0013, ADR 0035, specs/012 research R-12)")
+            .Check(ArchitectureModel.Architecture);
+    }
+
+    [Fact]
     public void OnlyTheCommunityServiceMayDependOnTheCommunityStorePort()
     {
         // Nested types (async state machines, closures) belong to their service, so the name allows a nested suffix. The

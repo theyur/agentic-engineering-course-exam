@@ -134,4 +134,19 @@ public sealed class PersistenceDependencyTests
         Assert.False(type.IsPublic, $"{name} is public.");
         Assert.False(type.IsNestedPublic, $"{name} is public.");
     }
+
+    /// <summary>
+    /// Slice 11 (specs/012 research R-12): the demo administration store is internal, so the demo administration data is
+    /// written only through <c>IDemoAdministrationStore</c> (ADR 0010, ADR 0013, ADR 0035). The type must exist, so a
+    /// rename cannot make the rule pass on nothing.
+    /// </summary>
+    [Fact]
+    public void TheDemoAdministrationStoreIsInternal()
+    {
+        var type = ArchitectureModel.Persistence.GetType("HT.Persistence.Habits.DemoAdministrationStore");
+
+        Assert.NotNull(type);
+        Assert.False(type.IsPublic, "DemoAdministrationStore is public.");
+        Assert.False(type.IsNestedPublic, "DemoAdministrationStore is public.");
+    }
 }
