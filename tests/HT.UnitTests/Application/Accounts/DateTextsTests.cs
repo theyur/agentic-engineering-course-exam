@@ -59,6 +59,7 @@ public sealed class DateTextsTests
         Assert.Equal($"14 {shortName}", DateTexts.DayMonth(date));
         Assert.Equal($"14 {shortName} 2026", DateTexts.DayMonthYear(date));
         Assert.Equal($"{name} 2026", DateTexts.MonthYear(date));
+        Assert.Equal($"{shortName} 2026", DateTexts.ShortMonthYear(date));
         Assert.EndsWith($", 14 {name}", DateTexts.LongDate(date), StringComparison.Ordinal);
         Assert.EndsWith($" 14 {shortName}", DateTexts.ShortDate(date), StringComparison.Ordinal);
     }
@@ -73,6 +74,7 @@ public sealed class DateTextsTests
         Assert.Equal("23 Nov", DateTexts.DayMonth(new DateOnly(2026, 11, 23)));
         Assert.Equal("14 Jul 2026", DateTexts.DayMonthYear(new DateOnly(2026, 7, 14)));
         Assert.Equal("November 2026", DateTexts.MonthYear(new DateOnly(2026, 11, 1)));
+        Assert.Equal("Nov 2026", DateTexts.ShortMonthYear(new DateOnly(2026, 11, 1)));
     }
 
     [Fact]

@@ -45,6 +45,9 @@ public static class DateTexts
     /// <summary>A month and its year: "November 2026" ("member since", FR-030).</summary>
     public static string MonthYear(DateOnly date) => Months[date.Month - 1] + " " + Year(date);
 
+    /// <summary>A short month and its year: "Nov 2026" (the Accounts tab's Joined column, slice 11 HP-004).</summary>
+    public static string ShortMonthYear(DateOnly date) => ShortMonths[date.Month - 1] + " " + Year(date);
+
     /// <summary>
     /// A week's dates, with an en dash between spaces (slice 5, a per-week entry): "10 – 16 Aug" within a month,
     /// "28 Sep – 4 Oct" across a month end and "28 Dec – 3 Jan" across a year end. No year is written.
