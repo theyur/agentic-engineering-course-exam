@@ -101,6 +101,12 @@
 
         // The address named a habit or a suggestion the user cannot start from: say so, and open with no habit.
         var plain = await StartAsync(null, null);
+        if (plain.Outcome == GoalStartOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (plain.StartingValues is not { } empty)
         {
             Navigation.NotFound();

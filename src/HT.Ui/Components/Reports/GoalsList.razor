@@ -195,12 +195,16 @@
             (service, token) => service.GetGoalsOverviewAsync(_actingUser, token), CancellationToken.None);
         if (result.Outcome == GoalsOverviewOutcome.Deactivated)
         {
+            _sessionEnded = true;
             await DeactivatedSession.EndAsync(Navigation);
             return;
         }
 
         _overview = result.Overview;
     }
+
+    // Set when the overview read found the acting account deactivated and the session ended (research R-17).
+    private bool _sessionEnded;
 
     /// <summary>
     /// A Paused item's "Resume" (FR-010, HP-004): resumes the goal, then reads the overview again, also after a refusal,
@@ -219,7 +223,12 @@
         }
 
         await ReadAsync();
-        _resumeRefusal = result.Outcome == ResumeOutcome.Resumed ? null : result.Message;
+        if (_sessionEnded)
+        {
+            return;
+        }
+
+        _resumeRefusal =result.Outcome == ResumeOutcome.Resumed ? null : result.Message;
         _focusAfterResume = Math.Max(place, 0);
     }
 
@@ -254,6 +263,11 @@
     private async Task ExcusedAsync()
     {
         await ReadAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         _excuseOpen = false;
     }
 
@@ -261,6 +275,11 @@
     private async Task SavedAsync(HistoryEntry entry)
     {
         await ReadAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         _recordOpen = false;
     }
 

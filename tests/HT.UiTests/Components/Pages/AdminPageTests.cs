@@ -296,4 +296,19 @@ public sealed class AdminPageTests : BunitContext
         this.AssertSessionEnded();
         Assert.Equal(CatalogHabitState.Draft, Habit("Cold shower").State);
     }
+
+    /// <summary>A search whose read finds the account deactivated ends the session and writes no "q" to the address after it.</summary>
+    [Fact]
+    public void R_17_a_Deactivated_acting_administrator_gets_the_forced_navigation_on_a_search_and_no_address_update()
+    {
+        var cut = Render<Admin>();
+        var navigation = Services.GetRequiredService<BunitNavigationManager>();
+        var accounts = (FakeAccountStore)Services.GetRequiredService<IAccountStore>();
+        accounts.DeactivateStored(new AccountId(_administrator), Role.Administrator, "admin@example.com");
+
+        cut.Find("input[type=search]").Input("read");
+
+        cut.WaitForAssertion(() => Assert.Contains(navigation.History, entry => entry.Options.ForceLoad), TimeSpan.FromSeconds(3));
+        this.AssertSessionEnded("http://localhost/");
+    }
 }

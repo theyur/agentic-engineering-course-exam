@@ -135,12 +135,16 @@
             (service, token) => service.GetDashboardAsync(_actingUser, token), CancellationToken.None);
         if (result.Outcome == DashboardOutcome.Deactivated)
         {
+            _sessionEnded = true;
             await DeactivatedSession.EndAsync(Navigation);
             return;
         }
 
         _dashboard = result.Dashboard;
     }
+
+    // Set when the dashboard read found the acting account deactivated and the session ended (research R-17).
+    private bool _sessionEnded;
 
     private static (GoalId Goal, DateOnly First) KeyOf(TodayEntry entry) => (entry.GoalId, entry.Entry.FirstDate);
 
@@ -175,6 +179,11 @@
     private async Task SavedAsync(HistoryEntry entry)
     {
         await ReadAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         _recordOpen = false;
         _noteOpen = false;
     }
@@ -207,6 +216,11 @@
     private async Task ExcusedAsync()
     {
         await ReadAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         _excuseOpen = false;
     }
 

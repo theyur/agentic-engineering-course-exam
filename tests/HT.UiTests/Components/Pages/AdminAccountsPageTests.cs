@@ -318,4 +318,37 @@ public sealed class AdminAccountsPageTests : BunitContext
         Assert.True(last.Options.ForceLoad);
         Assert.Equal(0, _administration.DeactivateCalls);
     }
+
+    /// <summary>A filter whose read finds the account deactivated ends the session and writes no filter to the address after it.</summary>
+    [Fact]
+    public async Task R_17_a_Deactivated_acting_administrator_gets_the_forced_navigation_on_a_filter_and_no_address_update()
+    {
+        var cut = RenderPage();
+        _accounts.Deactivate(new AccountId(_administrator), Dec4, "Another administrator.");
+
+        await cut.FindAll(".ht-seg button")[2].ClickAsync(new MouseEventArgs());
+
+        this.AssertSessionEnded("http://localhost/admin/accounts");
+        Assert.Equal(0, _notFound);
+    }
+
+    /// <summary>
+    /// The account is deactivated after the dialog's deactivation (read 1), before the list is read again (read 2): the
+    /// session ends and the page shows no success Notice.
+    /// </summary>
+    [Fact]
+    public async Task R_17_a_Deactivated_acting_administrator_gets_the_forced_navigation_when_the_list_is_read_after_a_deactivation()
+    {
+        var cut = RenderPage();
+        var anna = _accounts.Find("anna.k@example.com")!;
+        await Row(cut, "anna.k@example.com").QuerySelector(".ht-actions button")!.ClickAsync(new MouseEventArgs());
+        await cut.Find("textarea").InputAsync(new ChangeEventArgs { Value = "Spam in the community display name." });
+        _accounts.DeactivateBeforeFind(new AccountId(_administrator), 2, Role.Administrator, "admin@example.com");
+
+        await cut.Find(".ht-dialog__foot .ht-btn--danger").ClickAsync(new MouseEventArgs());
+
+        this.AssertSessionEnded("http://localhost/admin/accounts");
+        Assert.NotNull(_accounts.FindById(anna.Id)!.Deactivation);
+        Assert.Empty(cut.FindAll(".ht-notice[role=status]"));
+    }
 }

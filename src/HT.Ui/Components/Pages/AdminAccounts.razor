@@ -176,7 +176,7 @@
             (service, token) => service.ListAsync(actingUser, filter, search, token), CancellationToken.None);
         if (result.Outcome == AccountListOutcome.Deactivated)
         {
-            await DeactivatedSession.EndAsync(Navigation);
+            await EndSessionAsync();
             return;
         }
 
@@ -211,7 +211,7 @@
             : null;
         if (catalog.Outcome == CatalogHabitListOutcome.Deactivated || queue?.Outcome == SuggestionQueueOutcome.Deactivated)
         {
-            await DeactivatedSession.EndAsync(Navigation);
+            await EndSessionAsync();
             return false;
         }
 
@@ -225,7 +225,7 @@
             (service, token) => service.CountOpenAsync(actingUser, token), CancellationToken.None);
         if (open.Outcome == FeedbackCountOutcome.Deactivated)
         {
-            await DeactivatedSession.EndAsync(Navigation);
+            await EndSessionAsync();
             return false;
         }
 
@@ -236,12 +236,27 @@
         return true;
     }
 
+    // Set when a read found the acting account deactivated and the session ended (research R-17).
+    private bool _sessionEnded;
+
+    /// <summary>Ends the session of a deactivated acting account (research R-17) and marks it ended.</summary>
+    private async Task EndSessionAsync()
+    {
+        _sessionEnded = true;
+        await DeactivatedSession.EndAsync(Navigation);
+    }
+
     private async Task OnFilterChangedAsync(AccountStateFilter filter)
     {
         _filter = filter;
         _appliedFilter = filter;
         _succeeded = null;
         await LoadAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("filter", FilterQuery(filter)), replace: true);
     }
 
@@ -283,6 +298,11 @@
     {
         _dialogAccount = null;
         await LoadAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         _succeeded = message;
     }
 

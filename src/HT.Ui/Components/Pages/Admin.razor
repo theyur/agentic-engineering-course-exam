@@ -142,7 +142,7 @@
             (service, token) => service.ListAsync(_actingUser, search, token), CancellationToken.None);
         if (result.Outcome == CatalogHabitListOutcome.Deactivated)
         {
-            await DeactivatedSession.EndAsync(Navigation);
+            await EndSessionAsync();
             return;
         }
 
@@ -158,7 +158,7 @@
                 (service, token) => service.ListQueueAsync(_actingUser, token), CancellationToken.None);
             if (queue.Outcome == SuggestionQueueOutcome.Deactivated)
             {
-                await DeactivatedSession.EndAsync(Navigation);
+                await EndSessionAsync();
                 return;
             }
 
@@ -172,7 +172,7 @@
                 (service, token) => service.CountOpenAsync(_actingUser, token), CancellationToken.None);
             if (open.Outcome == FeedbackCountOutcome.Deactivated)
             {
-                await DeactivatedSession.EndAsync(Navigation);
+                await EndSessionAsync();
                 return;
             }
 
@@ -189,6 +189,16 @@
         _habits = result.Habits;
         _total = result.Total;
         _loaded = true;
+    }
+
+    // Set when a read found the acting account deactivated and the session ended (research R-17).
+    private bool _sessionEnded;
+
+    /// <summary>Ends the session of a deactivated acting account (research R-17) and marks it ended.</summary>
+    private async Task EndSessionAsync()
+    {
+        _sessionEnded = true;
+        await DeactivatedSession.EndAsync(Navigation);
     }
 
     private async Task PublishAsync(HabitId id)
@@ -270,6 +280,11 @@
         }
 
         await LoadAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         var query = string.IsNullOrWhiteSpace(_search) ? null : _search;
         _appliedQuery = query ?? string.Empty;
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("q", query), replace: true);

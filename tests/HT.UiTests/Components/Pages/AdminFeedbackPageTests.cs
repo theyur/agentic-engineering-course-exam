@@ -351,4 +351,49 @@ public sealed class AdminFeedbackPageTests : BunitContext
         Assert.Equal(0, _feedback.ResolveCalls);
         Assert.Equal(FeedbackState.Open, Assert.Single(_feedback.Items, i => i.Id == _dmytro).State);
     }
+
+    /// <summary>A filter or a row link whose read finds the account deactivated ends the session and changes no address after it.</summary>
+    [Theory]
+    [InlineData("filter")]
+    [InlineData("row")]
+    public async Task R_17_a_Deactivated_acting_administrator_gets_the_forced_navigation_on_a_filter_or_a_row_and_no_address_update(string action)
+    {
+        var cut = RenderPage();
+        Accounts.Deactivate(new AccountId(_administrator), Oct30, "Another administrator.");
+
+        var control = action == "filter"
+            ? cut.FindAll(".ht-seg button")[1]
+            : Row(cut, "Idea for the app").QuerySelector("a.ht-row-link")!;
+        await control.ClickAsync(new MouseEventArgs());
+
+        this.AssertSessionEnded("http://localhost/admin/feedback");
+        Assert.Equal(0, _notFound);
+    }
+
+    /// <summary>
+    /// The account is deactivated after a resolve or a note save (read 1), before the list is read again (read 2): the
+    /// session ends and the page shows no result Notice.
+    /// </summary>
+    [Theory]
+    [InlineData("resolve")]
+    [InlineData("note")]
+    public async Task R_17_a_Deactivated_acting_administrator_gets_the_forced_navigation_when_the_list_is_read_after_an_action(string action)
+    {
+        var cut = RenderPage(Anchor("all", _ivan));
+        if (action == "note")
+        {
+            await cut.Find("section.ht-card textarea").InputAsync(new ChangeEventArgs { Value = "Checked again." });
+        }
+
+        Accounts.DeactivateBeforeFind(new AccountId(_administrator), 2, Role.Administrator, "admin@example.com");
+
+        var control = action == "resolve"
+            ? Row(cut, "Idea for the app").QuerySelector(".ht-actions button")!
+            : cut.FindAll("section.ht-card .ht-form-actions button")[1];
+        await control.ClickAsync(new MouseEventArgs());
+
+        this.AssertSessionEnded("http://localhost" + Anchor("all", _ivan));
+        Assert.Empty(cut.FindAll(".ht-notice[role=status]"));
+        Assert.Empty(cut.FindAll(".ht-notice[role=alert]"));
+    }
 }

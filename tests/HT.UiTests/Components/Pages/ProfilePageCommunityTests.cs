@@ -249,4 +249,63 @@ public sealed class ProfilePageCommunityTests : BunitContext
         this.AssertSessionEnded("http://localhost/profile?tab=community");
         Assert.Empty(cut.FindAll("form"));
     }
+
+    /// <summary>
+    /// The account is deactivated after the profile read (1), before the custom habits (2), or after those, before the
+    /// goal history or the participation (3): each of those reads ends the session too, and the page renders nothing,
+    /// so the Account card's forms read nothing more.
+    /// </summary>
+    [Theory]
+    [InlineData("/profile?tab=custom-habits", 2)]
+    [InlineData("/profile?tab=history", 3)]
+    [InlineData("/profile?tab=community", 3)]
+    public void R_17_a_Deactivated_registered_user_gets_the_forced_navigation_on_a_later_read(string address, int find)
+    {
+        var id = SignInUser();
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateBeforeFind(id, find);
+
+        var cut = RenderAt(address);
+
+        this.AssertSessionEnded("http://localhost" + address);
+        Assert.Empty(cut.FindAll("form"));
+        Assert.Empty(cut.FindAll("table"));
+        Assert.DoesNotContain("What others can see", cut.Markup, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The account is deactivated after the save (1), before the participation is read again (2): the session ends and the
+    /// page keeps the participation last read, so the Community tab does not fall back to the Account card.
+    /// </summary>
+    [Fact]
+    public void R_17_a_Deactivated_registered_user_gets_the_forced_navigation_when_the_participation_is_read_after_a_save()
+    {
+        var owner = SignInUser();
+        var cut = RenderAt("/profile?tab=community");
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateBeforeFind(owner, 2);
+
+        cut.Find("#community-takes-part").Change(true);
+        cut.Find("#community-name").Change("Anna K.");
+        cut.Find("form").Submit();
+
+        this.AssertSessionEnded("http://localhost/profile?tab=community");
+        Assert.Contains("What others can see", cut.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Change password", cut.Markup, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The account is deactivated after the name change (1), before the profile is read again (2): the session ends and
+    /// no cookie is re-issued (the page's session service has no Identity services here, so a call would throw).
+    /// </summary>
+    [Fact]
+    public void R_17_a_Deactivated_registered_user_gets_the_forced_navigation_when_the_profile_is_read_after_a_name_change()
+    {
+        var owner = SignInUser();
+        var cut = RenderAt("/profile");
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateBeforeFind(owner, 2);
+
+        cut.Find("#profile-name").Change("Ana Lee");
+        cut.FindAll("form").Single(f => f.QuerySelector("#profile-name") is not null).Submit();
+
+        this.AssertSessionEnded("http://localhost/profile");
+    }
 }

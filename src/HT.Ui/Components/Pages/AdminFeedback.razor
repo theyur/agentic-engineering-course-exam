@@ -228,7 +228,7 @@
                 (service, token) => service.GetAsync(actingUser, wanted, token), CancellationToken.None);
             if (read.Outcome == FeedbackReadOutcome.Deactivated)
             {
-                await DeactivatedSession.EndAsync(Navigation);
+                await EndSessionAsync();
                 return;
             }
 
@@ -258,7 +258,7 @@
     {
         if (deactivated)
         {
-            await DeactivatedSession.EndAsync(Navigation);
+            await EndSessionAsync();
             return false;
         }
 
@@ -269,6 +269,16 @@
         }
 
         return true;
+    }
+
+    // Set when a read found the acting account deactivated and the session ended (research R-17).
+    private bool _sessionEnded;
+
+    /// <summary>Ends the session of a deactivated acting account (research R-17) and marks it ended.</summary>
+    private async Task EndSessionAsync()
+    {
+        _sessionEnded = true;
+        await DeactivatedSession.EndAsync(Navigation);
     }
 
     /// <summary>The Tabs' catalog and waiting-suggestion counts; false when the page ended or went to Not found.</summary>
@@ -300,6 +310,11 @@
         _applied = (filter, null);
         _result = null;
         await LoadAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         Navigation.NavigateTo(
             Navigation.GetUriWithQueryParameters(new Dictionary<string, object?> { ["filter"] = FilterQuery(filter), ["feedback"] = null }),
             replace: true);
@@ -337,6 +352,11 @@
         _applied = (_filter, id);
         _result = null;
         await LoadAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         Navigation.NavigateTo(RowAddress(id));
     }
 
@@ -354,6 +374,11 @@
         }
 
         await LoadAsync(keepNote: true);
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         _result = new ActionResult(result.Message, result.Outcome is FeedbackStateOutcome.Resolved or FeedbackStateOutcome.Reopened);
     }
 
@@ -380,10 +405,20 @@
                 return;
             case FeedbackNoteOutcome.Saved:
                 await LoadAsync();
+                if (_sessionEnded)
+                {
+                    return;
+                }
+
                 _result = new ActionResult(result.Message, Succeeded: true);
                 return;
             default:
                 await LoadAsync(keepNote: true);
+                if (_sessionEnded)
+                {
+                    return;
+                }
+
                 _result = new ActionResult(result.Message, Succeeded: false);
                 return;
         }

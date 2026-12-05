@@ -577,6 +577,11 @@
     private async Task ResumeFromNoticeAsync()
     {
         var refusal = await ResumeAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         _resumeRefusal = refusal;
     }
 
@@ -584,6 +589,11 @@
     private async Task ResumeFromCardAsync(PauseView pause)
     {
         var refusal = await ResumeAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         _pausesRefusal = refusal;
     }
 
@@ -597,7 +607,7 @@
             (service, token) => service.ResumeAsync(_actingUser, new GoalId(Id), token), CancellationToken.None);
         if (result.Outcome == ResumeOutcome.Deactivated)
         {
-            await DeactivatedSession.EndAsync(Navigation);
+            await EndSessionAsync();
             return null;
         }
 

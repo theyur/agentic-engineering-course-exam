@@ -231,25 +231,63 @@
             return;
         }
 
-        _profile = result.Profile;
+        // The profile is kept only after the later reads, so a page whose session one of them ended renders nothing, not
+        // even the Account card's forms, which read again (research R-17).
         var custom = await CustomHabits.ListAsync(_actingUser, CancellationToken.None);
+        if (custom.Outcome == CustomHabitListOutcome.Deactivated)
+        {
+            await EndSessionAsync();
+            return;
+        }
+
         _customHabits = custom.Outcome == CustomHabitListOutcome.Found ? custom.Habits : null;
         if (_customHabits is not null && ShowsHistory)
         {
             var history = await Attempts.GetGoalHistoryAsync(_actingUser, CancellationToken.None);
+            if (history.Outcome == GoalHistoryListOutcome.Deactivated)
+            {
+                await EndSessionAsync();
+                return;
+            }
+
             _goalHistory = history.Outcome == GoalHistoryListOutcome.Found ? history.Entries : null;
         }
 
         if (_customHabits is not null && ShowsCommunity)
         {
             await ReadParticipationAsync();
+            if (_sessionEnded)
+            {
+                return;
+            }
         }
+
+        _profile = result.Profile;
     }
 
-    /// <summary>Slice 9 (HP-003): one GetParticipationAsync for the form and the card "What others can see".</summary>
+    // Set when a read found the acting account deactivated and the session ended (research R-17).
+    private bool _sessionEnded;
+
+    /// <summary>Ends the session of a deactivated acting account (research R-17) and marks it ended.</summary>
+    private async Task EndSessionAsync()
+    {
+        _sessionEnded = true;
+        await DeactivatedSession.EndAsync(Navigation);
+    }
+
+    /// <summary>
+    /// Slice 9 (HP-003): one GetParticipationAsync for the form and the card "What others can see". A deactivated acting
+    /// account ends the session and keeps the participation last read (research R-17).
+    /// </summary>
     private async Task ReadParticipationAsync()
     {
         var participation = await Community.GetParticipationAsync(_actingUser, CancellationToken.None);
+        if (participation.Outcome == ParticipationReadOutcome.Deactivated)
+        {
+            await EndSessionAsync();
+            return;
+        }
+
         _participation = participation.Outcome == ParticipationReadOutcome.Found ? participation.Participation : null;
     }
 
@@ -273,10 +311,18 @@
 
     private Task RefreshSessionAsync(PasswordChangeResult result) => AccountSession.RefreshSignInAsync(_actingUser);
 
-    // After a name change the header is read again and the cookie re-issued, so the avatar letter follows (HP-017).
+    // After a name change the header is read again and the cookie re-issued, so the avatar letter follows (HP-017). A
+    // deactivated acting account ends the session instead, and no cookie is re-issued (research R-17).
     private async Task NameChangedAsync()
     {
-        if ((await Profiles.GetProfileAsync(_actingUser, CancellationToken.None)).Profile is { } profile)
+        var read = await Profiles.GetProfileAsync(_actingUser, CancellationToken.None);
+        if (read.Outcome == ProfileReadOutcome.Deactivated)
+        {
+            await EndSessionAsync();
+            return;
+        }
+
+        if (read.Profile is { } profile)
         {
             _profile = profile;
         }
