@@ -90,8 +90,8 @@ Verdict: **compatible**. The locked F001 to F011 AC code compiles unchanged.
 
 ## Notes for the owner
 
-- **SPEC §3 (D-1).** The registered-user line of SPEC §3 should gain "send feedback to the administrators". The
-  spec's Clarifications leave this edit to you in this PR; the slice does not touch `SPEC.md`.
+- **SPEC §3 (D-1).** The registered-user line of SPEC §3 now includes "send feedback to the administrators", added
+  in this PR at the owner's request, as the spec's Clarifications left to the owner.
 - **Two test changes that tasks.md does not list as on purpose.** Both are mechanical, but please review them:
   - `tests/HT.IntegrationTests/Community/CommunityMigrationTests.cs`: the accounts and the non-participant read-back
     now run at the latest schema, in their own scope after the migration steps. Since slice 11, `AccountStore` and
