@@ -2,7 +2,7 @@
   "group": "sources",
   "feature": "specs/012-administration",
   "files": {
-    "specs/012-administration/acceptance.md": "5c7100a78a0ed6e3462cb64b5c00b87651f941b14ef86129135532159be3fdfd"
+    "specs/012-administration/acceptance.md": "2dcea46a7f06dba41166fb00229bab0659432dee2acf8852669d3afded742a3b"
   },
   "spec": {
     "path": "specs/012-administration/spec.md",

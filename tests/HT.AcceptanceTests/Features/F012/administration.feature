@@ -79,9 +79,9 @@ Feature: Administration
     Then the result is "You are not signed in."
 
     Examples:
-      | n  | input                                                         |
-      | 01 | with the topic "Other" and the message "Anonymous X007R01"    |
-      | 02 | with no topic and the message ""                              |
+      | n  | input                                                       |
+      | 01 | with the topic "Other" and the message "Anonymous X007R01" |
+      | 02 | with no topic and the message ""                            |
 
   @AC-008 @FR-002 @US1-AS6
   Scenario Outline: An administrator cannot send feedback
@@ -117,16 +117,16 @@ Feature: Administration
 
   @AC-011 @FR-004 @FR-041
   Scenario Outline: The sender cannot list or read their own feedback
-    Given the registered user `fb-X011@example.com`
+    Given the registered user `fb-X011R<n>@example.com`
     And the item's administrator
-    And `fb-X011@example.com` sent feedback "Other" / "My own feedback X011"
-    When `fb-X011@example.com` <action>
+    And `fb-X011R<n>@example.com` sent feedback "Other" / "My own feedback X011R<n>"
+    When `fb-X011R<n>@example.com` <action>
     Then the result is "Only administrators can review feedback."
 
     Examples:
-      | n  | action                                    |
-      | 01 | lists feedback with the filter All        |
-      | 02 | reads the item from `fb-X011@example.com` |
+      | n  | action                                       |
+      | 01 | lists feedback with the filter All           |
+      | 02 | reads the item from `fb-X011R02@example.com` |
 
   @AC-012 @FR-010 @US2-AS1
   Scenario: Open feedback is listed newest first
@@ -171,9 +171,9 @@ Feature: Administration
     And listing feedback with the filter All lists the item from `fb-X015R<n>@example.com` with the state <state>
 
     Examples:
-      | n  | before                                                                                                    | action   | result                               | state      |
+      | n  | before                                                                                                     | action   | result                               | state      |
       | 01 | the item's administrator resolved the item from `fb-X015R01@example.com`, which gave "Feedback resolved." | resolves | "This feedback is already resolved." | "Resolved" |
-      | 02 | nothing else happened                                                                                     | reopens  | "This feedback is already open."     | "Open"     |
+      | 02 | nothing else happened                                                                                      | reopens  | "This feedback is already open."     | "Open"     |
 
   @AC-016 @FR-011 @FR-013 @US2-AS4
   Scenario: A saved note is read with the full message, also by another administrator
@@ -338,8 +338,8 @@ Feature: Administration
     Then the result is <result>
 
     Examples:
-      | n  | before                                                                     | actor                     | result                                     |
-      | 01 | nothing else happened                                                      | the anonymous visitor     | "You are not signed in."                   |
+      | n  | before                                                                     | actor                    | result                                     |
+      | 01 | nothing else happened                                                      | the anonymous visitor    | "You are not signed in."                   |
       | 02 | `fb-X027R02@example.com` was deactivated with the reason "Misuse X027R02" | `fb-X027R02@example.com` | "This account is deactivated."             |
       | 03 | nothing else happened                                                      | `fb-X027R03@example.com` | "Only administrators can review feedback." |
 
@@ -361,9 +361,9 @@ Feature: Administration
     And it gives no signed-in acting user
 
     Examples:
-      | n  | email                           |
-      | 01 | "bad-X029R01@example.com"       |
-      | 02 | "  bad-x029r02@EXAMPLE.COM  "   |
+      | n  | email                          |
+      | 01 | "bad-X029R01@example.com"      |
+      | 02 | "  bad-x029r02@EXAMPLE.COM  " |
 
   @AC-030 @FR-030 @US3-AS3
   Scenario: A wrong password of a deactivated account gives the usual text
@@ -385,7 +385,6 @@ Feature: Administration
 
   @AC-032 @FR-030
   Scenario: The correct password of a deactivated account resets the failure count
-    # Without the reset, the fifth failure in a row at 11:30:20Z would block sign-in and give "Email or password is not correct." here.
     Given the registered user `bad-X032@example.com`
     And the item's administrator
     And `bad-X032@example.com` was deactivated with the reason "Misuse X032"
@@ -394,6 +393,7 @@ Feature: Administration
     And at 2026-11-30T11:30:20Z `bad-X032@example.com` signed in with `wrong-password`, which gave "Email or password is not correct."
     When at 2026-11-30T11:30:30Z `bad-X032@example.com` signs in with `walking42`
     Then the result is "This account is deactivated. Contact the administrators."
+    # Without the reset, the fifth failure in a row at 11:30:20Z would block sign-in and give "Email or password is not correct." here.
 
   @AC-033 @FR-024 @FR-030
   Scenario: After reactivation the account signs in with the same password
@@ -414,14 +414,14 @@ Feature: Administration
     Then the result is "This account is deactivated."
 
     Examples:
-      | n  | action                                                            |
-      | 01 | lists the goals                                                   |
-      | 02 | reads the history of the goal from 2026-11-18 to 2026-11-20       |
-      | 03 | lists the custom habits                                           |
-      | 04 | reads the participation of `bad-X034R04@example.com`              |
-      | 05 | browses the catalog with the goal information                     |
-      | 06 | browses only the tracked catalog habits                           |
-      | 07 | reads the details of `ReadingX034R07` with the goal information   |
+      | n  | action                                                          |
+      | 01 | lists the goals                                                 |
+      | 02 | reads the history of the goal from 2026-11-18 to 2026-11-20     |
+      | 03 | lists the custom habits                                         |
+      | 04 | reads the participation of `bad-X034R04@example.com`            |
+      | 05 | browses the catalog with the goal information                   |
+      | 06 | browses only the tracked catalog habits                         |
+      | 07 | reads the details of `ReadingX034R07` with the goal information |
 
   @AC-035 @FR-031 @US3-AS5
   Scenario Outline: A deactivated acting user is refused by the earlier changing use cases, and nothing changes
@@ -435,11 +435,11 @@ Feature: Administration
     And at 2026-11-30T12:30:00Z <check>
 
     Examples:
-      | n  | action                                                                                                                   | check                                                                                                                |
-      | 01 | records `Yes` for 2026-11-28                                                                                             | `bad-X035R01@example.com` reads the history of the goal from 2026-11-28 to 2026-11-28: 2026-11-28 has no record     |
-      | 02 | creates the custom habit `TeaX035R02` with the category Other, the intent Build, the icon `book-open` and no description | `bad-X035R02@example.com` lists the custom habits: the list does not contain `TeaX035R02`                           |
-      | 03 | sends feedback with the topic "Other" and the message "Too late X035R03"                                                 | the item's administrator lists feedback with the filter All: it does not list the item from `bad-X035R03@example.com` |
-      | 04 | takes part as "LateX035R04"                                                                                              | `bad-X035R04@example.com` reads the participation: "not taking part" and no public display name                     |
+      | n  | action                                                                                                                  | check                                                                                                                  |
+      | 01 | records `Yes` for 2026-11-28                                                                                            | `bad-X035R01@example.com` reads the history of the goal from 2026-11-28 to 2026-11-28: 2026-11-28 has no record       |
+      | 02 | creates the custom habit `TeaX035R02` with the category Other, the intent Build, the icon `book-open` and no description | `bad-X035R02@example.com` lists the custom habits: the list does not contain `TeaX035R02`                             |
+      | 03 | sends feedback with the topic "Other" and the message "Too late X035R03"                                                | the item's administrator lists feedback with the filter All: it does not list the item from `bad-X035R03@example.com` |
+      | 04 | takes part as "LateX035R04"                                                                                             | `bad-X035R04@example.com` reads the participation: "not taking part" and no public display name                       |
 
   @AC-036 @FR-002 @FR-031
   Scenario: The deactivated refusal comes right after the signed-in check
@@ -498,9 +498,9 @@ Feature: Administration
     And the item's administrator lists accounts: the account row of `bad-X039R<n>@example.com` gives <row>
 
     Examples:
-      | n  | before                                                                            | action                                                                         | result                                  | row                                                                                                  |
+      | n  | before                                                                            | action                                                                         | result                                 | row                                                                                                |
       | 01 | `bad-X039R01@example.com` was deactivated with the reason "First reason X039R01" | deactivates `bad-X039R01@example.com` with the reason "Second reason X039R01" | "This account is already deactivated." | the state "Deactivated", the deactivation date `2026-11-30` and the reason "First reason X039R01" |
-      | 02 | nothing else happened                                                             | reactivates `bad-X039R02@example.com`                                         | "This account is already active."       | the state "Active"                                                                                   |
+      | 02 | nothing else happened                                                             | reactivates `bad-X039R02@example.com`                                          | "This account is already active."      | the state "Active"                                                                                 |
 
   @AC-040 @FR-025 @US3-AS9
   Scenario Outline: An administrator account cannot be deactivated
@@ -511,7 +511,7 @@ Feature: Administration
     And `adm-X040R<n>@example.com` signs in with `admin2026`: sign-in succeeds
 
     Examples:
-      | n  | action                                                                    | result                                          |
+      | n  | action                                                                   | result                                          |
       | 01 | deactivates `adm-X040R01@example.com` with the reason "Lock out X040R01" | "Administrator accounts cannot be deactivated." |
       | 02 | reactivates `adm-X040R02@example.com`                                    | "This account is already active."               |
 
@@ -523,8 +523,8 @@ Feature: Administration
     Then the result is <result>
 
     Examples:
-      | n  | target                                                                                         | account                    | result                                          |
-      | 01 | the administrator `adm-X041R01@example.com`                                                   | `adm-X041R01@example.com` | "Administrator accounts cannot be deactivated." |
+      | n  | target                                                                                           | account                   | result                                          |
+      | 01 | the administrator `adm-X041R01@example.com`                                                      | `adm-X041R01@example.com` | "Administrator accounts cannot be deactivated." |
       | 02 | the registered user `bad-X041R02@example.com`, who was deactivated with the reason "First X041R02" | `bad-X041R02@example.com` | "This account is already deactivated."          |
 
   @AC-042 @FR-020 @FR-025 @US3-AS10
@@ -540,7 +540,7 @@ Feature: Administration
       | n  | before                                                                         | action                                                                    | state         |
       | 01 | nothing else happened                                                          | lists accounts                                                            | "Active"      |
       | 02 | nothing else happened                                                          | deactivates `target-X042R02@example.com` with the reason "Misuse X042R02" | "Active"      |
-      | 03 | `target-X042R03@example.com` was deactivated with the reason "Misuse X042R03" | reactivates `target-X042R03@example.com`                                 | "Deactivated" |
+      | 03 | `target-X042R03@example.com` was deactivated with the reason "Misuse X042R03" | reactivates `target-X042R03@example.com`                                  | "Deactivated" |
 
   @AC-043 @FR-020 @FR-025 @US3-AS10
   Scenario Outline: The anonymous visitor cannot manage accounts
@@ -555,7 +555,7 @@ Feature: Administration
       | n  | before                                                                         | action                                                                    | state         |
       | 01 | nothing else happened                                                          | lists accounts                                                            | "Active"      |
       | 02 | nothing else happened                                                          | deactivates `target-X043R02@example.com` with the reason "Misuse X043R02" | "Active"      |
-      | 03 | `target-X043R03@example.com` was deactivated with the reason "Misuse X043R03" | reactivates `target-X043R03@example.com`                                 | "Deactivated" |
+      | 03 | `target-X043R03@example.com` was deactivated with the reason "Misuse X043R03" | reactivates `target-X043R03@example.com`                                  | "Deactivated" |
 
   @AC-044 @FR-025 @US3-AS10
   Scenario Outline: An unknown account identifier is refused
@@ -564,10 +564,10 @@ Feature: Administration
     Then the result is "This account does not exist."
 
     Examples:
-      | n  | action                                                                      |
+      | n  | action                                                                     |
       | 01 | deactivates an unknown account identifier with the reason "Misuse X044R01" |
-      | 02 | reactivates an unknown account identifier                                   |
-      | 03 | deactivates an unknown account identifier with the reason ""                |
+      | 02 | reactivates an unknown account identifier                                  |
+      | 03 | deactivates an unknown account identifier with the reason ""               |
       | 04 | deactivates an unknown account identifier with the reason `a`×501          |
 
   @AC-045 @FR-025 @FR-031
@@ -579,8 +579,8 @@ Feature: Administration
     Then the result is <result>
 
     Examples:
-      | n  | before                                                                       | actor                       | result                                     |
-      | 01 | nothing else happened                                                        | the anonymous visitor       | "You are not signed in."                   |
+      | n  | before                                                                       | actor                      | result                                     |
+      | 01 | nothing else happened                                                        | the anonymous visitor      | "You are not signed in."                   |
       | 02 | `user-X045R02@example.com` was deactivated with the reason "Misuse X045R02" | `user-X045R02@example.com` | "This account is deactivated."             |
       | 03 | nothing else happened                                                        | `user-X045R03@example.com` | "Only administrators can manage accounts." |
 
@@ -643,11 +643,11 @@ Feature: Administration
 
   @AC-051 @FR-021 @US3-AS15
   Scenario: The registration month is taken in the account's own time zone
-    # At 2026-10-31T12:30:00Z it is 1 November 01:30 in Auckland and 31 October in Kyiv and in UTC.
     Given at 2026-10-31T12:30:00Z the anonymous visitor registered the email `nz-X051@example.com` with the password `walking42` and the time zone `Pacific/Auckland`, and registration succeeded
     And the administrator `admin-X051@example.com` in `Europe/Kyiv`
     When the item's administrator lists accounts
     Then the account row of `nz-X051@example.com` gives the registration month `November 2026`
+    # At 2026-10-31T12:30:00Z it is 1 November 01:30 in Auckland and 31 October in Kyiv and in UTC.
 
   @AC-052 @FR-021 @US3-AS16
   Scenario: The deactivation date is taken in the administrator's time zone
@@ -792,9 +792,9 @@ Feature: Administration
     Then it is <count>
 
     Examples:
-      | n  | before                                                                                                                                                                       | count |
-      | 01 | nothing else happened                                                                                                                                                        | 3     |
-      | 02 | the item's administrator resolved the item from `demo21@example.com`, which gave "Feedback resolved."                                                                        | 2     |
+      | n  | before                                                                                                                                                                         | count |
+      | 01 | nothing else happened                                                                                                                                                          | 3     |
+      | 02 | the item's administrator resolved the item from `demo21@example.com`, which gave "Feedback resolved."                                                                         | 2     |
       | 03 | the item's administrator resolved the item from `demo21@example.com`, which gave "Feedback resolved.", and then `fb-X065R03@example.com` sent feedback "Other" / "Count check X065R03" | 3     |
 
   @AC-066 @FR-030 @FR-050 @US5-AS5

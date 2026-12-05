@@ -347,10 +347,10 @@ Examples:
 
 ### AC-011 (FR-004; FR-041) The sender cannot list or read their own feedback
 
-- Given the registered user `fb-X011@example.com`
+- Given the registered user `fb-X011R<n>@example.com`
 - And the item's administrator
-- And `fb-X011@example.com` sent feedback "Other" / "My own feedback X011"
-- When `fb-X011@example.com` <action>
+- And `fb-X011R<n>@example.com` sent feedback "Other" / "My own feedback X011R<n>"
+- When `fb-X011R<n>@example.com` <action>
 - Then the result is "Only administrators can review feedback."
 
 Examples:
@@ -358,7 +358,7 @@ Examples:
 | n | action |
 |---|---|
 | 01 | lists feedback with the filter All |
-| 02 | reads the item from `fb-X011@example.com` |
+| 02 | reads the item from `fb-X011R02@example.com` |
 
 ### AC-012 (FR-010; US2-AS1) Open feedback is listed newest first
 
