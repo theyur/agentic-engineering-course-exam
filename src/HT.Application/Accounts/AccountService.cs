@@ -96,13 +96,18 @@ public sealed class AccountService
         }
 
         var passwordVersion = await _store.CheckPasswordAsync(account.Id, password ?? string.Empty, cancellationToken);
+        var checkedAfterDeactivation = false;
 
         for (var save = 0; save < MaxSignInSaves; save++)
         {
             var next = passwordVersion is not null ? SignInBlock.AfterSuccess() : state.AfterFailureAt(now);
             if (await _store.TrySaveSignInBlockAsync(account.Id, account.SignInBlock, next, passwordVersion, cancellationToken))
             {
-                return passwordVersion is not null ? SignInResult.SignedIn(account, passwordVersion) : SignInResult.Failed;
+                // Slice 11 (FR-030): a correct password resets the count as for a success, then a deactivated account
+                // gets its notice and no acting user.
+                return passwordVersion is null ? SignInResult.Failed
+                    : account.Deactivation is not null ? SignInResult.Deactivated
+                    : SignInResult.SignedIn(account, passwordVersion);
             }
 
             if (await _store.FindByIdAsync(account.Id, cancellationToken) is not { } reread)
@@ -115,6 +120,16 @@ public sealed class AccountService
             if (state.IsBlockedAt(now))
             {
                 return SignInResult.Failed;
+            }
+
+            // Slice 11 (research R-04): a deactivation between the check and the save renewed the password version, so
+            // the save lost. Deactivation does not change the password, so it is checked once more against the new
+            // version: correct resets the count and gives the notice, wrong counts a failure. A re-read active account
+            // keeps slice 1's rule: a changed version is never checked again, so the attempt fails closed (HP-007).
+            if (account.Deactivation is not null && passwordVersion is not null && !checkedAfterDeactivation)
+            {
+                checkedAfterDeactivation = true;
+                passwordVersion = await _store.CheckPasswordAsync(account.Id, password ?? string.Empty, cancellationToken);
             }
         }
 
@@ -163,9 +178,17 @@ public sealed class AccountService
             return PasswordChangeResult.PasswordRuleNotMet;
         }
 
-        // False when the password changed between the check and the change, for example in another session.
-        return await _store.ChangePasswordAsync(account.Id, current, newPassword!, cancellationToken)
-            ? PasswordChangeResult.Changed
+        if (await _store.ChangePasswordAsync(account.Id, current, newPassword!, cancellationToken))
+        {
+            return PasswordChangeResult.Changed;
+        }
+
+        // False when the password changed between the check and the change, for example in another session, or (slice 11,
+        // research R-02) when a deactivation renewed the account's stamps meanwhile: the account is read again to tell
+        // the two apart.
+        var again = await ActingAccountCheck.CheckAsync(_store, actingUser, cancellationToken);
+        return again.State == ActingAccountState.Deactivated
+            ? PasswordChangeResult.Deactivated
             : PasswordChangeResult.CurrentPasswordWrong;
     }
 

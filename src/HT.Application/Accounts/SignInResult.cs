@@ -7,6 +7,9 @@ public enum SignInOutcome
 {
     Failed,
     SignedIn,
+
+    /// <summary>Slice 11 (FR-030): the correct password of a deactivated account; no acting user, no session.</summary>
+    Deactivated,
 }
 
 /// <summary>The result of a sign-in. Every failure has the same text (FR-007); no refusal is an exception (ADR 0005).</summary>
@@ -35,6 +38,10 @@ public sealed class SignInResult
     public PasswordVersion? PasswordVersion { get; }
 
     internal static SignInResult Failed { get; } = new(SignInOutcome.Failed, AccountTexts.SignInFailed, null, null);
+
+    /// <summary>Slice 11 (FR-030): "This account is deactivated. Contact the administrators.", with no acting user and no password version.</summary>
+    internal static SignInResult Deactivated { get; } =
+        new(SignInOutcome.Deactivated, AccountTexts.SignInDeactivated, null, null);
 
     internal static SignInResult SignedIn(Account account, PasswordVersion passwordVersion) =>
         new(SignInOutcome.SignedIn, null, ActingUser.ForAccount(account.Id, account.Role), passwordVersion);

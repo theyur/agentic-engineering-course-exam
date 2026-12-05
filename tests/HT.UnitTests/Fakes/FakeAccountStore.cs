@@ -19,6 +19,7 @@ public sealed class FakeAccountStore : IAccountStore
     private string? _passwordAfterNextCheck;
     private Action? _beforeNextFindById;
     private AccountDeactivation? _deactivateOnNextPasswordChange;
+    private AccountDeactivation? _deactivateAfterNextCheck;
 
     /// <summary>Calls of <see cref="TrySaveSignInBlockAsync"/>, lost ones included.</summary>
     public int SaveCount { get; private set; }
@@ -208,6 +209,20 @@ public sealed class FakeAccountStore : IAccountStore
         }
     }
 
+    /// <summary>
+    /// Slice 11 (research R-04): makes the next <see cref="CheckPasswordAsync"/> return its verdict and then deactivate the
+    /// account (renewing its password version), as a deactivation right between a sign-in's password check and its save
+    /// would.
+    /// </summary>
+    public void DeactivateAfterNextCheck(DateTimeOffset at, string reason)
+    {
+        var deactivation = new AccountDeactivation(at, ReasonOf(reason));
+        lock (_gate)
+        {
+            _deactivateAfterNextCheck = deactivation;
+        }
+    }
+
     /// <summary>Sets the stored time zone (null for none), for arranging a test and for the goal fake's first goal.</summary>
     public void SetStoredTimeZone(AccountId id, string? timeZone)
     {
@@ -345,6 +360,12 @@ public sealed class FakeAccountStore : IAccountStore
             {
                 _passwordAfterNextCheck = null;
                 entry.ChangePassword(changed);
+            }
+
+            if (entry is not null && _deactivateAfterNextCheck is { } deactivation)
+            {
+                _deactivateAfterNextCheck = null;
+                entry.Deactivate(deactivation);
             }
 
             return Task.FromResult(version);

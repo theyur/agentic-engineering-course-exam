@@ -7,6 +7,9 @@ public enum PasswordChangeOutcome
     CurrentPasswordWrong,
     PasswordRuleNotMet,
     Changed,
+
+    /// <summary>Slice 11 (FR-031, research R-02): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>The result of changing the acting user's own password. No refusal is an exception (ADR 0005).</summary>
@@ -33,4 +36,8 @@ public sealed class PasswordChangeResult
         new(PasswordChangeOutcome.PasswordRuleNotMet, AccountTexts.PasswordRule);
 
     internal static PasswordChangeResult Changed { get; } = new(PasswordChangeOutcome.Changed, null);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static PasswordChangeResult Deactivated { get; } =
+        new(PasswordChangeOutcome.Deactivated, AccountTexts.Deactivated);
 }
