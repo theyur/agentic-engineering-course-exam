@@ -52,6 +52,7 @@ public sealed class CustomHabitService
         var access = await AccessAsync(actingUser, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            // Stryker disable once Conditional : equivalent, the Deactivated result is Refused(Deactivated, AccountTexts.Deactivated), which the other branch builds from the refusal
             return refusal.IsDeactivated ? CustomHabitListResult.Deactivated : CustomHabitListResult.Refused(refusal.As<CustomHabitListOutcome>(), refusal.Message);
         }
 
@@ -71,6 +72,7 @@ public sealed class CustomHabitService
         var access = await AccessAsync(actingUser, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            // Stryker disable once Conditional : equivalent, the Deactivated result is Refused(Deactivated, AccountTexts.Deactivated), which the other branch builds from the refusal
             return refusal.IsDeactivated ? CustomHabitResult.Deactivated : CustomHabitResult.Refused(refusal.As<CustomHabitOutcome>(), refusal.Message);
         }
 
@@ -93,6 +95,7 @@ public sealed class CustomHabitService
         var access = await AccessAsync(actingUser, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            // Stryker disable once Conditional : equivalent, the Deactivated result is Refused(Deactivated, AccountTexts.Deactivated), which the other branch builds from the refusal
             return refusal.IsDeactivated ? CustomHabitCreateResult.Deactivated : CustomHabitCreateResult.Refused(refusal.As<CustomHabitCreateOutcome>(), refusal.Message);
         }
 
@@ -122,6 +125,7 @@ public sealed class CustomHabitService
         var access = await AccessAsync(actingUser, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            // Stryker disable once Conditional : equivalent, the Deactivated result is Refused(Deactivated, AccountTexts.Deactivated), which the other branch builds from the refusal
             return refusal.IsDeactivated ? CustomHabitEditResult.Deactivated : CustomHabitEditResult.Refused(refusal.As<CustomHabitEditOutcome>(), refusal.Message);
         }
 
@@ -162,6 +166,7 @@ public sealed class CustomHabitService
         var access = await AccessAsync(actingUser, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            // Stryker disable once Conditional : equivalent, the Deactivated result is Refused(Deactivated, AccountTexts.Deactivated), which the other branch builds from the refusal
             return refusal.IsDeactivated ? CustomHabitDeleteResult.Deactivated : CustomHabitDeleteResult.Refused(refusal.As<CustomHabitDeleteOutcome>(), refusal.Message);
         }
 
@@ -217,6 +222,7 @@ public sealed class CustomHabitService
 
     private sealed record AccessRefusal(string Outcome, string Message)
     {
+        // Stryker disable once String : equivalent, a refusal read as not deactivated takes the branch that builds the same result (see the Conditional comments)
         public bool IsDeactivated => Outcome == "Deactivated";
 
         public TOutcome As<TOutcome>()

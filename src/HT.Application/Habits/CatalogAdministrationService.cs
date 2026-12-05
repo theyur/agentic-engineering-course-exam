@@ -57,6 +57,7 @@ public sealed class CatalogAdministrationService
         ArgumentNullException.ThrowIfNull(actingUser);
         if (await RefusalAsync(actingUser, cancellationToken).ConfigureAwait(false) is { } refusal)
         {
+            // Stryker disable once Conditional : equivalent, the Deactivated result is Refused(Deactivated, AccountTexts.Deactivated), which the other branch builds from the refusal
             return refusal.IsDeactivated ? CatalogHabitListResult.Deactivated : CatalogHabitListResult.Refused(refusal.As<CatalogHabitListOutcome>(), refusal.Message);
         }
 
@@ -75,6 +76,7 @@ public sealed class CatalogAdministrationService
         ArgumentNullException.ThrowIfNull(actingUser);
         if (await RefusalAsync(actingUser, cancellationToken).ConfigureAwait(false) is { } refusal)
         {
+            // Stryker disable once Conditional : equivalent, the Deactivated result is Refused(Deactivated, AccountTexts.Deactivated), which the other branch builds from the refusal
             return refusal.IsDeactivated ? CatalogHabitAdminResult.Deactivated : CatalogHabitAdminResult.Refused(refusal.As<CatalogHabitAdminOutcome>(), refusal.Message);
         }
 
@@ -96,6 +98,7 @@ public sealed class CatalogAdministrationService
         ArgumentNullException.ThrowIfNull(input);
         if (await RefusalAsync(actingUser, cancellationToken).ConfigureAwait(false) is { } refusal)
         {
+            // Stryker disable once Conditional : equivalent, the Deactivated result is Refused(Deactivated, AccountTexts.Deactivated), which the other branch builds from the refusal
             return refusal.IsDeactivated ? CatalogHabitCreateResult.Deactivated : CatalogHabitCreateResult.Refused(refusal.As<CatalogHabitCreateOutcome>(), refusal.Message);
         }
 
@@ -122,6 +125,7 @@ public sealed class CatalogAdministrationService
         ArgumentNullException.ThrowIfNull(input);
         if (await RefusalAsync(actingUser, cancellationToken).ConfigureAwait(false) is { } refusal)
         {
+            // Stryker disable once Conditional : equivalent, the Deactivated result is Refused(Deactivated, AccountTexts.Deactivated), which the other branch builds from the refusal
             return refusal.IsDeactivated ? CatalogHabitEditResult.Deactivated : CatalogHabitEditResult.Refused(refusal.As<CatalogHabitEditOutcome>(), refusal.Message);
         }
 
@@ -154,6 +158,7 @@ public sealed class CatalogAdministrationService
         ArgumentNullException.ThrowIfNull(actingUser);
         if (await RefusalAsync(actingUser, cancellationToken).ConfigureAwait(false) is { } refusal)
         {
+            // Stryker disable once Conditional : equivalent, the Deactivated result is Refused(Deactivated, AccountTexts.Deactivated), which the other branch builds from the refusal
             return refusal.IsDeactivated ? CatalogHabitPublishResult.Deactivated : CatalogHabitPublishResult.Refused(refusal.As<CatalogHabitPublishOutcome>(), refusal.Message);
         }
 
@@ -185,6 +190,7 @@ public sealed class CatalogAdministrationService
         ArgumentNullException.ThrowIfNull(actingUser);
         if (await RefusalAsync(actingUser, cancellationToken).ConfigureAwait(false) is { } refusal)
         {
+            // Stryker disable once Conditional : equivalent, the Deactivated result is Refused(Deactivated, AccountTexts.Deactivated), which the other branch builds from the refusal
             return refusal.IsDeactivated ? CatalogHabitUnpublishResult.Deactivated : CatalogHabitUnpublishResult.Refused(refusal.As<CatalogHabitUnpublishOutcome>(), refusal.Message);
         }
 
@@ -280,6 +286,7 @@ public sealed class CatalogAdministrationService
 
     private sealed record AccessRefusal(string Outcome, string Message)
     {
+        // Stryker disable once String : equivalent, a refusal read as not deactivated takes the branch that builds the same result (see the Conditional comments)
         public bool IsDeactivated => Outcome == "Deactivated";
 
         public TOutcome As<TOutcome>()

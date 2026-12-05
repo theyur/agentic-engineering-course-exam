@@ -189,8 +189,9 @@ public static class FeedbackTexts
     public static string SentLine(string senderEmail, DateOnly sentOn, TimeOnly sentAtTime)
     {
         ArgumentNullException.ThrowIfNull(senderEmail);
-        return senderEmail + Separator + DateTexts.DayMonth(sentOn) + ", "
-            + sentAtTime.ToString("HH:mm", CultureInfo.InvariantCulture);
+        // Stryker disable once String : equivalent, the invariant culture's default time format is also "HH:mm"
+        var time = sentAtTime.ToString("HH:mm", CultureInfo.InvariantCulture);
+        return senderEmail + Separator + DateTexts.DayMonth(sentOn) + ", " + time;
     }
 
     /// <summary>The internal note field's whole label, as one text.</summary>

@@ -328,6 +328,22 @@ public sealed class SignInTests
     }
 
     [Fact]
+    public async Task A_deactivated_account_whose_saves_keep_losing_has_its_password_checked_again_only_once()
+    {
+        // Research R-04: the second check happens once per attempt; later lost saves retry with its version.
+        _store.Add("deact-race-lost@example.com", Password, block: new SignInBlock(2, null));
+        _store.DeactivateAfterNextCheck(At(9, 0, 0), "Spam display name x7");
+        _store.LoseNextSaves(3);
+
+        var result = await SignInAsync("deact-race-lost@example.com", Password);
+
+        Assert.Equal(SignInOutcome.Deactivated, result.Outcome);
+        Assert.Equal(2, _store.PasswordCheckCount);
+        Assert.Equal(4, _store.SaveCount);
+        Assert.Equal(1, _store.SuccessfulSaveCount);
+    }
+
+    [Fact]
     public async Task A_deactivation_between_the_check_and_the_save_fails_and_counts_a_wrong_password()
     {
         _store.Add("deact-race-wrong@example.com", Password, block: new SignInBlock(2, null));

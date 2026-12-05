@@ -95,7 +95,8 @@ public sealed class AccountService
             return SignInResult.Failed;
         }
 
-        var passwordVersion = await _store.CheckPasswordAsync(account.Id, password ?? string.Empty, cancellationToken);
+        var candidate = password ?? string.Empty;
+        var passwordVersion = await _store.CheckPasswordAsync(account.Id, candidate, cancellationToken);
         var checkedAfterDeactivation = false;
 
         for (var save = 0; save < MaxSignInSaves; save++)
@@ -129,7 +130,7 @@ public sealed class AccountService
             if (account.Deactivation is not null && passwordVersion is not null && !checkedAfterDeactivation)
             {
                 checkedAfterDeactivation = true;
-                passwordVersion = await _store.CheckPasswordAsync(account.Id, password ?? string.Empty, cancellationToken);
+                passwordVersion = await _store.CheckPasswordAsync(account.Id, candidate, cancellationToken);
             }
         }
 
