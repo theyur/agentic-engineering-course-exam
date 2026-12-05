@@ -44,6 +44,40 @@ public sealed class SignInFormTests : BunitContext
         Assert.Empty(_succeeded);
     }
 
+    [Fact]
+    public void HP_007_a_deactivated_account_with_the_correct_password_shows_the_Notice_at_the_top_of_the_form_card()
+    {
+        var account = _store.Add("ana@example.com", "walking42");
+        _store.Deactivate(account.Id, new DateTimeOffset(2026, 12, 4, 10, 0, 0, TimeSpan.Zero), "Spam.");
+        var cut = RenderForm();
+
+        Submit(cut, "ana@example.com", "walking42", keepSignedIn: false);
+
+        var notice = cut.Find("form > .ht-notice");
+        Assert.Contains("ht-notice", cut.Find("form").FirstElementChild!.ClassList);
+        Assert.Equal("alert", notice.GetAttribute("role"));
+        Assert.Equal("This account is deactivated. Contact the administrators.", notice.TextContent);
+        Assert.Empty(cut.FindAll("#sign-in-password-error"));
+        Assert.Null(cut.Find("#sign-in-password").GetAttribute("aria-invalid"));
+        Assert.Equal("ana@example.com", cut.Find("#sign-in-email").GetAttribute("value"));
+        Assert.True(string.IsNullOrEmpty(cut.Find("#sign-in-password").GetAttribute("value")));
+        Assert.Empty(_succeeded);
+    }
+
+    [Fact]
+    public void HP_007_a_deactivated_account_with_a_wrong_password_keeps_the_unchanged_text_under_the_password_field()
+    {
+        var account = _store.Add("ana@example.com", "walking42");
+        _store.Deactivate(account.Id, new DateTimeOffset(2026, 12, 4, 10, 0, 0, TimeSpan.Zero), "Spam.");
+        var cut = RenderForm();
+
+        Submit(cut, "ana@example.com", "walking43", keepSignedIn: false);
+
+        Assert.Equal("Email or password is not correct.", cut.Find("#sign-in-password-error").TextContent);
+        Assert.Empty(cut.FindAll(".ht-notice"));
+        Assert.Empty(_succeeded);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -85,7 +85,7 @@ public sealed class AdminSuggestionsHostTests(HostFixture host)
     }
 
     [Fact]
-    public async Task HP_004_the_administrators_admin_and_suggestions_pages_show_the_Tabs_Catalog_and_Suggestions()
+    public async Task HP_002_the_administrators_admin_and_suggestions_pages_show_the_four_Tabs()
     {
         using var browser = await host.SignedInBrowserAsync(Email("admin"), Role.Administrator);
 
@@ -98,7 +98,11 @@ public sealed class AdminSuggestionsHostTests(HostFixture host)
         Assert.Contains(TabsStart + "<a class=\"ht-tab\" href=\"/admin\">Catalog<span class=\"ht-count\">", suggestions, StringComparison.Ordinal);
         Assert.Contains("<a class=\"ht-tab\" href=\"/admin/suggestions\" aria-current=\"page\">Suggestions<span class=\"ht-count\">", suggestions, StringComparison.Ordinal);
         Assert.Contains("<h1>Administration</h1>", suggestions, StringComparison.Ordinal);
-        Assert.DoesNotContain("Feedback</a>", admin + suggestions, StringComparison.Ordinal);
+        foreach (var page in new[] { admin, suggestions })
+        {
+            Assert.Contains("<a class=\"ht-tab\" href=\"/admin/feedback\">Feedback</a><a class=\"ht-tab\" href=\"/admin/accounts\">Accounts</a></nav>", page, StringComparison.Ordinal);
+        }
+
         Assert.DoesNotContain("New catalog habit", suggestions, StringComparison.Ordinal);
         Assert.Contains("New catalog habit</a>", admin, StringComparison.Ordinal);
     }

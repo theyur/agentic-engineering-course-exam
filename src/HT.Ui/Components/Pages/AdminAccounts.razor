@@ -1,0 +1,284 @@
+@page "/admin/accounts"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@implements IDisposable
+@using HT.Application.Accounts
+@using HT.Application.Administration
+@using HT.Application.Habits
+@using HT.Application.Suggestions
+@using HT.Domain.Accounts
+@using HT.Ui.Account
+@using HT.Ui.Components.Administration
+@using HT.Ui.Components.Suggestions
+@using HT.Ui.Habits
+@using Microsoft.AspNetCore.Authorization
+@inject UseCaseScope UseCases
+@inject ActingUserAccessor ActingUsers
+@inject NavigationManager Navigation
+@* design/pages/PageAdminAccounts, slice 11 state (HP-004, HP-005, HP-009; contracts/host.md "Accounts tab"): the
+   heading, the neutral privacy Notice and the AdminTabs with "Accounts" current (the catalog count is one catalog
+   ListAsync call's Total, the Suggestions count one ListQueueAsync call, both read at the first load; no Feedback count
+   until T068). The filter row: SearchField "Search by email or public name" and the SegmentedControl "Show" All ·
+   Active · Deactivated, both calling ListAsync; the filter is the query parameter ?filter=all|active|deactivated
+   (default All, any other value All). The DataTable "Registered accounts" in the use case's email order: Account (bold
+   email), Public name, Joined (DateTexts.ShortMonthYear of RegisteredMonth), Community (ht-muted), Status (Tag with
+   the state word; under "Deactivated" the date and reason in ht-muted), and the row action "Deactivate" (danger) or
+   "Reactivate" (secondary) with its accessible name, which opens the DeactivateDialog; "—" for a missing value. An
+   EmptyState when nothing is in the filter and search; the closing line under the table. After a dialog success the
+   list is read again and the result text shows as a Notice (role="status") above the table. A registered user gets the
+   Not found page (NotAdministrator); a deactivated acting administrator's session ends (DeactivatedSession, research
+   R-17). Every text comes from AdministrationTexts, DateTexts and the results; the page filters, searches, orders and
+   counts nothing itself. Every use case runs in its own scope. *@
+<PageTitle>Accounts · Administration · Habit Tracker</PageTitle>
+
+@if (_loaded)
+{
+    <div class="ht-container">
+        <div class="ht-page-head">
+            <h1>Administration</h1>
+        </div>
+        <div class="ht-stack">
+            <Notice Neutral="true"><b>Privacy:</b> admins manage public content and accounts. Private goals, records, notes and personal reports are not available here.</Notice>
+            <AdminTabs Current="AdminTabs.AdminSection.Accounts" CatalogCount="_catalogCount" SuggestionCount="_suggestionCount" />
+            <div>
+                <div class="ht-results-bar">
+                    <SearchField Id="accounts-search" Label="@AdministrationTexts.SearchLabel" Value="@_search" ValueChanged="OnSearchChangedAsync" />
+                    <span class="ht-spacer"></span>
+                    <SegmentedControl TValue="AccountStateFilter" Label="@AdministrationTexts.FilterLabel" Options="FilterOptions" Value="_filter"
+                                      ValueChanged="OnFilterChangedAsync" />
+                </div>
+                @if (_succeeded is { } succeeded)
+                {
+                    <Notice Neutral="true" Role="status">@succeeded</Notice>
+                }
+                @if (_accounts.Count == 0)
+                {
+                    <EmptyState Icon="users" Title="@AdministrationTexts.NoAccounts" Text="@AdministrationTexts.NoAccountsText" />
+                }
+                else
+                {
+                    <DataTable Columns="Columns" Label="@AdministrationTexts.AccountsTableLabel">
+                        @foreach (var account in _accounts)
+                        {
+                            var deactivated = account.State == AccountState.Deactivated;
+                            <tr @key="account.Id">
+                                <td><b>@account.Email</b></td>
+                                <td>@(account.PublicDisplayName ?? AdministrationTexts.None)</td>
+                                <td>@(account.RegisteredMonth is { } month ? DateTexts.ShortMonthYear(month) : AdministrationTexts.None)</td>
+                                <td class="ht-muted">@(account.CommunityStateText ?? AdministrationTexts.None)</td>
+                                <td>
+                                    <Tag Text="@account.StateText" Strong="deactivated" />
+                                    @if (account is { DeactivatedOn: { } on, DeactivationReason: { } reason })
+                                    {
+                                        <div class="ht-muted">@AdministrationTexts.DeactivationLine(on, reason)</div>
+                                    }
+                                </td>
+                                <td class="ht-actions">
+                                    @* One plain button that changes its words, so the dialog can give the focus back to it. *@
+                                    <button type="button" class="@(deactivated ? "ht-btn ht-btn--secondary ht-btn--sm" : "ht-btn ht-btn--danger ht-btn--sm")"
+                                            aria-haspopup="dialog" @ref="_actions[account.Id]"
+                                            aria-label="@(deactivated ? AdministrationTexts.ReactivateActionName(account.Email) : AdministrationTexts.DeactivateActionName(account.Email))"
+                                            @onclick="() => OpenDialog(account)">@(deactivated ? AdministrationTexts.Reactivate : AdministrationTexts.Deactivate)</button>
+                                </td>
+                            </tr>
+                        }
+                    </DataTable>
+                }
+                <p class="ht-footnote">@AdministrationTexts.ClosingLine</p>
+            </div>
+        </div>
+        <DeactivateDialog Open="@(_dialogAccount is not null)" Account="_dialogAccount" ActingUser="_actingUser" OnClose="CloseDialog"
+                          ReturnFocus="ReturnFocus" OnSucceeded="OnSucceededAsync" />
+    </div>
+}
+
+@code {
+    private const int SearchDelayMilliseconds = 300;
+
+    private static readonly IReadOnlyList<string> Columns = [.. AdministrationTexts.AccountColumns, string.Empty];
+
+    private static readonly IReadOnlyList<(AccountStateFilter Value, string Label)> FilterOptions =
+    [
+        (AccountStateFilter.All, AdministrationTexts.FilterAll),
+        (AccountStateFilter.Active, AdministrationTexts.FilterActive),
+        (AccountStateFilter.Deactivated, AdministrationTexts.FilterDeactivated),
+    ];
+
+    private ActingUser _actingUser = ActingUser.Anonymous;
+    private IReadOnlyList<AccountListEntry> _accounts = [];
+    private AccountStateFilter _filter = AccountStateFilter.All;
+    private string _search = string.Empty;
+    private bool _loaded;
+    private int _request;
+    private CancellationTokenSource? _pendingSearch;
+
+    // The Tabs' counts, read once at the first load (contracts/host.md "Admin Tabs").
+    private int _catalogCount;
+    private int _suggestionCount;
+    private bool _countsRead;
+
+    // The open dialog's account (null when closed), each row's action, and the row whose dialog was opened last.
+    private AccountListEntry? _dialogAccount;
+    private readonly Dictionary<AccountId, ElementReference> _actions = [];
+    private AccountId? _focusAfterDialog;
+
+    // The last success's text, shown as a Notice above the table.
+    private string? _succeeded;
+
+    // The filter the address last asked for, or that this page last wrote to it; null before the first load.
+    private AccountStateFilter? _appliedFilter;
+
+    [SupplyParameterFromQuery(Name = "filter")]
+    public string? Filter { get; set; }
+
+    private ElementReference? ReturnFocus =>
+        _focusAfterDialog is { } id && _actions.TryGetValue(id, out var action) ? action : null;
+
+    protected override async Task OnInitializedAsync() => _actingUser = await ActingUsers.GetAsync();
+
+    /// <summary>The address is the source of the filter: a link or Back that changes "filter" loads that filter.</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        var filter = ParseFilter(Filter);
+        if (filter == _appliedFilter)
+        {
+            return;
+        }
+
+        _appliedFilter = filter;
+        _filter = filter;
+        await LoadAsync();
+    }
+
+    private static AccountStateFilter ParseFilter(string? value) => value?.ToLowerInvariant() switch
+    {
+        "active" => AccountStateFilter.Active,
+        "deactivated" => AccountStateFilter.Deactivated,
+        _ => AccountStateFilter.All,
+    };
+
+    private static string? FilterQuery(AccountStateFilter filter) => filter switch
+    {
+        AccountStateFilter.Active => "active",
+        AccountStateFilter.Deactivated => "deactivated",
+        _ => null,
+    };
+
+    private async Task LoadAsync()
+    {
+        var request = ++_request;
+        var actingUser = _actingUser;
+        var filter = _filter;
+        var search = _search;
+        var result = await UseCases.RunAsync<AccountAdministrationService, AccountListResult>(
+            (service, token) => service.ListAsync(actingUser, filter, search, token), CancellationToken.None);
+        if (result.Outcome == AccountListOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
+        if (result.Outcome != AccountListOutcome.Found)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        if (!_countsRead && !await ReadCountsAsync(actingUser))
+        {
+            return;
+        }
+
+        if (request != _request)
+        {
+            return;
+        }
+
+        _accounts = result.Accounts;
+        _loaded = true;
+    }
+
+    /// <summary>The Tabs' catalog and waiting-suggestion counts; false when the page ended or went to Not found.</summary>
+    private async Task<bool> ReadCountsAsync(ActingUser actingUser)
+    {
+        var catalog = await UseCases.RunAsync<CatalogAdministrationService, CatalogHabitListResult>(
+            (service, token) => service.ListAsync(actingUser, null, token), CancellationToken.None);
+        var queue = catalog.Outcome == CatalogHabitListOutcome.Found
+            ? await UseCases.RunAsync<SuggestionReviewService, SuggestionQueueResult>(
+                (service, token) => service.ListQueueAsync(actingUser, token), CancellationToken.None)
+            : null;
+        if (catalog.Outcome == CatalogHabitListOutcome.Deactivated || queue?.Outcome == SuggestionQueueOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return false;
+        }
+
+        if (queue is not { Outcome: SuggestionQueueOutcome.Found })
+        {
+            Navigation.NotFound();
+            return false;
+        }
+
+        _catalogCount = catalog.Total;
+        _suggestionCount = queue.Count;
+        _countsRead = true;
+        return true;
+    }
+
+    private async Task OnFilterChangedAsync(AccountStateFilter filter)
+    {
+        _filter = filter;
+        _appliedFilter = filter;
+        _succeeded = null;
+        await LoadAsync();
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("filter", FilterQuery(filter)), replace: true);
+    }
+
+    private async Task OnSearchChangedAsync(string text)
+    {
+        _search = text;
+        _pendingSearch?.Cancel();
+        _pendingSearch?.Dispose();
+        var pending = _pendingSearch = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(SearchDelayMilliseconds, pending.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (ReferenceEquals(pending, _pendingSearch))
+        {
+            _pendingSearch = null;
+            pending.Dispose();
+        }
+
+        _succeeded = null;
+        await LoadAsync();
+    }
+
+    private void OpenDialog(AccountListEntry account)
+    {
+        _succeeded = null;
+        _focusAfterDialog = account.Id;
+        _dialogAccount = account;
+    }
+
+    private void CloseDialog() => _dialogAccount = null;
+
+    private async Task OnSucceededAsync(string message)
+    {
+        _dialogAccount = null;
+        await LoadAsync();
+        _succeeded = message;
+    }
+
+    public void Dispose()
+    {
+        _pendingSearch?.Cancel();
+        _pendingSearch?.Dispose();
+        _pendingSearch = null;
+    }
+}

@@ -1,0 +1,189 @@
+@using HT.Application.Administration
+@using HT.Domain.Accounts
+@using HT.Ui.Account
+@using HT.Ui.Habits
+@inject UseCaseScope UseCases
+@inject NavigationManager Navigation
+@* design/components/DeactivateDialog, slice 11 state (HP-005, D-7; contracts/host.md "Accounts tab"): opened from a row
+   action of the Accounts tab, in the variant the row's state gives. Deactivate: the title, the sub line (the email and,
+   only when the row shows one, " · " and the public display name), the explanation, the required TextArea "Reason"
+   with its placeholder (empty on open, no maxlength), danger "Deactivate" and secondary "Cancel". Reactivate: the
+   title, the email, "Deactivated {d MMM yyyy}" and the reason in ht-muted, primary "Reactivate" and secondary "Cancel".
+   ReasonMissing and ReasonTooLong show under the field (aria-invalid, aria-describedby) and the field keeps what was
+   entered; the acting administrator's own Deactivated ends the session (DeactivatedSession, research R-17); every
+   other refusal shows as a Notice (role="alert") at the top of the body; a success goes to the page through
+   OnSucceeded, which closes the dialog, reads the list again and shows the text as a Notice. Focus moves to the Reason
+   field (Deactivate) or "Reactivate" at open; Esc, × and Cancel close the dialog, and focus returns to the row's action
+   (ReturnFocus or FocusOnClose). Every text comes from AdministrationTexts and the results; the dialog builds, checks
+   and logs none. *@
+<HtDialog Open="Open" OnClose="OnClose" ReturnFocus="ReturnFocus" FocusOnOpen="FocusFirstAsync" FocusOnClose="FocusOnClose">
+    <Title>@(IsReactivate ? AdministrationTexts.ReactivateTitle : AdministrationTexts.DeactivateTitle)</Title>
+    <Subtitle>@(IsReactivate ? Account?.Email : AdministrationTexts.DeactivateSubtitle(Account?.Email ?? string.Empty, Account?.PublicDisplayName))</Subtitle>
+    <ChildContent>
+        @if (_notice is { } notice)
+        {
+            <Notice Role="alert">@notice</Notice>
+        }
+        @if (IsReactivate)
+        {
+            @if (Account?.DeactivatedOn is { } on)
+            {
+                <p>@AdministrationTexts.DeactivatedOnText(on)</p>
+            }
+            <p class="ht-muted">@Account?.DeactivationReason</p>
+        }
+        else
+        {
+            <p>@AdministrationTexts.DeactivateExplanation</p>
+            <TextArea @ref="_field" Id="@ReasonId" Label="@AdministrationTexts.ReasonLabel" Placeholder="@AdministrationTexts.ReasonPlaceholder"
+                      Error="@_error" Value="@_reason" ValueChanged="value => _reason = value" />
+        }
+    </ChildContent>
+    <Footer>
+        @if (IsReactivate)
+        {
+            @* A plain button, not HtButton, so the dialog can give it the focus at open. *@
+            <button type="button" class="ht-btn ht-btn--primary" @ref="_reactivate" @onclick="ReactivateAsync" disabled="@_busy">@AdministrationTexts.Reactivate</button>
+        }
+        else
+        {
+            <HtButton Variant="HtButton.ButtonVariant.Danger" @onclick="DeactivateAsync" disabled="@_busy">@AdministrationTexts.Deactivate</HtButton>
+        }
+        <HtButton Variant="HtButton.ButtonVariant.Secondary" @onclick="() => OnClose.InvokeAsync()">@AdministrationTexts.Cancel</HtButton>
+    </Footer>
+</HtDialog>
+
+@code {
+    private readonly string _id = $"deactivate-dialog-{Guid.NewGuid():N}";
+    private TextArea? _field;
+    private ElementReference _reactivate;
+    private string? _reason;
+    private string? _error;
+    private string? _notice;
+    private bool _busy;
+    private bool _wasOpen;
+
+    /// <summary>Whether the dialog is shown; the page owns this value.</summary>
+    [Parameter]
+    public bool Open { get; set; }
+
+    /// <summary>Esc, × or Cancel: the page should close the dialog.</summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>The row's action that opened the dialog; it gets the focus back when the dialog closes.</summary>
+    [Parameter]
+    public ElementReference? ReturnFocus { get; set; }
+
+    /// <summary>Gives the focus back when the dialog closes, in place of <see cref="ReturnFocus"/>.</summary>
+    [Parameter]
+    public Func<ValueTask>? FocusOnClose { get; set; }
+
+    /// <summary>The listed account of the row; its state picks the variant.</summary>
+    [Parameter, EditorRequired]
+    public AccountListEntry? Account { get; set; }
+
+    /// <summary>The acting user the page read.</summary>
+    [Parameter, EditorRequired]
+    public ActingUser ActingUser { get; set; } = ActingUser.Anonymous;
+
+    /// <summary>
+    /// The success's text ("Account deactivated." or "Account reactivated."): the page closes the dialog, reads the list
+    /// again and shows the text as a Notice.
+    /// </summary>
+    [Parameter]
+    public EventCallback<string> OnSucceeded { get; set; }
+
+    private bool IsReactivate => Account?.State == AccountState.Deactivated;
+
+    private string ReasonId => _id + "-reason";
+
+    protected override void OnParametersSet()
+    {
+        if (Open && !_wasOpen)
+        {
+            _reason = null;
+            _error = null;
+            _notice = null;
+            _busy = false;
+        }
+
+        _wasOpen = Open;
+    }
+
+    private ValueTask FocusFirstAsync() =>
+        IsReactivate ? _reactivate.FocusAsync() : _field?.FocusAsync() ?? ValueTask.CompletedTask;
+
+    private async Task DeactivateAsync()
+    {
+        if (_busy || Account is not { } account)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var actingUser = ActingUser;
+            var reason = _reason;
+            var result = await UseCases.RunAsync<AccountAdministrationService, AccountDeactivateResult>(
+                (service, token) => service.DeactivateAsync(actingUser, account.Id, reason, token), CancellationToken.None);
+            switch (result.Outcome)
+            {
+                case AccountDeactivateOutcome.Deactivated:
+                    await DeactivatedSession.EndAsync(Navigation);
+                    return;
+                case AccountDeactivateOutcome.ReasonMissing or AccountDeactivateOutcome.ReasonTooLong:
+                    _notice = null;
+                    _error = result.Message;
+                    return;
+                case AccountDeactivateOutcome.AccountDeactivated:
+                    _error = null;
+                    _notice = null;
+                    await OnSucceeded.InvokeAsync(result.Message);
+                    return;
+                default:
+                    _error = null;
+                    _notice = result.Message;
+                    return;
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ReactivateAsync()
+    {
+        if (_busy || Account is not { } account)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var actingUser = ActingUser;
+            var result = await UseCases.RunAsync<AccountAdministrationService, AccountReactivateResult>(
+                (service, token) => service.ReactivateAsync(actingUser, account.Id, token), CancellationToken.None);
+            switch (result.Outcome)
+            {
+                case AccountReactivateOutcome.Deactivated:
+                    await DeactivatedSession.EndAsync(Navigation);
+                    return;
+                case AccountReactivateOutcome.Reactivated:
+                    _notice = null;
+                    await OnSucceeded.InvokeAsync(result.Message);
+                    return;
+                default:
+                    _notice = result.Message;
+                    return;
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

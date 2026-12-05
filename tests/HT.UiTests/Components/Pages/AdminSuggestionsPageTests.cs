@@ -200,7 +200,7 @@ public sealed class AdminSuggestionsPageTests : BunitContext
         Assert.Empty(cut.FindAll(".ht-grid-2"));
         Assert.Empty(cut.FindAll("table"));
         Assert.Empty(cut.FindAll(".ht-empty a, .ht-empty button"));
-        Assert.Equal([("Catalog3", null, "3"), ("Suggestions0", "page", "0")], Tabs(cut));
+        Assert.Equal([("Catalog3", null, "3"), ("Suggestions0", "page", "0"), ("Feedback", null, null), ("Accounts", null, null)], Tabs(cut));
     }
 
     [Fact]
@@ -212,8 +212,8 @@ public sealed class AdminSuggestionsPageTests : BunitContext
         var cut = RenderPage();
 
         Assert.Equal("Administration sections", cut.Find("nav.ht-tabs").GetAttribute("aria-label"));
-        Assert.Equal(["/admin", "/admin/suggestions"], cut.FindAll("nav.ht-tabs a").Select(a => a.GetAttribute("href")));
-        Assert.Equal([("Catalog3", null, "3"), ("Suggestions3", "page", "3")], Tabs(cut));
+        Assert.Equal(["/admin", "/admin/suggestions", "/admin/feedback", "/admin/accounts"], cut.FindAll("nav.ht-tabs a").Select(a => a.GetAttribute("href")));
+        Assert.Equal([("Catalog3", null, "3"), ("Suggestions3", "page", "3"), ("Feedback", null, null), ("Accounts", null, null)], Tabs(cut));
         // "+ New catalog habit" stays on the Catalog tab only.
         Assert.DoesNotContain("+ New catalog habit", cut.Markup, StringComparison.Ordinal);
     }
@@ -403,7 +403,7 @@ public sealed class AdminSuggestionsPageTests : BunitContext
         Assert.Equal(Dec4, decision.DecidedAt);
         Assert.Equal([("Journaling", "true"), ("Cold shower", null)], Rows(cut).Select(r => (r.Name, r.Current)));
         Assert.Equal("Journaling", cut.Find("#review-name").GetAttribute("value"));
-        Assert.Equal([("Catalog3", null, "3"), ("Suggestions2", "page", "2")], Tabs(cut));
+        Assert.Equal([("Catalog3", null, "3"), ("Suggestions2", "page", "2"), ("Feedback", null, null), ("Accounts", null, null)], Tabs(cut));
         Assert.Equal(["No phone in bed"], DecidedNames(cut));
         Assert.Equal([tag], DecidedTags(cut));
         Assert.Empty(cut.FindAll(".ht-notice[role=alert]"));

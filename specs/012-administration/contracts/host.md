@@ -11,7 +11,7 @@ ADR 0008; research R-13).
 |---|---|---|
 | `/admin`, `/admin/suggestions` | existing; Admin Tabs gain "Feedback" and "Accounts" | as today |
 | `/admin/feedback`, `?feedback={id}` | Admin, Feedback tab (new page `AdminFeedback`); the parameter picks the selected row | `[Authorize]`; a visitor is sent to sign in; a registered user gets the Not found page (`ListAsync` gives `NotAdministrator` → `Navigation.NotFound()`); a deactivated session never gets here (signed out at the request, HP-006) |
-| `/admin/accounts` | Admin, Accounts tab (new page `AdminAccounts`) | same as `/admin/feedback` |
+| `/admin/accounts`, `?filter=all\|active\|deactivated` | Admin, Accounts tab (new page `AdminAccounts`); the parameter picks the filter (default and any other value: All); choosing a filter writes it to the address (All removes it), so a filter can be linked and reloaded and a prerendered request can ask for it (T043) | same as `/admin/feedback` |
 
 Hiding a control is never the protection: every page calls its use case with the signed-in acting user
 (constitution III).
@@ -144,3 +144,6 @@ line, "Taking part" / "Not taking part", "Active" / "Deactivated"), `AccountText
 - DeactivateDialog: `DeactivateTitle`, `ReactivateTitle`, `DeactivateSubtitle(email, publicDisplayName?)` (" · " and
   the name only when shown), `DeactivateExplanation`, `ReasonLabel` ("Reason"), `ReasonPlaceholder`,
   `DeactivatedOnText(DateOnly)` ("Deactivated 4 Dec 2026"), `Cancel`.
+
+`FeedbackTexts` members (`HT.Application.Feedback`): T041 creates the class with the Admin Tabs' label `FeedbackTab`
+("Feedback"), which the four-tab `AdminTabs` needs before US1; T050 adds the rest and records them here.

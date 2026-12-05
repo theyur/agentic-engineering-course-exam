@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Net;
+using HT.Application.Administration;
 using HT.Domain.Accounts;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HT.UiTests.Host;
 
@@ -102,6 +104,38 @@ public sealed class SignInPageTests(HostFixture host)
         Assert.Contains("Email or password is not correct.", html, StringComparison.Ordinal);
         Assert.Contains("value=\"page.fail@example.com\"", html, StringComparison.Ordinal);
         Assert.Null(response.SetCookieAttributes(CookieName));
+    }
+
+    [Fact]
+    public async Task HP_007_a_deactivated_account_gets_the_Notice_for_its_correct_password_and_the_unchanged_text_for_a_wrong_one()
+    {
+        var account = await host.CreateAccountAsync("page.deactivated@example.com", Password);
+        var administrator = await host.CreateAccountAsync("page.deactivated-admin@example.com", Password, Role.Administrator);
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var deactivated = await scope.ServiceProvider.GetRequiredService<AccountAdministrationService>().DeactivateAsync(
+                ActingUser.ForAccount(administrator.Id, Role.Administrator), account.Id, "Page sign-in test", CancellationToken.None);
+            Assert.Equal(AccountDeactivateOutcome.AccountDeactivated, deactivated.Outcome);
+        }
+
+        using var browser = host.CreateBrowser();
+        var form = await browser.GetFormAsync("/sign-in", "sign-in");
+        using var correct = await browser.PostFormAsync("/sign-in", form, Fields("page.deactivated@example.com", Password, false));
+        var correctHtml = await correct.Content.ReadAsStringAsync();
+        form = await browser.GetFormAsync("/sign-in", "sign-in");
+        using var wrong = await browser.PostFormAsync("/sign-in", form, Fields("page.deactivated@example.com", "walking43", false));
+        var wrongHtml = await wrong.Content.ReadAsStringAsync();
+
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (correct.StatusCode, wrong.StatusCode));
+        Assert.Contains(
+            "<div class=\"ht-notice ht-notice--neutral\" role=\"alert\"><span>This account is deactivated. Contact the administrators.</span>",
+            correctHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("Email or password is not correct.", correctHtml, StringComparison.Ordinal);
+        Assert.Contains("value=\"page.deactivated@example.com\"", correctHtml, StringComparison.Ordinal);
+        Assert.Null(correct.SetCookieAttributes(CookieName));
+        Assert.Contains("Email or password is not correct.", wrongHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("This account is deactivated.", wrongHtml, StringComparison.Ordinal);
+        Assert.Null(wrong.SetCookieAttributes(CookieName));
     }
 
     [Fact]
