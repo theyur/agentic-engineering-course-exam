@@ -36,7 +36,7 @@ public sealed class DomainDependencyTests
     /// </summary>
     internal static readonly string[] RecordsAndEvaluation =
         ["HT.Domain.Records", "HT.Domain.Evaluation", "HT.Domain.Reports", "HT.Domain.Exemptions", "HT.Domain.Community",
-        "HT.Domain.Suggestions"];
+        "HT.Domain.Suggestions", "HT.Domain.Feedback"];
 
     /// <summary>The types of one of <see cref="RecordsAndEvaluation"/>; a test fails when there are none, so moving them out fails.</summary>
     internal static List<ArchUnitNET.Domain.IType> TypesIn(string ns)
@@ -52,7 +52,7 @@ public sealed class DomainDependencyTests
     /// Slice 5 research R-13: <c>HT.Domain.Records</c> and <c>HT.Domain.Evaluation</c> depend only on HT.Domain and
     /// the base class library, not even on NodaTime. Slice 6 (research R-14): <c>HT.Domain.Reports</c> joins them;
     /// slice 7 (research R-11): <c>HT.Domain.Exemptions</c>; slice 9 (specs/010 research R-10): <c>HT.Domain.Community</c>;
-    /// slice 10 (specs/011 research R-10): <c>HT.Domain.Suggestions</c>.
+    /// slice 10 (specs/011 research R-10): <c>HT.Domain.Suggestions</c>; slice 11 (specs/012 research R-15): <c>HT.Domain.Feedback</c>.
     /// </summary>
     [Fact]
     public void RecordsEvaluationAndReportsDependOnlyOnTheDomainAndTheBcl()
@@ -62,7 +62,7 @@ public sealed class DomainDependencyTests
             Assert.NotEmpty(TypesIn(ns));
             Types().That().ResideInNamespaceMatching($"^{Regex.Escape(ns)}$")
                 .Should().NotDependOnAny(Types(true).That().DoNotResideInNamespaceMatching(@"^(HT\.Domain|System)(\..*)?$"))
-                .Because("records, evaluation, reports, exemptions, community figures and habit suggestions use only the domain and the base class library (research R-13, R-14; specs/008 R-11; specs/010 R-10; specs/011 R-10)")
+                .Because("records, evaluation, reports, exemptions, community figures, habit suggestions and feedback use only the domain and the base class library (research R-13, R-14; specs/008 R-11; specs/010 R-10; specs/011 R-10; specs/012 R-15)")
                 .Check(ArchitectureModel.Architecture);
         }
     }

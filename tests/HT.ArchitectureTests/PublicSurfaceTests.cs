@@ -40,6 +40,8 @@ public sealed class PublicSurfaceTests
     /// The habit suggestion types of <c>HT.Domain.Suggestions</c> join them with specs/011-suggest-for-catalog (research R-10),
     /// with the habit suggestion port, its contract types, the texts, the views, the results and the use cases
     /// <c>HabitSuggestionService</c> and <c>SuggestionReviewService</c> of <c>HT.Application.Suggestions</c> and the owner's <c>HabitSuggestionStatusView</c> on <c>CustomHabitView</c> of <c>HT.Application.Habits</c>.
+    /// The deactivation types of <c>HT.Domain.Accounts</c> (with <c>Account</c>, which gains <c>Deactivation</c>) and the feedback
+    /// types of the new <c>HT.Domain.Feedback</c> join them with specs/012-administration (research R-01, R-15).
     /// </summary>
     [Theory]
     [InlineData("HT.Domain.Records", "RecordValue")]
@@ -214,6 +216,16 @@ public sealed class PublicSurfaceTests
     [InlineData("HT.Application.Operator", "DemoSuggestionLoadingOutcome")]
     [InlineData("HT.Application.Operator", "DemoSuggestionAccountResult")]
     [InlineData("HT.Application.Operator", "DemoSuggestionAccountOutcome")]
+    [InlineData("HT.Domain.Accounts", "AccountDeactivation")]
+    [InlineData("HT.Domain.Accounts", "DeactivationReason")]
+    [InlineData("HT.Domain.Accounts", "DeactivationReasonProblem")]
+    [InlineData("HT.Domain.Accounts", "Account")]
+    [InlineData("HT.Domain.Feedback", "FeedbackId")]
+    [InlineData("HT.Domain.Feedback", "FeedbackTopic")]
+    [InlineData("HT.Domain.Feedback", "FeedbackState")]
+    [InlineData("HT.Domain.Feedback", "FeedbackTextProblem")]
+    [InlineData("HT.Domain.Feedback", "FeedbackMessage")]
+    [InlineData("HT.Domain.Feedback", "InternalNote")]
     public void TheNewRecordingTypesHaveNoNodaTimeTypeInTheirSignatures(string ns, string typeName)
     {
         var types = new[] { ArchitectureModel.Domain, ArchitectureModel.Application }
