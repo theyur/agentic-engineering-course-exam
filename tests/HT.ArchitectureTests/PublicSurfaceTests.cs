@@ -43,7 +43,8 @@ public sealed class PublicSurfaceTests
     /// The deactivation types of <c>HT.Domain.Accounts</c> (with <c>Account</c>, which gains <c>Deactivation</c>) and the feedback
     /// types of the new <c>HT.Domain.Feedback</c> join them with specs/012-administration (research R-01, R-15), with the
     /// account administration port, its records, the texts, the views, the results and the use case
-    /// <c>AccountAdministrationService</c> of the new <c>HT.Application.Administration</c> (research R-10).
+    /// <c>AccountAdministrationService</c> of the new <c>HT.Application.Administration</c> (research R-10), and the feedback
+    /// texts, port, records, send result and the use case <c>FeedbackService</c> of the new <c>HT.Application.Feedback</c>.
     /// </summary>
     [Theory]
     [InlineData("HT.Domain.Records", "RecordValue")]
@@ -243,6 +244,14 @@ public sealed class PublicSurfaceTests
     [InlineData("HT.Application.Administration", "AccountReactivateResult")]
     [InlineData("HT.Application.Administration", "AccountReactivateOutcome")]
     [InlineData("HT.Application.Administration", "AccountAdministrationService")]
+    [InlineData("HT.Application.Feedback", "FeedbackTexts")]
+    [InlineData("HT.Application.Feedback", "IFeedbackStore")]
+    [InlineData("HT.Application.Feedback", "FeedbackRecord")]
+    [InlineData("HT.Application.Feedback", "FeedbackFilter")]
+    [InlineData("HT.Application.Feedback", "FeedbackStateChangeOutcome")]
+    [InlineData("HT.Application.Feedback", "FeedbackSendResult")]
+    [InlineData("HT.Application.Feedback", "FeedbackSendOutcome")]
+    [InlineData("HT.Application.Feedback", "FeedbackService")]
     public void TheNewRecordingTypesHaveNoNodaTimeTypeInTheirSignatures(string ns, string typeName)
     {
         var types = new[] { ArchitectureModel.Domain, ArchitectureModel.Application }

@@ -29,6 +29,7 @@
     <Compile Include="..\HT.UnitTests\Fakes\FakeRecordStore.cs" Link="Fakes\FakeRecordStore.cs" />
     <Compile Include="..\HT.UnitTests\Fakes\FakeCommunityStore.cs" Link="Fakes\FakeCommunityStore.cs" />
     <Compile Include="..\HT.UnitTests\Fakes\FakeAccountAdministrationStore.cs" Link="Fakes\FakeAccountAdministrationStore.cs" />
+    <Compile Include="..\HT.UnitTests\Fakes\FakeFeedbackStore.cs" Link="Fakes\FakeFeedbackStore.cs" />
   </ItemGroup>
 
   <ItemGroup>

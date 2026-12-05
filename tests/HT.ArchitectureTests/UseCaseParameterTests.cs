@@ -2,6 +2,7 @@ using System.Reflection;
 using HT.Application.Accounts;
 using HT.Application.Administration;
 using HT.Application.Community;
+using HT.Application.Feedback;
 using HT.Application.Exemptions;
 using HT.Application.Goals;
 using HT.Application.Habits;
@@ -37,7 +38,8 @@ public sealed class UseCaseParameterTests
     public static TheoryData<Type> SignedInServices =>
         new(typeof(CatalogAdministrationService), typeof(CustomHabitService), typeof(GoalService), typeof(ProfileService),
             typeof(RecordingService), typeof(ReportService), typeof(ExcusalService), typeof(PauseService), typeof(GoalChangeService),
-            typeof(AttemptService), typeof(HabitSuggestionService), typeof(SuggestionReviewService), typeof(AccountAdministrationService));
+            typeof(AttemptService), typeof(HabitSuggestionService), typeof(SuggestionReviewService), typeof(AccountAdministrationService),
+            typeof(FeedbackService));
 
     /// <summary>
     /// Slice 11 (specs/012 FR-025, research R-10, plan Complexity Tracking): the only use cases that take an account

@@ -1,6 +1,7 @@
 using HT.Application.Accounts;
 using HT.Application.Administration;
 using HT.Application.Community;
+using HT.Application.Feedback;
 using HT.Application.Goals;
 using HT.Application.Habits;
 using HT.Application.Operator;
@@ -8,6 +9,7 @@ using HT.Application.Records;
 using HT.Application.Suggestions;
 using HT.Persistence.Administration;
 using HT.Persistence.Community;
+using HT.Persistence.Feedback;
 using HT.Persistence.Goals;
 using HT.Persistence.Habits;
 using HT.Persistence.Identity;
@@ -81,6 +83,7 @@ public static class PersistenceServiceCollectionExtensions
         services.AddScoped<ICommunityStore, CommunityStore>();
         services.AddScoped<IHabitSuggestionStore, HabitSuggestionStore>();
         services.AddScoped<IAccountAdministrationStore, AccountAdministrationStore>();
+        services.AddScoped<IFeedbackStore, FeedbackStore>();
         return services;
     }
 }

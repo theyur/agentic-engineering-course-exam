@@ -93,6 +93,23 @@ public sealed class PersistenceDependencyTests
     }
 
     /// <summary>
+    /// Slice 11 (specs/012 research R-07, ADR 0033): the feedback store is internal, so feedback is stored, listed and
+    /// changed only through <c>IFeedbackStore</c>, which the Application rules fence to the two feedback services (ADR
+    /// 0010). The named type must exist, so a rename cannot make the rule pass on nothing.
+    /// </summary>
+    [Fact]
+    public void TheFeedbackStoreIsInternal()
+    {
+        var feedback = ArchitectureModel.Persistence.GetTypes()
+            .Where(t => t.Namespace == "HT.Persistence.Feedback" && !t.IsNested)
+            .ToList();
+
+        Assert.Contains(feedback, t => t.FullName == "HT.Persistence.Feedback.FeedbackStore");
+        Assert.All(feedback, t => Assert.False(t.IsPublic, $"{t.FullName} is public."));
+        Assert.DoesNotContain(ArchitectureModel.Persistence.GetExportedTypes(), t => t.Namespace == "HT.Persistence.Feedback");
+    }
+
+    /// <summary>
     /// Slice 6 (research R-09, R-14), slice 7 (research R-08), slice 8 (research R-09), slice 9 (research R-07) and slice
     /// 10 (specs/011 research R-09): the shared demo account writer, the demo report store, the demo pause store, the demo
     /// goal-change store, the demo community store and the demo suggestion store are internal, so the demo report data is

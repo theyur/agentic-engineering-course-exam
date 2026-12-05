@@ -9,6 +9,7 @@ using HT.Application.Habits;
 using HT.Application.Records;
 using HT.Domain.Accounts;
 using HT.Domain.Exemptions;
+using HT.Domain.Feedback;
 using HT.Domain.Goals;
 using HT.Domain.Habits;
 using HT.Domain.Records;
@@ -87,6 +88,7 @@ public sealed class DeactivatedActingUserTests(DatabaseFixture database)
         [typeof(HabitSuggestionId)] = new HabitSuggestionId(Guid.NewGuid()),
         [typeof(AccountId)] = user.AccountId!.Value,
         [typeof(AccountStateFilter)] = AccountStateFilter.All,
+        [typeof(FeedbackTopic?)] = FeedbackTopic.IdeaForTheApp,
         [typeof(Outcome?)] = Outcome.Abandoned,
         [typeof(GoalHabit)] = new GoalHabit(habit, HabitKind.Custom),
         [typeof(GoalHabit?)] = new GoalHabit(habit, HabitKind.Custom),

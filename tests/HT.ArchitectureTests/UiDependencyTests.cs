@@ -2,6 +2,7 @@ using ArchUnitNET.xUnit;
 using HT.Application.Accounts;
 using HT.Application.Administration;
 using HT.Application.Community;
+using HT.Application.Feedback;
 using HT.Application.Goals;
 using HT.Application.Habits;
 using HT.Application.Operator;
@@ -172,6 +173,15 @@ public sealed class UiDependencyTests
         Types().That().ResideInAssembly(ArchitectureModel.Ui)
             .Should().NotDependOnAny(Types(true).That().Are(typeof(IAccountAdministrationStore)))
             .Because("the port lists, deactivates and reactivates every registered user without an acting user, ADR 0033's named exception; the host reaches account administration only through AccountAdministrationService, which checks the acting administrator first (ADR 0010, ADR 0033, specs/012 research R-10)")
+            .Check(ArchitectureModel.Architecture);
+    }
+
+    [Fact]
+    public void NoUiTypeMayDependOnTheFeedbackStorePort()
+    {
+        Types().That().ResideInAssembly(ArchitectureModel.Ui)
+            .Should().NotDependOnAny(Types(true).That().Are(typeof(IFeedbackStore)))
+            .Because("the port's review members read and change the feedback of every sender without an acting user, ADR 0033's named exception; the host reaches feedback only through FeedbackService and FeedbackReviewService, which check the acting user first (ADR 0010, ADR 0033, specs/012 research R-07)")
             .Check(ArchitectureModel.Architecture);
     }
 

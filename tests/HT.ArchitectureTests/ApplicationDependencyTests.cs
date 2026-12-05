@@ -1,6 +1,7 @@
 using ArchUnitNET.xUnit;
 using HT.Application.Administration;
 using HT.Application.Community;
+using HT.Application.Feedback;
 using HT.Application.Goals;
 using HT.Application.Operator;
 using HT.Application.Suggestions;
@@ -157,6 +158,20 @@ public sealed class ApplicationDependencyTests
             .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Administration\.IAccountAdministrationStore$")
             .Should().NotDependOnAny(Types(true).That().Are(typeof(IAccountAdministrationStore)))
             .Because("the account administration port lists, deactivates and reactivates every registered user without an acting user; only the account administration service, which checks the acting administrator first, may use it (ADR 0033, specs/012 research R-02, R-10)")
+            .Check(ArchitectureModel.Architecture);
+    }
+
+    [Fact]
+    public void OnlyTheFeedbackServicesMayDependOnTheFeedbackStorePort()
+    {
+        // Nested types (async state machines, closures) belong to their service, so the names allow a nested suffix. The
+        // port's contract types (FeedbackRecord, FeedbackFilter, FeedbackStateChangeOutcome) do not depend on the port, so
+        // only the port itself is let through. FeedbackReviewService joins with US2 (specs/012 T062).
+        Types().That().ResideInAssembly(ArchitectureModel.Application)
+            .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Feedback\.(FeedbackService|FeedbackReviewService)([+/].*)?$")
+            .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Feedback\.IFeedbackStore$")
+            .Should().NotDependOnAny(Types(true).That().Are(typeof(IFeedbackStore)))
+            .Because("the feedback port's review members read and change the feedback of every sender without an acting user; only the two feedback services, which check the acting user first, may use it (ADR 0033, specs/012 research R-07)")
             .Check(ArchitectureModel.Architecture);
     }
 

@@ -2,6 +2,7 @@ using HT.Application.Accounts;
 using HT.Application.Administration;
 using HT.Application.Community;
 using HT.Application.Exemptions;
+using HT.Application.Feedback;
 using HT.Application.Goals;
 using HT.Application.Habits;
 using HT.Application.Operator;
@@ -58,6 +59,7 @@ public static class ApplicationServiceCollectionExtensions
             provider, provider.GetRequiredService<IAccountStore>()));
         services.AddScoped<SuggestionReviewService>();
         services.AddScoped<AccountAdministrationService>();
+        services.AddScoped<FeedbackService>();
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton(InstallationTimeZone.From(null));
         return services;

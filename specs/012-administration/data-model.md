@@ -111,6 +111,10 @@ for a refusal), `AccountDeactivateResult` (`AccountDeactivateOutcome` `NotSigned
 `NotAdministrator`, `NotFound`, `AlreadyActive`, `Reactivated`; no data). The success `Message` is "Account
 deactivated." / "Account reactivated.". The texts are `AdministrationTexts` (contracts/host.md "Shared texts").
 
+Result of `FeedbackService` (T051): `FeedbackSendResult` (`FeedbackSendOutcome` `NotSignedIn`, `Deactivated`,
+`NotRegisteredUser`, `TopicMissing`, `MessageMissing`, `MessageTooLong`, `Sent`; `Message` always set, "Thank you, your
+feedback was sent." on success; no data, FR-004). The texts are `FeedbackTexts`.
+
 No view has a member for an account name, a time zone, a goal, record, note, pause, excusal, attempt, custom habit,
 figure, band, consistency or a sender's account identifier (FR-022, FR-040, ADR 0033).
 
