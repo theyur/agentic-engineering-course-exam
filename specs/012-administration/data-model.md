@@ -115,6 +115,17 @@ Result of `FeedbackService` (T051): `FeedbackSendResult` (`FeedbackSendOutcome` 
 `NotRegisteredUser`, `TopicMissing`, `MessageMissing`, `MessageTooLong`, `Sent`; `Message` always set, "Thank you, your
 feedback was sent." on success; no data, FR-004). The texts are `FeedbackTexts`.
 
+Results of `FeedbackReviewService` (T061; `Outcome`, `Message`, data only on success; outcomes in FR-015's order):
+`FeedbackListResult` (`FeedbackListOutcome` `NotSignedIn`, `Deactivated`, `NotAdministrator`, `Found`;
+`IReadOnlyList<FeedbackItem> Items`, empty for a refusal; `Message` null on success), `FeedbackReadResult`
+(`FeedbackReadOutcome` `NotSignedIn`, `Deactivated`, `NotAdministrator`, `NotFound`, `Found`; `FeedbackDetails? Feedback`;
+`Message` null on success), `FeedbackStateResult` (`FeedbackStateOutcome` `NotSignedIn`, `Deactivated`, `NotAdministrator`,
+`NotFound`, `AlreadyResolved`, `AlreadyOpen`, `Resolved`, `Reopened`; no data; "Feedback resolved." / "Feedback
+reopened."), `FeedbackNoteResult` (`FeedbackNoteOutcome` `NotSignedIn`, `Deactivated`, `NotAdministrator`, `NotFound`,
+`NoteTooLong`, `Saved`; no data; "Note saved.") and `FeedbackCountResult` (`FeedbackCountOutcome` `NotSignedIn`,
+`Deactivated`, `NotAdministrator`, `Found`; `int Count`, 0 for a refusal; `Message` null on success). The views are in
+`FeedbackViews.cs`, the results in `FeedbackReviewResults.cs`.
+
 No view has a member for an account name, a time zone, a goal, record, note, pause, excusal, attempt, custom habit,
 figure, band, consistency or a sender's account identifier (FR-022, FR-040, ADR 0033).
 

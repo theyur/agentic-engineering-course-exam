@@ -166,7 +166,7 @@ public sealed class ApplicationDependencyTests
     {
         // Nested types (async state machines, closures) belong to their service, so the names allow a nested suffix. The
         // port's contract types (FeedbackRecord, FeedbackFilter, FeedbackStateChangeOutcome) do not depend on the port, so
-        // only the port itself is let through. FeedbackReviewService joins with US2 (specs/012 T062).
+        // only the port itself is let through (FeedbackReviewService since specs/012 T062).
         Types().That().ResideInAssembly(ArchitectureModel.Application)
             .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Feedback\.(FeedbackService|FeedbackReviewService)([+/].*)?$")
             .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Feedback\.IFeedbackStore$")

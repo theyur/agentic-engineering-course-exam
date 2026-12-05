@@ -39,7 +39,7 @@ public sealed class UseCaseParameterTests
         new(typeof(CatalogAdministrationService), typeof(CustomHabitService), typeof(GoalService), typeof(ProfileService),
             typeof(RecordingService), typeof(ReportService), typeof(ExcusalService), typeof(PauseService), typeof(GoalChangeService),
             typeof(AttemptService), typeof(HabitSuggestionService), typeof(SuggestionReviewService), typeof(AccountAdministrationService),
-            typeof(FeedbackService));
+            typeof(FeedbackService), typeof(FeedbackReviewService));
 
     /// <summary>
     /// Slice 11 (specs/012 FR-025, research R-10, plan Complexity Tracking): the only use cases that take an account

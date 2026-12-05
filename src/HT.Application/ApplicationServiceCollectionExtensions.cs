@@ -60,6 +60,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<SuggestionReviewService>();
         services.AddScoped<AccountAdministrationService>();
         services.AddScoped<FeedbackService>();
+        services.AddScoped<FeedbackReviewService>();
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton(InstallationTimeZone.From(null));
         return services;
