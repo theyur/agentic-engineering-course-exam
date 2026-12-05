@@ -145,5 +145,25 @@ line, "Taking part" / "Not taking part", "Active" / "Deactivated"), `AccountText
   the name only when shown), `DeactivateExplanation`, `ReasonLabel` ("Reason"), `ReasonPlaceholder`,
   `DeactivatedOnText(DateOnly)` ("Deactivated 4 Dec 2026"), `Cancel`.
 
-`FeedbackTexts` members (`HT.Application.Feedback`): T041 creates the class with the Admin Tabs' label `FeedbackTab`
-("Feedback"), which the four-tab `AdminTabs` needs before US1; T050 adds the rest and records them here.
+`FeedbackTexts` members (`HT.Application.Feedback`; T041 created the class with `FeedbackTab`, T050 adds the rest):
+
+- topics: `SomethingDoesNotWork`, `IdeaForTheApp`, `CatalogContent`, `Other`, `TopicText(FeedbackTopic)` (throws for
+  an undefined value);
+- states: `OpenState` ("Open"), `ResolvedState` ("Resolved"), `StateText(FeedbackState)` (throws for an undefined
+  value);
+- send results: `NotRegisteredUser`, `TopicMissing`, `MessageMissing`, `MessageTooLong`, `Sent` ("Thank you, your
+  feedback was sent.");
+- review results: `NotAdministrator`, `NotFound`, `AlreadyResolved`, `AlreadyOpen`, `Resolved` ("Feedback
+  resolved."), `Reopened` ("Feedback reopened."), `NoteTooLong`, `NoteSaved` ("Note saved.");
+- "Send feedback" and FeedbackDialog: `SendFeedback` (the Footer button, the mobile menu item and the dialog title),
+  `DialogSubtitle`, `TopicLabel` ("Topic"), `ChooseTopic` ("Choose a topic", the empty, disabled first option),
+  `MessageLabel` ("Message"), `MessagePlaceholder`, `MessageHelp`, `Send`, `Cancel`;
+- Feedback tab: `FeedbackTab` ("Feedback"), `SearchLabel` ("Search feedback"), `FilterLabel` ("Show"), `FilterOpen`,
+  `FilterResolved`, `FilterAll`, `FeedbackTableLabel` ("Feedback"), `DateColumn`, `TopicColumn`, `FromColumn`,
+  `MessageColumn`, `StatusColumn`, `FeedbackColumns` (the five titled headers in order; the action column has none),
+  `MarkResolved`, `Reopen`, `ResolveActionName(FeedbackTopic, DateOnly)` ("Mark resolved: Something does not work, 30
+  Oct"), `ReopenActionName(FeedbackTopic, DateOnly)` ("Reopen: Other, 21 Oct"), `SelectedFeedbackLabel` ("Selected
+  feedback"), `SentLine(email, DateOnly, TimeOnly)` ("anna.k@example.com · 30 Oct, 18:42", 24-hour time),
+  `InternalNoteLabel` ("Internal note (admins only)") with its two parts `InternalNoteName` ("Internal note") and
+  `AdminsOnly` ("(admins only)", shown muted), `NotePlaceholder` ("What was done"), `SaveNote`, the EmptyState
+  `NoFeedback` ("No feedback here") and `NoFeedbackText`.
