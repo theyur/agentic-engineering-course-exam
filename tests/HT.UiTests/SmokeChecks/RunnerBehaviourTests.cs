@@ -16,7 +16,8 @@ namespace HT.UiTests.SmokeChecks;
 /// stat labels and tile label), check 7 <c>demo report demo5@example.com</c> (slice 6 HP-008, research R-11), check 8
 /// <c>demo pause demo6@example.com</c> (slice 7 HP-011), check 9 <c>demo goal changes demo7@example.com</c> (slice 8
 /// HP-012), check 10 <c>demo community demo8@example.com</c> (slice 9 HP-012), check 11 <c>demo suggestions
-/// demo16@example.com</c> (slice 10 HP-009), the <c>TIMING</c> line and the result.
+/// demo16@example.com</c> (slice 10 HP-009), check 12 <c>demo administration demo19@example.com</c> (slice 11 HP-008), the
+/// <c>TIMING</c> line and the result.
 /// </summary>
 public sealed class RunnerBehaviourTests
 {
@@ -202,6 +203,45 @@ public sealed class RunnerBehaviourTests
         ("Stretch breaks", "Demo Hana", "24 Nov", "Published in catalog", "25 Nov", "—"),
     ];
 
+    /// <summary>Check 12's line on a good site (slice 11 HP-008): the refused sign-in, the Feedback tab and the Accounts tab.</summary>
+    private const string GoodAdministrationLine = "PASS demo administration demo19@example.com (3 of 3)";
+
+    /// <summary>Check 12's line when the deactivated demo account's sign-in is not refused with the Notice (slice 11 HP-008).</summary>
+    private const string RefusedAdministrationLine =
+        "FAIL demo administration demo19@example.com: deactivated demo account is not refused at sign-in";
+
+    /// <summary>The note of the Resolved demo item, in its detail card (slice 11 FR-050).</summary>
+    private const string ResolvedNote = "No action needed.";
+
+    /// <summary>The Resolved demo item's row anchor on the Feedback tab (slice 11 HP-003).</summary>
+    private const string ResolvedAnchor = "/admin/feedback?filter=all&feedback=d4";
+
+    /// <summary>
+    /// The good site's Feedback tab with the filter All (slice 11 FR-050, HP-003): the four demo items, newest first, with a
+    /// reviewer's item between them, as <c>AdminFeedback.razor</c> renders its DataTable.
+    /// </summary>
+    private static readonly IReadOnlyList<(string Date, string Topic, string From, string Message, string Status, string Href)> FeedbackRows =
+    [
+        ("4 Dec", "Something does not work", "demo20@example.com", "The Record button on Today does nothing on my phone.", "Open", "/admin/feedback?filter=all&feedback=d1"),
+        ("3 Dec", "Other", "bo@example.com", "A reviewer's feedback.", "Open", "/admin/feedback?filter=all&feedback=r1"),
+        ("3 Dec", "Idea for the app", "demo21@example.com", "Could the week start on Sunday for me?", "Open", "/admin/feedback?filter=all&feedback=d2"),
+        ("2 Dec", "Catalog content", "demo22@example.com", "Please add Stretching to the catalog.", "Open", "/admin/feedback?filter=all&feedback=d3"),
+        ("27 Nov", "Other", "demo20@example.com", "Thanks, a calm and clear app.", "Resolved", ResolvedAnchor),
+    ];
+
+    /// <summary>
+    /// The good site's Accounts tab (slice 11 FR-050, HP-004): a reviewer's account and the four demo accounts, as
+    /// <c>AdminAccounts.razor</c> renders its DataTable.
+    /// </summary>
+    private static readonly IReadOnlyList<(string Email, string PublicName, string Joined, string Community, string Status, string? Line)> AccountRows =
+    [
+        ("bo@example.com", "Bo", "Oct 2026", "Taking part", "Active", null),
+        ("demo19@example.com", "—", "Nov 2026", "—", "Deactivated", "4 Dec 2026 · Demo: misuse of the community display name."),
+        ("demo20@example.com", "—", "Nov 2026", "Not taking part", "Active", null),
+        ("demo21@example.com", "—", "Nov 2026", "Not taking part", "Active", null),
+        ("demo22@example.com", "—", "Nov 2026", "Not taking part", "Active", null),
+    ];
+
     /// <summary>The goal page paths of "Reading" and "Yoga" on the good site, as <see cref="GoalsPage"/> links them.</summary>
     private static readonly string ReadingPath = GoalPath(DemoGoalNames.Count);
 
@@ -232,16 +272,21 @@ public sealed class RunnerBehaviourTests
     /// <c>?tab=community</c>, has the "What others can see" card with "90%+" after "Your band now". Slice 10: the catalog
     /// also lists the published demo suggestion "Stretch breaks", the custom-habits page also shows
     /// <see cref="SuggestionCards"/>, and the Suggestions page, which also answers <c>?suggestion=…</c>, shows
-    /// <see cref="SuggestionQueue"/>, the review of "Cold shower" and <see cref="DecidedRows"/>.
+    /// <see cref="SuggestionQueue"/>, the review of "Cold shower" and <see cref="DecidedRows"/>. Slice 11: a sign-in as
+    /// <c>demo19@example.com</c> answers the sign-in page with the deactivated Notice and no cookie, every other sign-in is
+    /// accepted; the Feedback tab, which also answers <c>?feedback=…</c>, shows <see cref="FeedbackRows"/> and the detail card
+    /// of the Resolved item with its note, and the Accounts tab shows <see cref="AccountRows"/>.
     /// </summary>
     private static ScriptedHandler GoodSite() => new ScriptedHandler()
         .On(HttpMethod.Get, Https, ScriptedHandler.Html(VisitorHome))
         .On(HttpMethod.Get, Http, ScriptedHandler.Redirect(HttpStatusCode.MovedPermanently, Https))
         .On(HttpMethod.Get, Https + "catalog", ScriptedHandler.Html(CardsPage([.. PublishedNames, "A reviewer's habit", "Stretch breaks"])))
         .On(HttpMethod.Get, Https + "sign-in", ScriptedHandler.Html(SignInPage))
-        .On(HttpMethod.Post, Https + "sign-in", ScriptedHandler.Redirect(HttpStatusCode.Found, "/"))
+        .OnForm(HttpMethod.Post, Https + "sign-in", fields => SignInAnswer(fields, DeactivatedSignInAnswer))
         .On(HttpMethod.Get, Https + "admin", ScriptedHandler.Html("<!DOCTYPE html><html><body><h1>Admin</h1></body></html>"))
         .On(HttpMethod.Get, Https + "admin/suggestions", ScriptedHandler.Html(SuggestionsPage()))
+        .On(HttpMethod.Get, Https + "admin/feedback", ScriptedHandler.Html(FeedbackPage()))
+        .On(HttpMethod.Get, Https + "admin/accounts", ScriptedHandler.Html(AccountsPage()))
         .On(HttpMethod.Get, Https + "custom-habits", ScriptedHandler.Html(CardsPage(DemoHabitNames, SuggestionCards)))
         .On(HttpMethod.Get, Https + "goals", ScriptedHandler.Html(GoalsPage(AllGoalNames)))
         .On(HttpMethod.Get, Https + "profile", ScriptedHandler.Html(ProfilePage("Demo One")))
@@ -297,11 +342,15 @@ public sealed class RunnerBehaviourTests
                 // Slice 10 HP-009: the catalog, the suggestion states of demo16 to demo18, and the queue, review and
                 // Decided history on /admin/suggestions.
                 "PASS demo suggestions demo16@example.com (3 of 3)",
+
+                // Slice 11 HP-008: the refused sign-in of demo19, the four demo items with the Resolved one's note, and the
+                // demo accounts' states.
+                GoodAdministrationLine,
             ],
-            lines.Take(13));
-        Assert.Matches(FirstTiming, lines[13]);
-        Assert.Equal("RESULT PASS", lines[14]);
-        Assert.Equal(15, lines.Count);
+            lines.Take(14));
+        Assert.Matches(FirstTiming, lines[14]);
+        Assert.Equal("RESULT PASS", lines[15]);
+        Assert.Equal(16, lines.Count);
         Assert.Single(site.Requests, r => r == "GET " + Stylesheet);
         Assert.Single(site.Requests, r => r == "GET " + Script);
         Assert.Equal(7, site.Requests.Count(r => r == "GET " + Https + "goals"));
@@ -337,6 +386,202 @@ public sealed class RunnerBehaviourTests
         Assert.Single(site.Requests, r => r == "GET " + Https + "admin/suggestions");
         Assert.Single(site.Requests, r => r == "GET " + Https + ColdShowerReview[1..]);
         AssertNoDemoSuggestionContent(lines);
+
+        // Slice 11: check 12 reads the Feedback tab with the filter All once, the Resolved item through its anchor once and
+        // the Accounts tab once.
+        Assert.Single(site.Requests, r => r == "GET " + Https + "admin/feedback?filter=all");
+        Assert.Single(site.Requests, r => r == "GET " + Https + ResolvedAnchor[1..]);
+        Assert.Single(site.Requests, r => r == "GET " + Https + "admin/accounts");
+        AssertNoDemoAdministrationContent(lines);
+    }
+
+    [Fact]
+    public async Task Demo_administration_signs_in_as_demo19_once_with_the_demo_password_and_only_active_accounts_otherwise()
+    {
+        var signIns = new List<(string Email, string Password)>();
+        var site = GoodSite().OnForm(HttpMethod.Post, Https + "sign-in", fields =>
+        {
+            lock (signIns)
+            {
+                signIns.Add((fields["Input.Email"], fields["Input.Password"]));
+            }
+
+            return SignInAnswer(fields, DeactivatedSignInAnswer);
+        });
+
+        var (exitCode, lines) = await RunAsync(site);
+
+        Assert.Equal(0, exitCode);
+        Assert.Equal(GoodAdministrationLine, lines[13]);
+        Assert.Equal([("demo19@example.com", DemoPassword)], signIns.Where(s => s.Email == "demo19@example.com"));
+        Assert.DoesNotContain(signIns, s => s.Email is "demo20@example.com" or "demo21@example.com" or "demo22@example.com");
+        Assert.Equal(AdministratorEmail, signIns[^1].Email);
+    }
+
+    public static TheoryData<string, string> DemoAdministrationFailures => new()
+    {
+        { "accepted", RefusedAdministrationLine },
+        { "cookie", RefusedAdministrationLine },
+        { "no notice", RefusedAdministrationLine },
+        { "missing item", "FAIL demo administration demo19@example.com: feedback does not hold the demo items" },
+        { "wrong state", "FAIL demo administration demo19@example.com: feedback does not hold the demo items" },
+        { "wrong sender", "FAIL demo administration demo19@example.com: feedback does not hold the demo items" },
+        { "dates", "FAIL demo administration demo19@example.com: feedback dates do not match the demo items" },
+        { "order", "FAIL demo administration demo19@example.com: feedback dates do not match the demo items" },
+        { "no note", "FAIL demo administration demo19@example.com: resolved demo item has no note" },
+        { "no anchor", "FAIL demo administration demo19@example.com: resolved demo item has no note" },
+        { "feedback status", "FAIL demo administration demo19@example.com: GET /admin/feedback?filter=all gave status 500" },
+        { "active demo19", "FAIL demo administration demo19@example.com: accounts do not show the demo states" },
+        { "no reason", "FAIL demo administration demo19@example.com: accounts do not show the demo states" },
+        { "taking part", "FAIL demo administration demo19@example.com: accounts do not show the demo states" },
+        { "joined", "FAIL demo administration demo19@example.com: accounts do not show the demo states" },
+        { "missing account", "FAIL demo administration demo19@example.com: accounts do not show the demo states" },
+        { "accounts status", "FAIL demo administration demo19@example.com: GET /admin/accounts gave status 404" },
+        { "admin refused", "FAIL demo administration demo19@example.com: the sign-in was refused" },
+    };
+
+    [Theory]
+    [MemberData(nameof(DemoAdministrationFailures))]
+    public async Task Demo_administration_fails_with_the_first_failing_part_and_names_no_demo_content(string failure, string expected)
+    {
+        Func<HttpResponseMessage> deactivated = failure switch
+        {
+            "accepted" => ScriptedHandler.Redirect(HttpStatusCode.Found, "/"),
+            "cookie" => () =>
+            {
+                var response = DeactivatedSignInAnswer();
+                response.Headers.Add("Set-Cookie", ".AspNetCore.Identity.Application=chunk; path=/; secure; httponly");
+                return response;
+            },
+            "no notice" => ScriptedHandler.Html(SignInPage),
+            _ => DeactivatedSignInAnswer,
+        };
+        IReadOnlyList<(string Date, string Topic, string From, string Message, string Status, string Href)> feedback = failure switch
+        {
+            "missing item" => FeedbackRows.Where(r => r.From != "demo22@example.com").ToList(),
+            "wrong state" => [.. FeedbackRows.Select(r => r.Status == "Resolved" ? r with { Status = "Open" } : r)],
+            "wrong sender" => [.. FeedbackRows.Select(r => r.From == "demo21@example.com" ? r with { From = "demo22@example.com" } : r)],
+            "dates" => [.. FeedbackRows.Select(r => r.From == "demo22@example.com" ? r with { Date = "1 Dec" } : r)],
+            "order" => [FeedbackRows[2], FeedbackRows[1], FeedbackRows[0], FeedbackRows[3], FeedbackRows[4]],
+            "no anchor" => [.. FeedbackRows.Select(r => r.Status == "Resolved" ? r with { Href = "https://elsewhere.example/x" } : r)],
+            _ => FeedbackRows,
+        };
+        IReadOnlyList<(string Email, string PublicName, string Joined, string Community, string Status, string? Line)> accounts = failure switch
+        {
+            "active demo19" => [.. AccountRows.Select(r => r.Email == "demo19@example.com" ? r with { Status = "Active", Line = null } : r)],
+            "no reason" => [.. AccountRows.Select(r => r.Email == "demo19@example.com" ? r with { Line = "4 Dec 2026" } : r)],
+            "taking part" => [.. AccountRows.Select(r => r.Email == "demo21@example.com" ? r with { Community = "Taking part" } : r)],
+            "joined" => [.. AccountRows.Select(r => r.Email == "demo22@example.com" ? r with { Joined = "Dec 2026" } : r)],
+            "missing account" => AccountRows.Where(r => r.Email != "demo20@example.com").ToList(),
+            _ => AccountRows,
+        };
+        var site = GoodSite()
+            .OnForm(HttpMethod.Post, Https + "sign-in", fields => SignInAnswer(fields, deactivated, refuseAdministrator: failure == "admin refused"))
+            .On(HttpMethod.Get, Https + "admin/feedback", failure == "feedback status"
+                ? ScriptedHandler.Status(HttpStatusCode.InternalServerError)
+                : ScriptedHandler.Html(FeedbackPage(feedback, failure == "no note" ? null : ResolvedNote)))
+            .On(HttpMethod.Get, Https + "admin/accounts", failure == "accounts status"
+                ? ScriptedHandler.Status(HttpStatusCode.NotFound)
+                : ScriptedHandler.Html(AccountsPage(accounts)));
+
+        var (exitCode, lines) = await RunAsync(site);
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal(failure == "admin refused" ? "FAIL administrator: the sign-in was refused" : "PASS administrator", lines[3]);
+        Assert.Equal(expected, lines[13]);
+        Assert.Matches(FirstTiming, lines[14]);
+        Assert.Equal("RESULT FAIL", lines[^1]);
+        AssertNoDemoAdministrationContent(lines);
+    }
+
+    [Fact]
+    public async Task Demo_administration_passes_across_New_Year()
+    {
+        // FR-050's relative dates when the run time is early in January: a step across New Year is one year forward.
+        IReadOnlyList<(string Date, string Topic, string From, string Message, string Status, string Href)> rows =
+        [
+            FeedbackRows[0] with { Date = "2 Jan" },
+            FeedbackRows[2] with { Date = "1 Jan" },
+            FeedbackRows[3] with { Date = "31 Dec" },
+            FeedbackRows[4] with { Date = "26 Dec" },
+        ];
+        var site = GoodSite().On(HttpMethod.Get, Https + "admin/feedback", ScriptedHandler.Html(FeedbackPage(rows)));
+
+        var (exitCode, lines) = await RunAsync(site);
+
+        Assert.Equal(0, exitCode);
+        Assert.Equal(GoodAdministrationLine, lines[13]);
+    }
+
+    /// <summary>
+    /// The answer to a sign-in post: <paramref name="deactivated"/> for <c>demo19@example.com</c>, a redirect back to Sign in
+    /// for the administrator when <paramref name="refuseAdministrator"/>, and a redirect to the Home for every other account.
+    /// </summary>
+    private static HttpResponseMessage SignInAnswer(
+        IReadOnlyDictionary<string, string> fields, Func<HttpResponseMessage> deactivated, bool refuseAdministrator = false)
+    {
+        var email = fields.GetValueOrDefault("Input.Email");
+        if (email == "demo19@example.com")
+        {
+            return deactivated();
+        }
+
+        return refuseAdministrator && email == AdministratorEmail
+            ? ScriptedHandler.Redirect(HttpStatusCode.Found, "/sign-in")()
+            : ScriptedHandler.Redirect(HttpStatusCode.Found, "/")();
+    }
+
+    /// <summary>The sign-in page again with the deactivated Notice, as <c>SignInForm.razor</c> renders it, and no cookie (slice 11 HP-007).</summary>
+    private static HttpResponseMessage DeactivatedSignInAnswer() => ScriptedHandler.Html("""
+        <!DOCTYPE html><html><body><form method="post" action="/sign-in" class="ht-card ht-stack">
+        <div class="ht-notice ht-notice--neutral" role="alert">This account is deactivated. Contact the administrators.</div>
+        <input type="hidden" name="_handler" value="sign-in" />
+        </form></body></html>
+        """)();
+
+    /// <summary>
+    /// The Feedback tab as <c>AdminFeedback.razor</c> renders it (slice 11 HP-003): the DataTable "Feedback" with the
+    /// rows, each Topic a row anchor, and the detail card of the Resolved item "Other" with its note in the note field,
+    /// or an empty note field.
+    /// </summary>
+    private static string FeedbackPage(
+        IReadOnlyList<(string Date, string Topic, string From, string Message, string Status, string Href)>? rows = null, string? note = ResolvedNote) =>
+        $"""
+         <!DOCTYPE html><html><body><div class="ht-container"><div class="ht-page-head"><h1>Administration</h1></div>
+         <nav class="ht-tabs"><a href="/admin/feedback">Feedback <span class="ht-count">3</span></a></nav>
+         <div class="ht-table-wrap"><table class="ht-table" aria-label="Feedback"><thead><tr><th scope="col">Date</th><th scope="col">Topic</th><th scope="col">From</th><th scope="col">Message</th><th scope="col">Status</th><th scope="col"></th></tr></thead><tbody>
+         {string.Concat((rows ?? FeedbackRows).Select(r => $"<tr><td><b>{r.Date}</b></td>\n<td><a class=\"ht-row-link\" href=\"{WebUtility.HtmlEncode(r.Href)}\">{WebUtility.HtmlEncode(r.Topic)}</a></td>\n<td class=\"ht-muted\">{WebUtility.HtmlEncode(r.From)}</td>\n<td class=\"ht-cell--clip\">{WebUtility.HtmlEncode(r.Message)}</td>\n<td><span class=\"{(r.Status == "Open" ? "ht-chip ht-chip--strong" : "ht-chip")}\">{r.Status}</span></td>\n<td class=\"ht-actions\"><button type=\"button\" class=\"ht-btn ht-btn--sm\">Mark resolved</button></td></tr>"))}
+         </tbody></table></div>
+         <section class="ht-card" aria-label="Selected feedback"><div class="ht-card__head"><h2 class="ht-card__title">Other</h2><span class="ht-spacer"></span><span class="ht-muted">demo20@example.com · 27 Nov, 10:00</span></div>
+         <div class="ht-stack"><blockquote class="ht-quote">Thanks, a calm and clear app.</blockquote>
+         <label class="ht-field"><span class="ht-field__label">Internal note</span><textarea class="ht-input" id="feedback-note">{WebUtility.HtmlEncode(note ?? string.Empty)}</textarea></label></div></section>
+         </div></body></html>
+         """;
+
+    /// <summary>The Accounts tab as <c>AdminAccounts.razor</c> renders it (slice 11 HP-004): the DataTable "Registered accounts" with the rows.</summary>
+    private static string AccountsPage(
+        IReadOnlyList<(string Email, string PublicName, string Joined, string Community, string Status, string? Line)>? rows = null) =>
+        $"""
+         <!DOCTYPE html><html><body><div class="ht-container"><div class="ht-page-head"><h1>Administration</h1></div>
+         <div class="ht-table-wrap"><table class="ht-table" aria-label="Registered accounts"><thead><tr><th scope="col">Account</th><th scope="col">Public name</th><th scope="col">Joined</th><th scope="col">Community</th><th scope="col">Status</th><th scope="col"></th></tr></thead><tbody>
+         {string.Concat((rows ?? AccountRows).Select(r => $"<tr><td><b>{WebUtility.HtmlEncode(r.Email)}</b></td>\n<td>{WebUtility.HtmlEncode(r.PublicName)}</td>\n<td>{r.Joined}</td>\n<td class=\"ht-muted\">{r.Community}</td>\n<td><span class=\"{(r.Status == "Deactivated" ? "ht-chip ht-chip--strong" : "ht-chip")}\">{r.Status}</span>{(r.Line is null ? string.Empty : $"\n<div class=\"ht-muted\">{WebUtility.HtmlEncode(r.Line)}</div>")}</td>\n<td class=\"ht-actions\"><button type=\"button\" class=\"ht-btn ht-btn--sm\">Deactivate</button></td></tr>"))}
+         </tbody></table></div><p class="ht-footnote">Deactivation keeps all data.</p></div></body></html>
+         """;
+
+    /// <summary>
+    /// No line holds a demo feedback message, topic, the internal note, the deactivation reason, a sender or listed email
+    /// other than check 12's own name, a state word, a date or an anchor (slice 11 HP-008, HP-010).
+    /// </summary>
+    private static void AssertNoDemoAdministrationContent(IReadOnlyList<string> lines)
+    {
+        var text = string.Join('\n', lines);
+        Assert.All(
+            [
+                .. FeedbackRows.Select(r => r.Message), .. FeedbackRows.Select(r => r.Topic), ResolvedNote,
+                "Demo: misuse of the community display name.", "misuse", "demo20@example.com", "demo21@example.com",
+                "demo22@example.com", "bo@example.com", "Resolved", "Deactivated", "Not taking part", "Nov 2026", "feedback=",
+            ],
+            value => Assert.DoesNotContain(value, text, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -492,7 +737,9 @@ public sealed class RunnerBehaviourTests
         Assert.Equal(1, exitCode);
         Assert.Equal("PASS demo community demo8@example.com (8 of 8)", lines[11]);
         Assert.Equal(expected, lines[12]);
-        Assert.Matches(FirstTiming, lines[13]);
+        // Check 12 passes, except after a refused administrator sign-in, whose last scripted answer repeats for check 12's.
+        Assert.Equal(failure == "sign-in" ? RefusedAdministrationLine : GoodAdministrationLine, lines[13]);
+        Assert.Matches(FirstTiming, lines[14]);
         Assert.Equal("RESULT FAIL", lines[^1]);
         AssertNoDemoSuggestionContent(lines);
         if (failure is "queue missing" or "queue link elsewhere")
@@ -517,7 +764,8 @@ public sealed class RunnerBehaviourTests
         Assert.Equal("PASS demo goal changes demo7@example.com (4 of 4)", lines[10]);
         Assert.Equal("FAIL demo community demo8@example.com: the sign-in was refused", lines[11]);
         Assert.Equal("FAIL demo suggestions demo16@example.com: the sign-in was refused", lines[12]);
-        Assert.Matches(FirstTiming, lines[13]);
+        Assert.Equal(RefusedAdministrationLine, lines[13]);
+        Assert.Matches(FirstTiming, lines[14]);
         Assert.Equal("RESULT FAIL", lines[^1]);
         Assert.Single(site.Requests, r => r == "GET " + Https + "community");
         Assert.DoesNotContain(site.Requests, r => r == "GET " + Https + "profile?tab=community");
@@ -650,7 +898,8 @@ public sealed class RunnerBehaviourTests
         Assert.Equal("PASS demo goal changes demo7@example.com (4 of 4)", lines[10]);
         Assert.Equal("PASS demo community demo8@example.com (8 of 8)", lines[11]);
         Assert.Equal("PASS demo suggestions demo16@example.com (3 of 3)", lines[12]);
-        Assert.Matches(FirstTiming, lines[13]);
+        Assert.Equal(RefusedAdministrationLine, lines[13]);
+        Assert.Matches(FirstTiming, lines[14]);
         Assert.Equal("RESULT FAIL", lines[^1]);
     }
 
@@ -756,7 +1005,8 @@ public sealed class RunnerBehaviourTests
         Assert.Equal("FAIL demo goal changes demo7@example.com: the sign-in was refused", lines[10]);
         Assert.Equal("FAIL demo community demo8@example.com: the sign-in was refused", lines[11]);
         Assert.Equal("FAIL demo suggestions demo16@example.com: the sign-in was refused", lines[12]);
-        Assert.Matches(FirstTiming, lines[13]);
+        Assert.Equal(RefusedAdministrationLine, lines[13]);
+        Assert.Matches(FirstTiming, lines[14]);
         Assert.Equal("RESULT FAIL", lines[^1]);
         Assert.DoesNotContain(site.Requests, r => r == "GET " + Https + "goals?tab=paused");
     }
@@ -851,7 +1101,8 @@ public sealed class RunnerBehaviourTests
         Assert.Equal("FAIL demo goal changes demo7@example.com: the sign-in was refused", lines[10]);
         Assert.Equal("FAIL demo community demo8@example.com: the sign-in was refused", lines[11]);
         Assert.Equal("FAIL demo suggestions demo16@example.com: the sign-in was refused", lines[12]);
-        Assert.Matches(FirstTiming, lines[13]);
+        Assert.Equal(RefusedAdministrationLine, lines[13]);
+        Assert.Matches(FirstTiming, lines[14]);
         Assert.Equal("RESULT FAIL", lines[^1]);
         Assert.DoesNotContain(site.Requests, r => r == "GET " + Https + "goals?tab=ended");
         Assert.DoesNotContain(site.Requests, r => r == "GET " + Https + "profile?tab=history");
@@ -993,7 +1244,8 @@ public sealed class RunnerBehaviourTests
         Assert.Equal("FAIL demo goal changes demo7@example.com: the sign-in was refused", lines[10]);
         Assert.Equal("FAIL demo community demo8@example.com: the sign-in was refused", lines[11]);
         Assert.Equal("FAIL demo suggestions demo16@example.com: the sign-in was refused", lines[12]);
-        Assert.Matches(FirstTiming, lines[13]);
+        Assert.Equal(RefusedAdministrationLine, lines[13]);
+        Assert.Matches(FirstTiming, lines[14]);
         Assert.Equal("RESULT FAIL", lines[^1]);
     }
 
@@ -1191,9 +1443,10 @@ public sealed class RunnerBehaviourTests
                 "FAIL demo goal changes demo7@example.com: the sign-in was refused",
                 "FAIL demo community demo8@example.com: the sign-in was refused",
                 "FAIL demo suggestions demo16@example.com: the sign-in was refused",
+                RefusedAdministrationLine,
             ],
-            lines.Skip(4).Take(9));
-        Assert.Matches(NoLaterTiming, lines[13]);
+            lines.Skip(4).Take(10));
+        Assert.Matches(NoLaterTiming, lines[14]);
         Assert.Equal("RESULT FAIL", lines[^1]);
     }
 

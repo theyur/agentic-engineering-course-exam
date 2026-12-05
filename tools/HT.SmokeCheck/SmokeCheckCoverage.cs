@@ -8,7 +8,7 @@ namespace HT.SmokeCheck;
 /// <summary>
 /// One data parameter of a demo data port, <see cref="IDemoDataStore"/>, <see cref="IDemoHistoryStore"/>,
 /// <see cref="IDemoReportStore"/>, <see cref="IDemoPauseStore"/>, <see cref="IDemoGoalChangeStore"/>,
-/// <see cref="IDemoCommunityStore"/> or <see cref="IDemoSuggestionStore"/>, and the
+/// <see cref="IDemoCommunityStore"/>, <see cref="IDemoSuggestionStore"/> or <see cref="IDemoAdministrationStore"/>, and the
 /// smoke check that verifies what it writes (contracts/smoke-check.md "Coverage rule").
 /// </summary>
 /// <param name="Port">The demo data port.</param>
@@ -21,8 +21,8 @@ public sealed record CoverageEntry(Type Port, string Method, string Parameter, T
 /// <summary>
 /// The coverage map of contracts/smoke-check.md "Coverage rule": every data parameter of every method of the demo data
 /// ports <see cref="IDemoDataStore"/>, <see cref="IDemoHistoryStore"/>, <see cref="IDemoReportStore"/>,
-/// <see cref="IDemoPauseStore"/>, <see cref="IDemoGoalChangeStore"/>, <see cref="IDemoCommunityStore"/> and
-/// <see cref="IDemoSuggestionStore"/>, with the check
+/// <see cref="IDemoPauseStore"/>, <see cref="IDemoGoalChangeStore"/>, <see cref="IDemoCommunityStore"/>,
+/// <see cref="IDemoSuggestionStore"/> and <see cref="IDemoAdministrationStore"/>, with the check
 /// that verifies it. A test fails
 /// when a port gains a method or a parameter, or changes a parameter's type, without an entry here, so a slice that adds
 /// demo data extends the checks.
@@ -70,5 +70,15 @@ public static class SmokeCheckCoverage
             "11 demo suggestions: part 2, the sign-in, and part 3, the account name as the sender of the review"),
         new(typeof(IDemoSuggestionStore), nameof(IDemoSuggestionStore.CreateDemoSuggesterAsync), "habits", typeof(IReadOnlyList<DemoSuggestedHabit>),
             "11 demo suggestions: part 1, the published and unpublished habits in the catalog; part 2, the suggestion states; part 3, the queue, the review and the Decided history"),
+        new(typeof(IDemoAdministrationStore), nameof(IDemoAdministrationStore.CreateDemoAdministrationAccountAsync), "email", typeof(Email),
+            "12 demo administration: part 1, the refused sign-in; part 2, the feedback senders; part 3, the listed accounts"),
+        new(typeof(IDemoAdministrationStore), nameof(IDemoAdministrationStore.CreateDemoAdministrationAccountAsync), "password", typeof(string),
+            "12 demo administration: part 1, the deactivated result, which needs the correct password"),
+        new(typeof(IDemoAdministrationStore), nameof(IDemoAdministrationStore.CreateDemoAdministrationAccountAsync), "profile", typeof(DemoAccountProfile),
+            "12 demo administration: part 3, listed as registered users, Not taking part, with one Joined month"),
+        new(typeof(IDemoAdministrationStore), nameof(IDemoAdministrationStore.CreateDemoAdministrationAccountAsync), "deactivation", typeof(DemoDeactivation),
+            "12 demo administration: part 1, the deactivated Notice at sign-in, and part 3, Deactivated with its reason"),
+        new(typeof(IDemoAdministrationStore), nameof(IDemoAdministrationStore.CreateDemoAdministrationAccountAsync), "feedback", typeof(IReadOnlyList<DemoFeedback>),
+            "12 demo administration: part 2, the four items with their topics, senders, states and dates, and the Resolved item's note"),
     ];
 }

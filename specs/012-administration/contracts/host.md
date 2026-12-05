@@ -110,6 +110,11 @@ test covers the new step. The deployment's success check is the smoke check that
 runs after deploying; it needs the step's result through check 12 (below), with no log read, as in slice 10.
 `tools/hosting/` does not change.
 
+Settled in T075: the lines are `Demo administration loading: {result}` for a refusal ("no demo password configured",
+"demo password does not meet the password rule") and `Demo account {email}: {created | already exists}` for each of
+`demo19@example.com` to `demo22@example.com`, in order, with no further line per account; a fault is
+`Demo administration loading failed; the app starts without it` (Error).
+
 ## Smoke check 12 (HP-008)
 
 - Signs in only with active demo accounts (unchanged: `DemoDataService.DemoEmails`).
@@ -122,6 +127,37 @@ runs after deploying; it needs the step's result through check 12 (below), with 
   type): `email`, `password`, `profile`, `deactivation`, `feedback`, so the total goes from 31 to 36; in the same change `RunnerBehaviourTests.GoodSite()`,
   `SmokeCheckHostTests`' exact lines and check list, `CoverageTests` (port list, total), and the coverage table and
   check 12 in `specs/003-demo-hosting/contracts/smoke-check.md`.
+
+Settled in T076 (`tools/HT.SmokeCheck`):
+
+- Line, after check 11: `demo administration demo19@example.com`; `PASS demo administration demo19@example.com (3 of 3)`,
+  one count per part.
+- Parts:
+  1. On its own client, the sign-in post of `demo19@example.com` with the demo password answers 200 with
+     `AccountTexts.SignInDeactivated` in its decoded HTML and no `Set-Cookie` starting with
+     `.AspNetCore.Identity.Application`. It is the only use of `demo19`.
+  2. Signed in as the configured administrator, as check 4 does: `GET /admin/feedback?filter=all`;
+     `PageReader.ReadFeedbackRows(html)` (rows of the table "Feedback": Date, Topic, From, Message, Status and the Topic
+     anchor's `href`) holds each item of `DemoAdministration.Accounts` by its message with its topic text, sender and
+     state word; the Open ones come in the order of their day offsets (`demo20`, `demo21`, `demo22`), each date that many
+     days after the next one's (the tool does not know T); the Resolved row's anchor (a path on the site) leads to a page
+     whose card titled with the topic ("Other") holds `DemoAdministration.ResolvedNote`.
+  3. `GET /admin/accounts`; `PageReader.ReadAccountRows(html)` (rows of the table "Registered accounts": Account, Public
+     name, Joined, Community, the Status Tag and the line under it) has `demo19@example.com` "Deactivated" with the
+     reason at the end of the line under the Tag and `demo20` to `demo22` "Active" and "Not taking part"; the four
+     Joined cells are the same and not "—".
+- Failure reasons, in order: "deactivated demo account is not refused at sign-in", "feedback does not hold the demo
+  items", "feedback dates do not match the demo items", "resolved demo item has no note", "accounts do not show the demo
+  states"; besides them "the sign-in was refused" (the administrator), "GET /admin/feedback?filter=all gave status n",
+  "GET the resolved demo item gave status n" and "GET /admin/accounts gave status n". None names a message, note, reason
+  or account name (HP-010).
+- Coverage, 31 → 36: `email` (parts 1 to 3), `password` (part 1: the deactivated result needs the correct password),
+  `profile` (part 3: listed as a registered user, "Not taking part", a Joined month), `deactivation` (parts 1 and 3),
+  `feedback` (part 2); `CoverageTests.Ports` gains `IDemoAdministrationStore`.
+- `PageReader` gains the public records `FeedbackListRow(Date, Topic, From, Message, Status, Href)` and
+  `AccountListRow(Email, PublicName, Joined, Community, Status, StatusLine)` (the tool is outside the locked-API rule).
+  The test fake `ScriptedHandler` gains `OnForm`, a response chosen from the posted form fields, so the good site
+  refuses only `demo19`'s sign-in.
 
 ## Footer and design states this slice completes
 

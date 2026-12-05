@@ -598,6 +598,91 @@ public sealed class PageReaderTests
             PageReader.ReadTableText(html, "Decided suggestions"));
     }
 
+    /// <summary>The Feedback tab's DataTable and detail card, as <c>AdminFeedback.razor</c> renders them (slice 11 HP-003).</summary>
+    private const string FeedbackTableHtml = """
+        <nav class="ht-tabs"><a class="ht-tab" href="/admin/feedback">Feedback <span class="ht-count">3</span></a></nav>
+        <div class="ht-table-wrap"><table class="ht-table" aria-label="Feedback"><thead><tr><th scope="col">Date</th><th scope="col">Topic</th><th scope="col">From</th><th scope="col">Message</th><th scope="col">Status</th><th scope="col"></th></tr></thead>
+            <tbody><tr><td><b>4 Dec</b></td>
+                <td><a class="ht-row-link" href="/admin/feedback?filter=all&amp;feedback=7c0e">Something does not work</a></td>
+                <td class="ht-muted">demo20@example.com</td>
+                <td class="ht-cell--clip">The Record button on Today does nothing on my phone.</td>
+                <td><span class="ht-chip ht-chip--strong">Open</span></td>
+                <td class="ht-actions"><button type="button" class="ht-btn ht-btn--secondary ht-btn--sm" aria-label="Mark resolved: Something does not work, 4 Dec">Mark resolved</button></td></tr>
+            <tr class="ht-row--selected"><td><b>27 Nov</b></td>
+                <td><a class="ht-row-link" href="/admin/feedback?filter=all&amp;feedback=91ab" aria-current="true">Other</a></td>
+                <td class="ht-muted">demo20@example.com</td>
+                <td class="ht-cell--clip">Thanks, a calm &amp; clear app.</td>
+                <td><span class="ht-chip">Resolved</span></td>
+                <td class="ht-actions"><button type="button" class="ht-btn ht-btn--ghost ht-btn--sm">Reopen</button></td></tr></tbody></table></div>
+        <section class="ht-card" aria-label="Selected feedback"><div class="ht-card__head"><h2 class="ht-card__title">Other</h2></div></section>
+        """;
+
+    [Fact]
+    public void ReadFeedbackRows_reads_each_rows_date_topic_sender_message_status_and_anchor_in_order()
+    {
+        Assert.Equal(
+            [
+                new FeedbackListRow("4 Dec", "Something does not work", "demo20@example.com", "The Record button on Today does nothing on my phone.", "Open",
+                    "/admin/feedback?filter=all&feedback=7c0e"),
+                new FeedbackListRow("27 Nov", "Other", "demo20@example.com", "Thanks, a calm & clear app.", "Resolved", "/admin/feedback?filter=all&feedback=91ab"),
+            ],
+            PageReader.ReadFeedbackRows(FeedbackTableHtml));
+    }
+
+    [Fact]
+    public void ReadFeedbackRows_is_empty_without_the_Feedback_table_and_skips_rows_with_fewer_than_five_cells()
+    {
+        const string html = """
+            <table class="ht-table" aria-label="Registered accounts"><tr><td>a</td><td>b</td><td>c</td><td>d</td><td>e</td></tr></table>
+            <table class="ht-table" aria-label="Feedback"><tr><td>4 Dec</td><td>Other</td><td>x@example.com</td><td>Short</td></tr>
+            <tr><td>3 Dec</td><td>Other</td><td>y@example.com</td><td>No link</td><td><span class="ht-chip">Open</span></td></tr></table>
+            """;
+
+        Assert.Empty(PageReader.ReadFeedbackRows("<p>No feedback</p>"));
+        Assert.Equal([new FeedbackListRow("3 Dec", "Other", "y@example.com", "No link", "Open", null)], PageReader.ReadFeedbackRows(html));
+    }
+
+    [Fact]
+    public void ReadAccountRows_reads_each_rows_email_name_joined_community_tag_and_line_under_the_tag()
+    {
+        // As AdminAccounts.razor renders its DataTable (slice 11 HP-004).
+        const string html = """
+            <table class="ht-table" aria-label="Feedback"><tr><td>4 Dec</td><td>Other</td><td>x@example.com</td><td>Msg</td><td>Open</td></tr></table>
+            <div class="ht-table-wrap"><table class="ht-table" aria-label="Registered accounts"><thead><tr><th scope="col">Account</th><th scope="col">Public name</th><th scope="col">Joined</th><th scope="col">Community</th><th scope="col">Status</th><th scope="col"></th></tr></thead>
+                <tbody><tr><td><b>demo19@example.com</b></td>
+                    <td>&#x2014;</td>
+                    <td>Nov 2026</td>
+                    <td class="ht-muted">&#x2014;</td>
+                    <td><span class="ht-chip ht-chip--strong">Deactivated</span>
+                        <div class="ht-muted">4 Dec 2026 &#xB7; Demo: misuse of the community display name.</div></td>
+                    <td class="ht-actions"><button type="button" class="ht-btn ht-btn--secondary ht-btn--sm" aria-haspopup="dialog">Reactivate</button></td></tr>
+                <tr><td><b>demo20@example.com</b></td>
+                    <td>Anna K</td>
+                    <td>Nov 2026</td>
+                    <td class="ht-muted">Not taking part</td>
+                    <td><span class="ht-chip">Active</span></td>
+                    <td class="ht-actions"><button type="button" class="ht-btn ht-btn--danger ht-btn--sm" aria-haspopup="dialog">Deactivate</button></td></tr></tbody></table></div>
+            """;
+
+        Assert.Equal(
+            [
+                new AccountListRow("demo19@example.com", "—", "Nov 2026", "—", "Deactivated", "4 Dec 2026 · Demo: misuse of the community display name."),
+                new AccountListRow("demo20@example.com", "Anna K", "Nov 2026", "Not taking part", "Active", null),
+            ],
+            PageReader.ReadAccountRows(html));
+    }
+
+    [Fact]
+    public void ReadAccountRows_is_empty_without_the_accounts_table_and_gives_no_tag_for_a_cell_without_one()
+    {
+        const string html = """
+            <table class="ht-table" aria-label="Registered accounts"><tr><td>a@example.com</td><td>—</td><td>—</td><td>—</td><td>Active</td></tr></table>
+            """;
+
+        Assert.Empty(PageReader.ReadAccountRows(FeedbackTableHtml));
+        Assert.Equal([new AccountListRow("a@example.com", "—", "—", "—", null, null)], PageReader.ReadAccountRows(html));
+    }
+
     [Fact]
     public void ReadAssetUrls_returns_stylesheets_and_scripts_in_document_order_without_inline_scripts()
     {

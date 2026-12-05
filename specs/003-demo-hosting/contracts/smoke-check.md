@@ -68,6 +68,7 @@ with its own cookies on every call.
 | 9 | `demo goal changes demo7@example.com` (slice 8) | `DemoGoalChangeService.DemoEmail` signs in with the demo password, `GET /goals?tab=ended` shows the goal "Sugar, at most 1 sweet a day", the page of "Meditation, 5 min daily", reached through its link on `GET /goals`, has an attempt line that starts "Attempt 2 · started", the page of "Reading, 20 min daily" has in its Settings card the row "From …" with "25 min daily", and `GET /profile?tab=history` has the table "Goal history" with "Abandoned" in it: 4 expected texts |
 | 10 | `demo community demo8@example.com` (slice 9) | As an anonymous visitor, `GET /community` shows "Demo Ada" in "90%+", "Demo Cleo" in "70%+", "Demo Eva" in "50%+" and "Demo Finn" in "Below 50%" among the Consistency Bands, and in the table "Catalog habit performance" "Yoga" with "90%+" and "5 contributors", "Reading" with "50%+" and "6 contributors", and "Walking" with "Insufficient community data"; then `DemoCommunity.FirstEmail` signs in with the demo password and `GET /profile?tab=community` shows "90%+" after "Your band now": 8 expected texts |
 | 11 | `demo suggestions demo16@example.com` (slice 10) | As an anonymous visitor, `GET /catalog` lists "Stretch breaks" and neither "Plant care" nor "Night jogging"; `demo16` to `demo18` sign in with the demo password and `GET /custom-habits` shows each custom habit with its suggestion Tag ("Suggested", "Published in catalog", "Accepted", "Not accepted") and "Too close to Walking." under "Night jogging"'s "Not accepted"; the configured administrator signs in and `GET /admin/suggestions` lists "No phone in bed", "Gratitude notes" and "Cold shower" in that order, one day apart, the review of "Cold shower", through its link, says "from Demo Hana" and quotes its message, and the Decided table lists "Night jogging" (Not accepted, "Too close to Walking."), "Plant care" (Accepted) and "Stretch breaks" (Published in catalog) in that order, each decided one day after it was sent and the rows two days apart: 3 parts |
+| 12 | `demo administration demo19@example.com` (slice 11) | A sign-in post as `demo19@example.com` with the demo password answers 200 with the Notice "This account is deactivated. Contact the administrators." and sets no session cookie; the configured administrator signs in, `GET /admin/feedback?filter=all` holds the four demo items with their topics, senders and states (three "Open", one "Resolved"), the Open ones newest first (`demo20`, `demo21`, `demo22`) one day apart, and the Resolved item's detail card, through its row anchor, holds the note "No action needed."; `GET /admin/accounts` shows `demo19@example.com` "Deactivated" with "Demo: misuse of the community display name." under its Tag and `demo20` to `demo22` "Active" and "Not taking part", all four with the same Joined month: 3 parts |
 
 - Sign-in: `GET /sign-in`, read the antiforgery token and the `sign-in` handler, `POST /sign-in` with
   `Input.Email` and `Input.Password`, and expect a redirect that is not back to `/sign-in`.
@@ -184,6 +185,31 @@ with its own cookies on every call.
   - Dates are read back from `DateTexts.DayMonth`'s form ("3 Dec") without a year: a later date that falls before the
     earlier one in the year is in the next year (a step across New Year counts one year forward), and the year is taken
     as a leap year or not, whichever fits ("28 Feb" to "1 Mar" is one day in a common year, two in a leap year).
+- Check 12 (slice 11 HP-008, ADR 0035; slice 11 contracts/host.md "Smoke check 12"):
+  - The emails, topics, messages, states, note and reason come from `DemoAdministration` (`DeactivatedEmail`, `Emails`,
+    `Accounts`, `ResolvedNote`), `FeedbackTexts` (`TopicText`, `OpenState`, `ResolvedState`, `FeedbackTableLabel`),
+    `AdministrationTexts` (`ActiveState`, `DeactivatedState`, `NotTakingPart`, `None`, `AccountsTableLabel`) and
+    `AccountTexts.SignInDeactivated`, so no text is typed in the tool. Every expected text is matched ordinally.
+  - Part 1, on its own client: the sign-in post of `demo19@example.com` with the demo password (the form as above) must
+    answer 200, its decoded HTML must hold `AccountTexts.SignInDeactivated`, and no `Set-Cookie` of the answer may start
+    with `.AspNetCore.Identity.Application`. This is the only use of `demo19`; every other sign-in of the tool is an
+    active account's (ADR 0035).
+  - Part 2: the configured administrator signs in as check 4 does, and on `GET /admin/feedback?filter=all`, for each demo
+    item, a row of `PageReader.ReadFeedbackRows` (per `tr` of the table "Feedback" with at least five `td`: the Date,
+    Topic, From, Message and Status cells' text and the `href` of the Topic cell's `a.ht-row-link`) has its message,
+    topic text, sender email and state word; other rows do not matter. The Open items' rows come in the order of their
+    days before the run (newest first), each date (`DateTexts.DayMonth`'s form, read back as for check 11) that many days
+    after the next one's. The Resolved item's row anchor, a path on the same site, is followed, and the text of the card
+    titled with its topic (`ReadCardText`) holds its note.
+  - Part 3: on `GET /admin/accounts`, for each of `DemoAdministration.Emails`, a row of `PageReader.ReadAccountRows` (per
+    `tr` of the table "Registered accounts" with at least five `td`: the Account, Public name, Joined and Community
+    cells' text, the Status cell's first `ht-chip` and its `div.ht-muted` line or null) with that email: the deactivated
+    account "Deactivated" with its reason at the end of the line under the Tag, the others "Active" and "Not taking
+    part"; the four Joined cells are the same and not "—".
+  - Failure reasons, in order: "deactivated demo account is not refused at sign-in", "feedback does not hold the demo
+    items", "feedback dates do not match the demo items", "resolved demo item has no note", "accounts do not show the
+    demo states"; besides them "the sign-in was refused" (the administrator) and "GET <path> gave status <n>". None names a
+    message, note, reason or account name (slice 11 HP-010).
 - Timings, reported for SC-001 and never failing a check (one sample is not SC-001's 9 of 10):
   - `first`: the duration of the first request of check 1, from sending to the full response, whether it
     succeeded or not; when it did not succeed and a retry was needed, the line says `first <ms> ms (retried)`
@@ -193,12 +219,12 @@ with its own cookies on every call.
     every stylesheet and script the page links (`<link rel="stylesheet" href>`, `<script src>`), fetched one
     after another with that account's cookie, as a signed-in browser without a cache does (slice 1 research
     R-09: no-store, one security-stamp lookup per request). It does not include opening the interactive
-    circuit. Checks 6 to 11 do not measure it.
+    circuit. Checks 6 to 12 do not measure it.
 
 ## Coverage rule
 
 All demo data is written through the demo data ports `IDemoDataStore` (ADR 0013, slice 2 research R-09),
-`IDemoHistoryStore` (slice 5, ADR 0018), `IDemoReportStore` (slice 6, ADR 0021), `IDemoPauseStore` (slice 7, ADR 0023), `IDemoGoalChangeStore` (slice 8, ADR 0026), `IDemoCommunityStore` (slice 9, ADR 0029) and `IDemoSuggestionStore` (slice 10, ADR 0032). Every data parameter of every method of each port (all parameters but
+`IDemoHistoryStore` (slice 5, ADR 0018), `IDemoReportStore` (slice 6, ADR 0021), `IDemoPauseStore` (slice 7, ADR 0023), `IDemoGoalChangeStore` (slice 8, ADR 0026), `IDemoCommunityStore` (slice 9, ADR 0029), `IDemoSuggestionStore` (slice 10, ADR 0032) and `IDemoAdministrationStore` (slice 11, ADR 0035). Every data parameter of every method of each port (all parameters but
 the `CancellationToken`) has an entry in the smoke check's public coverage map `SmokeCheckCoverage`, keyed by
 port, method name, parameter name and parameter type, with the check that verifies it:
 
@@ -235,8 +261,13 @@ port, method name, parameter name and parameter type, with the check that verifi
 | `IDemoSuggestionStore` | `CreateDemoSuggesterAsync` | `password` | `string` | 11 demo suggestions: part 2, the sign-in |
 | `IDemoSuggestionStore` | `CreateDemoSuggesterAsync` | `profile` | `DemoAccountProfile` | 11 demo suggestions: part 2, the sign-in, and part 3, the account name as the sender of the review |
 | `IDemoSuggestionStore` | `CreateDemoSuggesterAsync` | `habits` | `IReadOnlyList<DemoSuggestedHabit>` | 11 demo suggestions: part 1, the published and unpublished habits in the catalog; part 2, the suggestion states; part 3, the queue, the review and the Decided history |
+| `IDemoAdministrationStore` | `CreateDemoAdministrationAccountAsync` | `email` | `Email` | 12 demo administration: part 1, the refused sign-in; part 2, the feedback senders; part 3, the listed accounts |
+| `IDemoAdministrationStore` | `CreateDemoAdministrationAccountAsync` | `password` | `string` | 12 demo administration: part 1, the deactivated result, which needs the correct password |
+| `IDemoAdministrationStore` | `CreateDemoAdministrationAccountAsync` | `profile` | `DemoAccountProfile` | 12 demo administration: part 3, listed as registered users, Not taking part, with one Joined month |
+| `IDemoAdministrationStore` | `CreateDemoAdministrationAccountAsync` | `deactivation` | `DemoDeactivation` | 12 demo administration: part 1, the deactivated Notice at sign-in, and part 3, Deactivated with its reason |
+| `IDemoAdministrationStore` | `CreateDemoAdministrationAccountAsync` | `feedback` | `IReadOnlyList<DemoFeedback>` | 12 demo administration: part 2, the four items with their topics, senders, states and dates, and the Resolved item's note |
 
-That is 31 entries (10 until slice 5, 14 until slice 6, 18 until slice 7, 22 until slice 8, 27 until slice 9). A test (research R-11) reflects over every port and fails when a method or a data parameter has no entry, or an
+That is 36 entries (10 until slice 5, 14 until slice 6, 18 until slice 7, 22 until slice 8, 27 until slice 9, 31 until slice 10). A test (research R-11) reflects over every port and fails when a method or a data parameter has no entry, or an
 entry no longer matches a parameter of its port. A slice that adds demo data adds a method or a parameter to a
 port, adds a port, or changes a parameter's type, so its build of this test fails until it extends the check (a
 new port is also added to the test's list of ports). A slice that ships before this slice is implemented is

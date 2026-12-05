@@ -162,3 +162,6 @@ As built (T070 to T072), all public in `HT.Application.Operator`:
   `DemoSuggestionService`, an existing account of the email is reported as "already exists" before the port is called.
 - No new `OperatorTexts` constant: "created" and "already exists" (`DemoAccountCreated`, `DemoAccountAlreadyExists`)
   fit.
+- Smoke check 12 (T076, outside the four layers): `tools/HT.SmokeCheck` gains the public records `FeedbackListRow` and
+  `AccountListRow`, the rows `PageReader.ReadFeedbackRows` and `ReadAccountRows` give (contracts/host.md "Smoke check
+  12").
