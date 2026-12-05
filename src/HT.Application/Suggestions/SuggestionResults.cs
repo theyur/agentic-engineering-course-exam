@@ -1,3 +1,4 @@
+using HT.Application.Accounts;
 using HT.Domain.Habits;
 
 namespace HT.Application.Suggestions;
@@ -11,6 +12,9 @@ public enum SuggestOutcome
     MessageTooLong,
     AlreadyWaiting,
     Sent,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>The result of suggesting one of the acting user's own custom habits for the catalog.</summary>
@@ -29,6 +33,10 @@ public sealed class SuggestResult
     internal static SuggestResult Refused(SuggestOutcome outcome, string message) => new(outcome, message);
 
     internal static SuggestResult Sent { get; } = new(SuggestOutcome.Sent, null);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static SuggestResult Deactivated { get; } =
+        Refused(SuggestOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of <c>SuggestionReviewService.ListQueueAsync</c>, in FR-016's check order.</summary>
@@ -37,6 +45,9 @@ public enum SuggestionQueueOutcome
     NotSignedIn,
     NotAdministrator,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>The administrator's queue: every waiting habit suggestion, oldest first, and their number (FR-010).</summary>
@@ -63,6 +74,10 @@ public sealed class SuggestionQueueResult
 
     internal static SuggestionQueueResult Found(IReadOnlyList<SuggestionQueueEntry> entries) =>
         new(SuggestionQueueOutcome.Found, null, entries);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static SuggestionQueueResult Deactivated { get; } =
+        Refused(SuggestionQueueOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of <c>SuggestionReviewService.GetWaitingAsync</c>, in FR-016's check order.</summary>
@@ -72,6 +87,9 @@ public enum WaitingSuggestionOutcome
     NotAdministrator,
     NotWaiting,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>One waiting habit suggestion with its sender, for the review (FR-010, FR-011).</summary>
@@ -95,6 +113,10 @@ public sealed class WaitingSuggestionResult
 
     internal static WaitingSuggestionResult Found(WaitingSuggestion suggestion) =>
         new(WaitingSuggestionOutcome.Found, null, suggestion);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static WaitingSuggestionResult Deactivated { get; } =
+        Refused(WaitingSuggestionOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>
@@ -130,6 +152,9 @@ public enum SuggestionDecisionOutcome
     NameTaken,
     Published,
     SavedAsDraft,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -167,6 +192,10 @@ public sealed class SuggestionDecisionResult
 
     internal static SuggestionDecisionResult SavedAsDraft(HabitId catalogHabit) =>
         new(SuggestionDecisionOutcome.SavedAsDraft, null, null, catalogHabit);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static SuggestionDecisionResult Deactivated { get; } =
+        Refused(SuggestionDecisionOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of <c>SuggestionReviewService.RejectAsync</c>, in FR-016's check order.</summary>
@@ -177,6 +206,9 @@ public enum SuggestionRejectOutcome
     NotWaiting,
     ReasonTooLong,
     Rejected,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>The result of rejecting a waiting habit suggestion with an optional reason (FR-012).</summary>
@@ -195,6 +227,10 @@ public sealed class SuggestionRejectResult
     internal static SuggestionRejectResult Refused(SuggestionRejectOutcome outcome, string message) => new(outcome, message);
 
     internal static SuggestionRejectResult Rejected { get; } = new(SuggestionRejectOutcome.Rejected, null);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static SuggestionRejectResult Deactivated { get; } =
+        Refused(SuggestionRejectOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of <c>SuggestionReviewService.ListHistoryAsync</c>, in FR-016's check order.</summary>
@@ -203,6 +239,9 @@ public enum SuggestionHistoryOutcome
     NotSignedIn,
     NotAdministrator,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>The Decided history: every decided habit suggestion, latest decision first (FR-017).</summary>
@@ -226,4 +265,8 @@ public sealed class SuggestionHistoryResult
 
     internal static SuggestionHistoryResult Found(IReadOnlyList<DecidedSuggestion> entries) =>
         new(SuggestionHistoryOutcome.Found, null, entries);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static SuggestionHistoryResult Deactivated { get; } =
+        Refused(SuggestionHistoryOutcome.Deactivated, AccountTexts.Deactivated);
 }

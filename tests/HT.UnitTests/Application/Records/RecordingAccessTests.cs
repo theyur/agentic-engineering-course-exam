@@ -181,6 +181,22 @@ public sealed class RecordingAccessTests
     }
 
     [Fact]
+    public async Task FR_031_a_deactivated_account_gets_This_account_is_deactivated_from_every_use_case_before_any_goal_lookup()
+    {
+        var (goal, record) = await AsGoalWithARecordAndANoteAsync();
+        var arranged = CallsSoFar();
+        var lookups = _world.Goals.Lookups;
+        _world.Accounts.Deactivate(_world.User.AccountId!.Value, Tue17TenOClock, "Spam display name x7");
+
+        var calls = await EveryUseCaseAsync(_world.User, goal, record);
+
+        AssertEveryUseCaseRefused(calls, "Deactivated", "This account is deactivated.");
+        Assert.Equal(arranged, CallsSoFar());
+        Assert.Equal(lookups, _world.Goals.Lookups);
+        AssertUnchanged(goal, record);
+    }
+
+    [Fact]
     public async Task US6_AS2_B_changing_or_deleting_As_record_on_Bs_own_goal_gets_This_record_does_not_exist()
     {
         var bsGoal = await _world.CreateGoalAsync(Reading20MinDaily, Mon16, Mon16Morning, _world.OtherUser);

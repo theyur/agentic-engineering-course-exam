@@ -41,6 +41,9 @@ public sealed class ExemptionWorld
         _reports = new ReportWorld(clockStart);
     }
 
+    /// <summary>Slice 11: the account fake, so a test can deactivate <see cref="User"/>.</summary>
+    public FakeAccountStore Accounts => _reports.Accounts;
+
     public FakeGoalStore Goals => _reports.Goals;
 
     public FakeRecordStore Records => _reports.Records;

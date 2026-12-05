@@ -56,6 +56,11 @@ public sealed class GoalChangeService
         var access = await AccessAsync(actingUser, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return SettingsChangeResult.Deactivated;
+            }
+
             return SettingsChangeResult.Refused(
                 refusal == AccessRefusal.NotSignedIn ? SettingsChangeOutcome.NotSignedIn : SettingsChangeOutcome.NotForAdministrators,
                 access.Message!,
@@ -139,6 +144,11 @@ public sealed class GoalChangeService
         var access = await AccessAsync(actingUser, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return GoalEndResult.Deactivated;
+            }
+
             return GoalEndResult.Refused(
                 refusal == AccessRefusal.NotSignedIn ? GoalEndOutcome.NotSignedIn : GoalEndOutcome.NotForAdministrators,
                 access.Message!);
@@ -196,6 +206,11 @@ public sealed class GoalChangeService
         var access = await AccessAsync(actingUser, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return NewAttemptValuesResult.Deactivated;
+            }
+
             return NewAttemptValuesResult.Refused(
                 refusal == AccessRefusal.NotSignedIn ? NewAttemptValuesOutcome.NotSignedIn : NewAttemptValuesOutcome.NotForAdministrators,
                 access.Message!);
@@ -255,6 +270,11 @@ public sealed class GoalChangeService
         var access = await AccessAsync(actingUser, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return AttemptStartResult.Deactivated;
+            }
+
             return AttemptStartResult.Refused(
                 refusal == AccessRefusal.NotSignedIn ? AttemptStartOutcome.NotSignedIn : AttemptStartOutcome.NotForAdministrators,
                 access.Message!,
@@ -385,12 +405,21 @@ public sealed class GoalChangeService
             return Access.Refused(AccessRefusal.NotSignedIn, AccountTexts.NotSignedIn);
         }
 
+        // Slice 11 (FR-031, research R-03): the one read of the acting account, right after "You are not signed in.";
+        // a deactivated account is refused before the role check. An acting user with no stored account keeps today's
+        // results (FR-042).
+        var acting = await ActingAccountCheck.CheckAsync(_accounts, actingUser, cancellationToken).ConfigureAwait(false);
+        if (acting.State == ActingAccountState.Deactivated)
+        {
+            return Access.Refused(AccessRefusal.Deactivated, AccountTexts.Deactivated);
+        }
+
         if (actingUser.Role != Role.RegisteredUser)
         {
             return Access.Refused(AccessRefusal.NotForAdministrators, GoalTexts.NotForAdministrators);
         }
 
-        return await _accounts.FindByIdAsync(owner, cancellationToken).ConfigureAwait(false) is null
+        return acting.Account is null
             ? Access.Refused(AccessRefusal.NotSignedIn, AccountTexts.NotSignedIn)
             : new Access(owner, null, null);
     }
@@ -403,6 +432,7 @@ public sealed class GoalChangeService
     {
         NotSignedIn,
         NotForAdministrators,
+        Deactivated,
     }
 
     /// <summary>The acting user's account, or why the use case refuses before the goal is looked at.</summary>

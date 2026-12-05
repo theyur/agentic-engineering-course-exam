@@ -57,7 +57,11 @@ public static class PageServices
     {
         ArgumentNullException.ThrowIfNull(context);
         context.AddGoals();
-        context.Services.AddScoped<CustomHabitService>();
+        // Slice 11 (FR-031): the constructor that takes the account store, as AddHtApplication registers it.
+        context.Services.AddScoped(provider => new CustomHabitService(
+            provider.GetRequiredService<ICustomHabitStore>(),
+            provider.GetRequiredService<IGoalStore>(),
+            provider.GetRequiredService<IAccountStore>()));
         return Registered<ICustomHabitStore, FakeCustomHabitStore>(context.Services);
     }
 
@@ -140,7 +144,12 @@ public static class PageServices
             services.AddSingleton<IHabitSuggestionStore>(new FakeHabitSuggestionStore(Registered<ICustomHabitStore, FakeCustomHabitStore>(services)));
         }
 
-        services.TryAddScoped<HabitSuggestionService>();
+        // Slice 11 (FR-031): the constructor that takes the account store, as AddHtApplication registers it.
+        services.TryAddScoped(provider => new HabitSuggestionService(
+            provider.GetRequiredService<IHabitSuggestionStore>(),
+            provider.GetRequiredService<ICustomHabitStore>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<IAccountStore>()));
         services.TryAddScoped<SuggestionReviewService>();
         if (!services.Any(d => d.ServiceType == typeof(IAccountAdministrationStore)))
         {

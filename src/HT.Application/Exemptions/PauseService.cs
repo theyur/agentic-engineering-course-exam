@@ -60,6 +60,11 @@ public sealed class PauseService
         var access = await CheckAccessAsync(actingUser, goal, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return PauseResult.Deactivated;
+            }
+
             return PauseResult.Refused(OutcomeOf(refusal, PauseOutcome.NotSignedIn, PauseOutcome.NotForAdministrators, PauseOutcome.NotFound), access.Message!);
         }
 
@@ -119,6 +124,11 @@ public sealed class PauseService
         var access = await CheckAccessAsync(actingUser, goal, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return ResumeResult.Deactivated;
+            }
+
             return ResumeResult.Refused(OutcomeOf(refusal, ResumeOutcome.NotSignedIn, ResumeOutcome.NotForAdministrators, ResumeOutcome.NotFound), access.Message!);
         }
 
@@ -159,6 +169,11 @@ public sealed class PauseService
         var access = await CheckAccessAsync(actingUser, goal, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return CancelPauseResult.Deactivated;
+            }
+
             return CancelPauseResult.Refused(
                 OutcomeOf(refusal, CancelPauseOutcome.NotSignedIn, CancelPauseOutcome.NotForAdministrators, CancelPauseOutcome.NotFound),
                 access.Message!);
@@ -200,6 +215,11 @@ public sealed class PauseService
         var access = await CheckAccessAsync(actingUser, goal, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return PausesResult.Deactivated;
+            }
+
             return PausesResult.Refused(OutcomeOf(refusal, PausesOutcome.NotSignedIn, PausesOutcome.NotForAdministrators, PausesOutcome.NotFound), access.Message!);
         }
 
@@ -235,12 +255,21 @@ public sealed class PauseService
             return Access.Refused(AccessRefusal.NotSignedIn, AccountTexts.NotSignedIn);
         }
 
+        // Slice 11 (FR-031, research R-03): the one read of the acting account, right after "You are not signed in.";
+        // a deactivated account is refused before the role check. An acting user with no stored account keeps today's
+        // results (FR-042).
+        var acting = await ActingAccountCheck.CheckAsync(_accounts, actingUser, cancellationToken).ConfigureAwait(false);
+        if (acting.State == ActingAccountState.Deactivated)
+        {
+            return Access.Refused(AccessRefusal.Deactivated, AccountTexts.Deactivated);
+        }
+
         if (actingUser.Role != Role.RegisteredUser)
         {
             return Access.Refused(AccessRefusal.NotForAdministrators, GoalTexts.NotForAdministrators);
         }
 
-        if (await _accounts.FindByIdAsync(owner, cancellationToken).ConfigureAwait(false) is not { } account)
+        if (acting.Account is not { } account)
         {
             return Access.Refused(AccessRefusal.NotSignedIn, AccountTexts.NotSignedIn);
         }
@@ -263,6 +292,7 @@ public sealed class PauseService
         NotSignedIn,
         NotForAdministrators,
         NotFound,
+        Deactivated,
     }
 
     /// <summary>The acting user's account and goal, or why the use case refuses before anything else is looked at.</summary>

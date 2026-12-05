@@ -1,3 +1,4 @@
+using HT.Application.Accounts;
 using HT.Domain.Records;
 
 namespace HT.Application.Records;
@@ -34,6 +35,9 @@ public enum RecordWriteOutcome
 
     /// <summary>FR-005 (4c): the commitment is excused.</summary>
     CommitmentExcused,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -76,6 +80,10 @@ public sealed class RecordWriteResult
 
     internal static RecordWriteResult Deleted(HistoryEntry entry, bool isCorrection) =>
         new(RecordWriteOutcome.Deleted, null, null, entry, isCorrection);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static RecordWriteResult Deactivated { get; } =
+        Refused(RecordWriteOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of saving a note on its own, in FR-005 and FR-007's check order (contracts/application-api.md).</summary>
@@ -88,6 +96,9 @@ public enum NoteSaveOutcome
     DayNotBegun,
     NoteTooLong,
     Saved,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -114,6 +125,10 @@ public sealed class NoteSaveResult
     internal static NoteSaveResult Refused(NoteSaveOutcome outcome, string message) => new(outcome, message, null);
 
     internal static NoteSaveResult Saved(HistoryEntry entry) => new(NoteSaveOutcome.Saved, null, entry);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static NoteSaveResult Deactivated { get; } =
+        Refused(NoteSaveOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of reading a goal's history, in FR-018's check order (contracts/application-api.md).</summary>
@@ -124,6 +139,9 @@ public enum HistoryOutcome
     NotFound,
     RangeOutOfBounds,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -150,6 +168,10 @@ public sealed class HistoryResult
     internal static HistoryResult Refused(HistoryOutcome outcome, string message) => new(outcome, message, null);
 
     internal static HistoryResult Found(GoalHistory history) => new(HistoryOutcome.Found, null, history);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static HistoryResult Deactivated { get; } =
+        Refused(HistoryOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of reading what can be recorded now, in FR-018's check order (contracts/application-api.md).</summary>
@@ -159,6 +181,9 @@ public enum RecordableOutcome
     NotForAdministrators,
     NotFound,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -184,6 +209,10 @@ public sealed class RecordableResult
     internal static RecordableResult Refused(RecordableOutcome outcome, string message) => new(outcome, message, null);
 
     internal static RecordableResult Found(GoalHistory history) => new(RecordableOutcome.Found, null, history);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static RecordableResult Deactivated { get; } =
+        Refused(RecordableOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of reading a goal's recent notes, in FR-018's check order (contracts/application-api.md).</summary>
@@ -193,6 +222,9 @@ public enum RecentNotesOutcome
     NotForAdministrators,
     NotFound,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>A goal's recent notes (FR-008): at most 5, newest first, or the refusal.</summary>
@@ -216,4 +248,8 @@ public sealed class RecentNotesResult
     internal static RecentNotesResult Refused(RecentNotesOutcome outcome, string message) => new(outcome, message, []);
 
     internal static RecentNotesResult Found(IReadOnlyList<RecentNote> notes) => new(RecentNotesOutcome.Found, null, notes);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static RecentNotesResult Deactivated { get; } =
+        Refused(RecentNotesOutcome.Deactivated, AccountTexts.Deactivated);
 }

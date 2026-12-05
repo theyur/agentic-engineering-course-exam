@@ -1,3 +1,4 @@
+using HT.Application.Accounts;
 using HT.Domain.Evaluation;
 
 namespace HT.Application.Exemptions;
@@ -17,6 +18,9 @@ public enum ExcuseOutcome
     HasRecord,
     ReasonTooLong,
     Excused,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -43,6 +47,10 @@ public sealed class ExcuseResult
     internal static ExcuseResult Refused(ExcuseOutcome outcome, string message) => new(outcome, message, null);
 
     internal static ExcuseResult Excused(DateOnly date) => new(ExcuseOutcome.Excused, ExcusalTexts.Excused, date);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static ExcuseResult Deactivated { get; } =
+        Refused(ExcuseOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of removing an excusal, in FR-004's check order (contracts/application-api.md).</summary>
@@ -54,6 +62,9 @@ public enum RemoveExcusalOutcome
     NotExcused,
     TooLate,
     Removed,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -83,4 +94,8 @@ public sealed class RemoveExcusalResult
     internal static RemoveExcusalResult Refused(RemoveExcusalOutcome outcome, string message) => new(outcome, message, null);
 
     internal static RemoveExcusalResult Removed(EvaluationState state) => new(RemoveExcusalOutcome.Removed, ExcusalTexts.Removed, state);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static RemoveExcusalResult Deactivated { get; } =
+        Refused(RemoveExcusalOutcome.Deactivated, AccountTexts.Deactivated);
 }

@@ -53,6 +53,9 @@ public enum PauseOutcome
     ReasonTooLong,
     Paused,
     GoalEnded,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -79,6 +82,10 @@ public sealed class PauseResult
     internal static PauseResult Refused(PauseOutcome outcome, string message) => new(outcome, message, null);
 
     internal static PauseResult Paused(PauseView pause) => new(PauseOutcome.Paused, PauseTexts.Paused, pause);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static PauseResult Deactivated { get; } =
+        Refused(PauseOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of resuming a goal, in FR-010's check order (contracts/application-api.md).</summary>
@@ -89,6 +96,9 @@ public enum ResumeOutcome
     NotFound,
     NotPaused,
     Resumed,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>The result of resuming a goal (FR-010). A refusal carries no input value (HP-009).</summary>
@@ -108,6 +118,10 @@ public sealed class ResumeResult
     internal static ResumeResult Refused(ResumeOutcome outcome, string message) => new(outcome, message);
 
     internal static ResumeResult Resumed() => new(ResumeOutcome.Resumed, PauseTexts.Resumed);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static ResumeResult Deactivated { get; } =
+        Refused(ResumeOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of cancelling a pause, in FR-011's check order (contracts/application-api.md).</summary>
@@ -119,6 +133,9 @@ public enum CancelPauseOutcome
     PauseNotFound,
     HasBegun,
     Cancelled,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>The result of cancelling an upcoming pause (FR-011). A refusal carries no input value (HP-009).</summary>
@@ -138,6 +155,10 @@ public sealed class CancelPauseResult
     internal static CancelPauseResult Refused(CancelPauseOutcome outcome, string message) => new(outcome, message);
 
     internal static CancelPauseResult Cancelled() => new(CancelPauseOutcome.Cancelled, PauseTexts.Cancelled);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static CancelPauseResult Deactivated { get; } =
+        Refused(CancelPauseOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of reading a goal's pauses, in FR-012's check order (contracts/application-api.md).</summary>
@@ -147,6 +168,9 @@ public enum PausesOutcome
     NotForAdministrators,
     NotFound,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>The result of reading a goal's pauses (FR-012): every pause, the latest first day first, or one refusal.</summary>
@@ -179,4 +203,8 @@ public sealed class PausesResult
 
     internal static PausesResult Found(IReadOnlyList<PauseView> pauses, DateOnly pauseDate) =>
         new(PausesOutcome.Found, null, pauses, pauseDate);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static PausesResult Deactivated { get; } =
+        Refused(PausesOutcome.Deactivated, AccountTexts.Deactivated);
 }

@@ -43,7 +43,8 @@ public static class ApplicationServiceCollectionExtensions
             provider, provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<IAccountStore>()));
         services.AddScoped(provider => ActivatorUtilities.CreateInstance<CatalogAdministrationService>(
             provider, provider.GetRequiredService<IAccountStore>()));
-        services.AddScoped<CustomHabitService>();
+        services.AddScoped(provider => ActivatorUtilities.CreateInstance<CustomHabitService>(
+            provider, provider.GetRequiredService<IAccountStore>()));
         services.AddScoped<GoalService>();
         services.AddScoped<GoalChangeService>();
         services.AddScoped<ProfileService>();
@@ -53,7 +54,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ExcusalService>();
         services.AddScoped<PauseService>();
         services.AddScoped<CommunityService>();
-        services.AddScoped<HabitSuggestionService>();
+        services.AddScoped(provider => ActivatorUtilities.CreateInstance<HabitSuggestionService>(
+            provider, provider.GetRequiredService<IAccountStore>()));
         services.AddScoped<SuggestionReviewService>();
         services.AddScoped<AccountAdministrationService>();
         services.TryAddSingleton(TimeProvider.System);

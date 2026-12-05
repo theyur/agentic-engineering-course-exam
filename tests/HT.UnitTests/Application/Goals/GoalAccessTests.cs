@@ -139,6 +139,38 @@ public sealed class GoalAccessTests
     }
 
     [Fact]
+    public async Task FR_031_a_deactivated_account_gets_the_deactivated_refusal_and_no_goal_data_on_every_goal_use_case_before_any_lookup()
+    {
+        var aGoal = await CreateAsync(_a, Catalog(_reading));
+        var goals = _world.Goals.Goals.Count;
+        var creates = _world.Goals.CreateCount;
+        var lookups = _world.Goals.Lookups;
+        var habitReads = (_world.CatalogHabits.Reads, _world.CustomHabits.Reads);
+        _world.Accounts.Deactivate(_a.AccountId!.Value, new DateTimeOffset(2026, 11, 18, 9, 0, 0, TimeSpan.Zero), "Spam display name x7");
+
+        var calls = await EveryUseCaseAsync(_a, aGoal);
+
+        AssertEveryUseCaseRefused(calls, "Deactivated", "This account is deactivated.");
+        Assert.Equal(goals, _world.Goals.Goals.Count);
+        Assert.Equal(creates, _world.Goals.CreateCount);
+        Assert.Equal(lookups, _world.Goals.Lookups);
+        Assert.Equal(habitReads, (_world.CatalogHabits.Reads, _world.CustomHabits.Reads));
+    }
+
+    [Fact]
+    public async Task FR_042_a_reactivated_account_reads_its_goals_again()
+    {
+        var aGoal = await CreateAsync(_a, Catalog(_reading));
+        _world.Accounts.Deactivate(_a.AccountId!.Value, new DateTimeOffset(2026, 11, 18, 9, 0, 0, TimeSpan.Zero), "Spam display name x7");
+        _world.Accounts.Reactivate(_a.AccountId!.Value);
+
+        var list = await _world.Service.ListAsync(_a, None);
+
+        Assert.Equal(GoalListOutcome.Found, list.Outcome);
+        Assert.Equal([aGoal], list.Goals.Select(g => g.Id));
+    }
+
+    [Fact]
     public async Task US3_AS1_B_reading_As_goal_or_its_calendar_gets_the_same_result_as_for_an_unknown_identifier()
     {
         var aGoal = await CreateAsync(_a, Catalog(_reading), "Zq A private goal");
