@@ -184,4 +184,31 @@ public sealed class UiDependencyTests
             .Because("no page offers administrator creation, demo loading, demo history loading, demo report loading, demo pause loading, demo goal-change loading, demo community loading or demo suggestion loading; only the startup tasks run them (FR-014, FR-016, research R-13, slice 5 research R-13, slice 6 research R-14, slice 7 research R-08, slice 8 research R-09, slice 9 research R-07, slice 10 research R-09)")
             .Check(ArchitectureModel.Architecture);
     }
+
+    [Fact]
+    public void NoUiTypeMayCallTheKeptConstructorsThatSkipTheDeactivatedCheck()
+    {
+        Types().That().ResideInAssembly(ArchitectureModel.Ui)
+            .Should().NotCallAny(KeptConstructors.All)
+            .Because("a service built with a kept constructor skips FR-031's deactivated check; the host gets the four services from AddHtApplication, which builds them with the constructors that take the account store (ADR 0034, plan Complexity Tracking)")
+            .Check(ArchitectureModel.Architecture);
+    }
+
+    [Fact]
+    public void TheKeptConstructorsAreTheFiveEarlierConstructorsOfTheFourServices()
+    {
+        var kept = KeptConstructors.All.GetObjects(ArchitectureModel.Architecture)
+            .Select(member => $"{member.DeclaringType.Name}({string.Join(", ", member.Parameters.Select(p => p.Name))})")
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Equal(
+        [
+            "CatalogAdministrationService(ICatalogHabitStore, IGoalStore)",
+            "CatalogService(ICatalogHabitStore, IGoalStore)",
+            "CatalogService(ICatalogHabitStore, IGoalStore, TimeProvider)",
+            "CustomHabitService(ICustomHabitStore, IGoalStore)",
+            "HabitSuggestionService(IHabitSuggestionStore, ICustomHabitStore, TimeProvider)",
+        ], kept);
+    }
 }
