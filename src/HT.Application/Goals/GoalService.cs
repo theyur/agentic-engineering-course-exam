@@ -191,6 +191,12 @@ public sealed class GoalService
                 return GoalCreateResult.Refused(GoalCreateOutcome.NotSignedIn, AccountTexts.NotSignedIn, null);
             }
 
+            // Slice 11 (FR-031): a deactivation committed during this create is refused here, before another write.
+            if (reread.Deactivation is not null)
+            {
+                return GoalCreateResult.Deactivated;
+            }
+
             account = reread;
         }
     }
