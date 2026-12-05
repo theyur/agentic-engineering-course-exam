@@ -1,8 +1,30 @@
-@* design/components/Footer, slice 1: the project line and Privacy; "Send feedback" comes with its slice (HP-010). *@
+@using HT.Domain.Accounts
+@using HT.Ui.Components.Feedback
+@using Microsoft.AspNetCore.Components.Authorization
+@* design/components/Footer, slice 11 state (HP-001, D-1): the project line and Privacy, and for a signed-in registered
+   user "Send feedback" in the interactive island FeedbackLauncher; a visitor and an administrator get no "Send
+   feedback". The rest of the footer stays static. *@
 <footer class="ht-footer">
     <div class="ht-footer__inner">
         <span>Habit Tracker · Agentic Engineering course project</span>
         <span class="ht-spacer"></span>
         <a href="/privacy">Privacy</a>
+        @if (_isRegisteredUser)
+        {
+            <FeedbackLauncher />
+        }
     </div>
 </footer>
+
+@code {
+    private bool _isRegisteredUser;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var user = AuthenticationState is null ? null : (await AuthenticationState).User;
+        _isRegisteredUser = user?.Identity?.IsAuthenticated == true && user.IsInRole(nameof(Role.RegisteredUser));
+    }
+}

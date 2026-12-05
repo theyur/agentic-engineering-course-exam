@@ -17,6 +17,10 @@ public sealed class FakeAccountStore : IAccountStore
     private DateTimeOffset? _blockOnNextSave;
     private bool _takeEmailOnNextCreate;
     private string? _passwordAfterNextCheck;
+    private Action? _beforeNextFindById;
+    private AccountDeactivation? _deactivateOnNextPasswordChange;
+    private AccountDeactivation? _deactivateAfterNextCheck;
+    private AccountDeactivation? _deactivateBeforeNextCheck;
 
     /// <summary>Calls of <see cref="TrySaveSignInBlockAsync"/>, lost ones included.</summary>
     public int SaveCount { get; private set; }
@@ -132,6 +136,108 @@ public sealed class FakeAccountStore : IAccountStore
         }
     }
 
+    /// <summary>
+    /// Adds an account under a given identifier, for arranging a test that needs the account behind a known acting
+    /// user (slice 11: the page services' signed-in administrator, whose stored role the new services check).
+    /// </summary>
+    public Account AddAt(AccountId id, string email, Role role, string password = "unused-password")
+    {
+        if (!Email.TryParse(email, out var parsed))
+        {
+            throw new ArgumentException("Not a valid email.", nameof(email));
+        }
+
+        lock (_gate)
+        {
+            if (FindEntry(id) is not null)
+            {
+                throw new InvalidOperationException("An account with this identifier exists.");
+            }
+
+            var account = new Account(id, parsed, role, SignInBlock.None);
+            _byEmail.Add(parsed, new Entry(account, password));
+            return account;
+        }
+    }
+
+    /// <summary>
+    /// Slice 11: deactivates a stored account, as the account administration store does: sets
+    /// <see cref="Account.Deactivation"/> and renews the password version (the security stamp, research R-02).
+    /// </summary>
+    public void Deactivate(AccountId id, DateTimeOffset at, string reason)
+    {
+        var deactivation = new AccountDeactivation(at, ReasonOf(reason));
+        lock (_gate)
+        {
+            var entry = FindEntry(id) ?? throw new InvalidOperationException("No such account.");
+            entry.Deactivate(deactivation);
+        }
+    }
+
+    /// <summary>Slice 11: reactivates a stored account (clears <see cref="Account.Deactivation"/>), as the store does.</summary>
+    public void Reactivate(AccountId id)
+    {
+        lock (_gate)
+        {
+            var entry = FindEntry(id) ?? throw new InvalidOperationException("No such account.");
+            entry.Account = entry.Account with { Deactivation = null };
+        }
+    }
+
+    /// <summary>
+    /// Slice 11: runs <paramref name="action"/> once, right before the next <see cref="FindByIdAsync"/> reads, so a test
+    /// can stage a change in between (for example "deactivated in between" with <see cref="Deactivate"/>).
+    /// </summary>
+    public void BeforeNextFindById(Action action)
+    {
+        lock (_gate)
+        {
+            _beforeNextFindById = action;
+        }
+    }
+
+    /// <summary>
+    /// Slice 11 (research R-02): makes the next <see cref="ChangePasswordAsync"/> deactivate the account first and then
+    /// return false without changing the password, as a password change that loses to a deactivation does (Identity's
+    /// concurrency failure).
+    /// </summary>
+    public void DeactivateOnNextPasswordChange(DateTimeOffset at, string reason)
+    {
+        var deactivation = new AccountDeactivation(at, ReasonOf(reason));
+        lock (_gate)
+        {
+            _deactivateOnNextPasswordChange = deactivation;
+        }
+    }
+
+    /// <summary>
+    /// Slice 11 (research R-04): makes the next <see cref="CheckPasswordAsync"/> return its verdict and then deactivate the
+    /// account (renewing its password version), as a deactivation right between a sign-in's password check and its save
+    /// would.
+    /// </summary>
+    public void DeactivateAfterNextCheck(DateTimeOffset at, string reason)
+    {
+        var deactivation = new AccountDeactivation(at, ReasonOf(reason));
+        lock (_gate)
+        {
+            _deactivateAfterNextCheck = deactivation;
+        }
+    }
+
+    /// <summary>
+    /// Slice 11 (research R-04): makes the next <see cref="CheckPasswordAsync"/> deactivate the account first (renewing its
+    /// password version) and then check against the new version, as a deactivation right between a sign-in's email lookup
+    /// and its password check would.
+    /// </summary>
+    public void DeactivateBeforeNextCheck(DateTimeOffset at, string reason)
+    {
+        var deactivation = new AccountDeactivation(at, ReasonOf(reason));
+        lock (_gate)
+        {
+            _deactivateBeforeNextCheck = deactivation;
+        }
+    }
+
     /// <summary>Sets the stored time zone (null for none), for arranging a test and for the goal fake's first goal.</summary>
     public void SetStoredTimeZone(AccountId id, string? timeZone)
     {
@@ -212,7 +318,18 @@ public sealed class FakeAccountStore : IAccountStore
         }
     }
 
-    public Task<Account?> FindByIdAsync(AccountId id, CancellationToken cancellationToken) => Task.FromResult(FindById(id));
+    public Task<Account?> FindByIdAsync(AccountId id, CancellationToken cancellationToken)
+    {
+        Action? before;
+        lock (_gate)
+        {
+            before = _beforeNextFindById;
+            _beforeNextFindById = null;
+        }
+
+        before?.Invoke();
+        return Task.FromResult(FindById(id));
+    }
 
     public Task<CreateAccountOutcome> CreateAsync(
         Email email, Role role, string password, NewAccountProfile profile, CancellationToken cancellationToken)
@@ -250,6 +367,12 @@ public sealed class FakeAccountStore : IAccountStore
         {
             PasswordCheckCount++;
             var entry = FindEntry(id);
+            if (entry is not null && _deactivateBeforeNextCheck is { } before)
+            {
+                _deactivateBeforeNextCheck = null;
+                entry.Deactivate(before);
+            }
+
             var version = entry is not null && string.Equals(entry.Password, password, StringComparison.Ordinal)
                 ? entry.PasswordVersion
                 : null;
@@ -258,6 +381,12 @@ public sealed class FakeAccountStore : IAccountStore
             {
                 _passwordAfterNextCheck = null;
                 entry.ChangePassword(changed);
+            }
+
+            if (entry is not null && _deactivateAfterNextCheck is { } deactivation)
+            {
+                _deactivateAfterNextCheck = null;
+                entry.Deactivate(deactivation);
             }
 
             return Task.FromResult(version);
@@ -270,6 +399,13 @@ public sealed class FakeAccountStore : IAccountStore
         {
             PasswordChangeCount++;
             var entry = FindEntry(id);
+            if (entry is not null && _deactivateOnNextPasswordChange is { } deactivation)
+            {
+                _deactivateOnNextPasswordChange = null;
+                entry.Deactivate(deactivation);
+                return Task.FromResult(false);
+            }
+
             if (entry is null || !string.Equals(entry.Password, currentPassword, StringComparison.Ordinal))
             {
                 return Task.FromResult(false);
@@ -338,21 +474,32 @@ public sealed class FakeAccountStore : IAccountStore
 
     private Entry? FindEntry(AccountId id) => _byEmail.Values.FirstOrDefault(e => e.Account.Id == id);
 
+    private static DeactivationReason ReasonOf(string reason) =>
+        DeactivationReason.TryCreate(reason, out var value, out _)
+            ? value
+            : throw new ArgumentException("Not a valid deactivation reason.", nameof(reason));
+
     private sealed class Entry(Account account, string password)
     {
-        private int _passwordChanges;
+        private int _stampRenewals;
 
         public Account Account { get; set; } = account;
 
         public string Password { get; private set; } = password;
 
-        /// <summary>Renewed by every password change, like the security stamp.</summary>
-        public PasswordVersion PasswordVersion => new($"{Account.Id.Value:N}-{_passwordChanges}");
+        /// <summary>Renewed by every password change and every deactivation, like the security stamp.</summary>
+        public PasswordVersion PasswordVersion => new($"{Account.Id.Value:N}-{_stampRenewals}");
 
         public void ChangePassword(string newPassword)
         {
             Password = newPassword;
-            _passwordChanges++;
+            _stampRenewals++;
+        }
+
+        public void Deactivate(AccountDeactivation deactivation)
+        {
+            Account = Account with { Deactivation = deactivation };
+            _stampRenewals++;
         }
     }
 }

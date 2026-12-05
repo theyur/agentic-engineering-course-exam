@@ -303,7 +303,11 @@ public sealed class SuggestionQueueTests
             (history.Outcome, history.Message));
         Assert.Empty(history.Entries);
         Assert.Equal(0, _suggestions.Calls);
-        Assert.Empty(_accounts.FoundIds);
+        // Slice 11 (FR-031, research R-03): the deactivated check reads the acting user's own account, and only it,
+        // before the role check; the anonymous visitor is refused with no read.
+        AccountId[] ownReads = registered ? [user.AccountId!.Value, user.AccountId!.Value, user.AccountId!.Value] : [];
+        Assert.Equal(ownReads, _accounts.FoundIds);
+        Assert.Equal(0, _accounts.OtherCalls);
     }
 
     [Fact]

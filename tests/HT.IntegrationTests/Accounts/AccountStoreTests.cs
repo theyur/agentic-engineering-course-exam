@@ -163,6 +163,30 @@ public sealed class AccountStoreTests(DatabaseFixture database)
         Assert.NotNull(await store.CheckPasswordAsync(account.Id, "running34", CancellationToken.None));
     }
 
+    /// <summary>Slice 11 (research R-01): both finds fill <see cref="Account.Deactivation"/> from the two columns.</summary>
+    [Fact]
+    public async Task A_deactivation_written_in_SQL_reads_back_through_both_finds()
+    {
+        await using var scope = database.CreateScope();
+        var store = Store(scope);
+        var account = await CreateAsync(store, "store-deactivated@example.com");
+        Assert.Null(account.Deactivation);
+
+        var at = new DateTimeOffset(2026, 12, 4, 22, 30, 0, TimeSpan.Zero);
+        await Sql.ExecuteAsync(database.ConnectionString,
+            "UPDATE [AspNetUsers] SET [DeactivatedAt] = @at, [DeactivationReason] = @reason WHERE [Id] = @id",
+            ("@at", at), ("@reason", "Spam in the community display name."), ("@id", account.Id.Value));
+
+        var byId = await store.FindByIdAsync(account.Id, CancellationToken.None);
+        var byEmail = await store.FindByEmailAsync(EmailOf("store-deactivated@example.com"), CancellationToken.None);
+
+        Assert.NotNull(byId?.Deactivation);
+        Assert.Equal(at, byId.Deactivation.At);
+        Assert.Equal("Spam in the community display name.", byId.Deactivation.Reason.Value);
+        Assert.Equal(byId, byEmail);
+        Assert.Equal(account with { Deactivation = byId.Deactivation }, byId);
+    }
+
     [Fact]
     public async Task The_database_has_no_role_table()
     {

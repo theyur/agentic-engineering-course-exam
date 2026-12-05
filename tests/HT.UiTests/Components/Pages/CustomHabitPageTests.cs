@@ -1,5 +1,6 @@
 using Bunit;
 using Bunit.TestDoubles;
+using HT.Application.Accounts;
 using HT.Application.Goals;
 using HT.Domain.Accounts;
 using HT.Domain.Goals;
@@ -610,5 +611,46 @@ public sealed class CustomHabitPageTests : BunitContext
         var created = Render<CustomHabitPage>();
         Assert.Empty(created.FindAll("[role=dialog]"));
         Assert.Single(_suggestions.Suggestions);
+    }
+
+    [Fact]
+    public void R_17_a_Deactivated_owner_gets_the_forced_navigation_on_the_new_habit_page()
+    {
+        var owner = SignInOwner();
+        this.DeactivateAccount(owner.Value);
+
+        var cut = RenderNew();
+
+        this.AssertSessionEnded("http://localhost/custom-habits/new");
+        Assert.Equal(0, _notFound);
+        Assert.Empty(cut.FindAll("#custom-habit-name"));
+    }
+
+    [Fact]
+    public void R_17_a_Deactivated_owner_gets_the_forced_navigation_on_the_edit_page()
+    {
+        var owner = SignInOwner();
+        var habit = _store.Add(owner, Definition("Cold shower", Category.Body));
+        this.DeactivateAccount(owner.Value);
+
+        RenderEdit(habit.Id);
+
+        this.AssertSessionEnded($"http://localhost/custom-habits/{habit.Id.Value}");
+        Assert.Equal(0, _notFound);
+    }
+
+    [Fact]
+    public void R_17_a_Deactivated_owner_gets_the_forced_navigation_on_Delete()
+    {
+        var owner = SignInOwner();
+        var habit = _store.Add(owner, Definition("Cold shower", Category.Body));
+        var cut = RenderEdit(habit.Id);
+        Button(cut, "Delete").Click();
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateStored(owner);
+
+        cut.Find(".ht-dialog__foot .ht-btn--danger").Click();
+
+        this.AssertSessionEnded($"http://localhost/custom-habits/{habit.Id.Value}");
+        Assert.NotNull(_store.Get(habit.Id));
     }
 }

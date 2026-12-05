@@ -193,6 +193,38 @@ public sealed class ExemptionAccessTests
         AssertUnchanged(goal);
     }
 
+    /// <summary>Every use case, for the deactivated account.</summary>
+    public static TheoryData<string> UseCases
+    {
+        get
+        {
+            var data = new TheoryData<string>();
+            foreach (var useCase in SixUseCases)
+            {
+                data.Add(useCase);
+            }
+
+            return data;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(UseCases))]
+    public async Task FR_031_a_deactivated_owner_gets_This_account_is_deactivated_before_any_goal_lookup_and_nothing_changes(string useCase)
+    {
+        var goal = await AsGoalAsync();
+        var arranged = _world.Records.Calls.Count;
+        var lookups = _world.Goals.Lookups;
+        _world.Accounts.Deactivate(_world.User.AccountId!.Value, Wed18TenOClock, "Spam display name x7");
+
+        var call = await CallAsync(useCase, _world.User, goal);
+
+        Assert.Equal(new Call("Deactivated", "This account is deactivated.", false), call);
+        Assert.Equal(arranged, _world.Records.Calls.Count);
+        Assert.Equal(lookups, _world.Goals.Lookups);
+        AssertUnchanged(goal);
+    }
+
     [Fact]
     public async Task US5_AS1_FR_021_another_users_result_for_As_goal_is_the_same_as_for_a_goal_that_does_not_exist()
     {

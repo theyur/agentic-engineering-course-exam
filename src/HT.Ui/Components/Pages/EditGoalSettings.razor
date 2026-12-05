@@ -55,6 +55,12 @@
         _actingUser = await ActingUsers.GetAsync();
         var read = await UseCases.RunAsync<GoalService, GoalReadResult>(
             (service, token) => service.GetAsync(_actingUser, new GoalId(Id), token), CancellationToken.None);
+        if (read.Outcome == GoalReadOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (read.Goal is not { } goal)
         {
             Navigation.NotFound();
@@ -81,6 +87,12 @@
         var input = model.ToSettingsInput();
         var result = await UseCases.RunAsync<GoalChangeService, SettingsChangeResult>(
             (service, token) => service.ChangeSettingsAsync(_actingUser, new GoalId(Id), input, token), CancellationToken.None);
+        if (result.Outcome == SettingsChangeOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         switch (result.Outcome)
         {
             case SettingsChangeOutcome.Changed or SettingsChangeOutcome.Unchanged:

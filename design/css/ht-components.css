@@ -519,3 +519,16 @@ input.ht-toggle:focus-visible { outline:2px solid var(--accent); outline-offset:
 /* ---------- slice 10: suggest for catalog ---------- */
 /* a select row that is a link (PageAdminSuggestions' queue: each waiting suggestion opens with ?suggestion={id}): the ink colour and no underline of the button rows */
 a.ht-select-row { color:var(--ink); text-decoration:none; }
+
+/* ---------- slice 11: administration ---------- */
+/* the selected row of a DataTable (PageAdminFeedback: the row whose detail card is shown, picked with ?feedback={id}); the row link carries aria-current="true" */
+.ht-table tr.ht-row--selected td { background:var(--surface-2); }
+/* a DataTable cell cut to one line with … (PageAdminFeedback's Message column) */
+.ht-table td.ht-cell--clip { max-width:320px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* a link in a DataTable cell that selects its row: the ink colour, underlined only on hover */
+.ht-table td a.ht-row-link { color:var(--ink); text-decoration:none; font-weight:600; }
+.ht-table td a.ht-row-link:hover { text-decoration:underline; }
+/* a footer action that is a button, styled as the footer's links (Footer's "Send feedback", which opens the FeedbackDialog) */
+button.ht-footer__link { font:inherit; background:transparent; border:0; padding:0; color:var(--ink-muted); cursor:pointer; }
+button.ht-footer__link:hover { color:var(--ink); }
+button.ht-footer__link:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }

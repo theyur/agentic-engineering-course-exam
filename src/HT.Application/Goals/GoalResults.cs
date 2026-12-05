@@ -1,3 +1,4 @@
+using HT.Application.Accounts;
 using HT.Domain.Goals;
 
 namespace HT.Application.Goals;
@@ -11,6 +12,9 @@ public enum GoalStartOutcome
     CustomHabitNotFound,
     SuggestionNotFound,
     Started,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>The values a new goal starts with (FR-007), or the refusal. It never echoes an input value (HP-011).</summary>
@@ -34,6 +38,10 @@ public sealed class GoalStartResult
     internal static GoalStartResult Refused(GoalStartOutcome outcome, string message) => new(outcome, message, null);
 
     internal static GoalStartResult Started(GoalStartingValues values) => new(GoalStartOutcome.Started, null, values);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static GoalStartResult Deactivated { get; } =
+        Refused(GoalStartOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>
@@ -66,6 +74,9 @@ public enum GoalCreateOutcome
     StartDateTooFar,
     NameTooLong,
     Created,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -99,6 +110,10 @@ public sealed class GoalCreateResult
     internal static GoalCreateResult Refused(GoalCreateOutcome outcome, string message, GoalField? field) => new(outcome, message, field, null);
 
     internal static GoalCreateResult Created(GoalId id) => new(GoalCreateOutcome.Created, null, null, id);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static GoalCreateResult Deactivated { get; } =
+        Refused(GoalCreateOutcome.Deactivated, AccountTexts.Deactivated, null);
 }
 
 /// <summary>The outcomes of <see cref="GoalService.ListAsync"/>, in FR-023's check order (contracts/application-api.md).</summary>
@@ -107,6 +122,9 @@ public enum GoalListOutcome
     NotSignedIn,
     NotForAdministrators,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -140,6 +158,10 @@ public sealed class GoalListResult
     internal static GoalListResult Refused(GoalListOutcome outcome, string message) => new(outcome, message, [], default);
 
     internal static GoalListResult Found(IReadOnlyList<GoalListItem> goals, DateOnly today) => new(GoalListOutcome.Found, null, goals, today);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static GoalListResult Deactivated { get; } =
+        Refused(GoalListOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of <see cref="GoalService.GetAsync"/>, in FR-023's check order (contracts/application-api.md).</summary>
@@ -149,6 +171,9 @@ public enum GoalReadOutcome
     NotForAdministrators,
     NotFound,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -175,6 +200,10 @@ public sealed class GoalReadResult
     internal static GoalReadResult Refused(GoalReadOutcome outcome, string message) => new(outcome, message, null);
 
     internal static GoalReadResult Found(GoalDetails goal) => new(GoalReadOutcome.Found, null, goal);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static GoalReadResult Deactivated { get; } =
+        Refused(GoalReadOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of <see cref="GoalService.GetCalendarAsync"/>, in FR-023's check order (contracts/application-api.md).</summary>
@@ -185,6 +214,9 @@ public enum GoalCalendarOutcome
     NotFound,
     RangeOutOfBounds,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -211,4 +243,8 @@ public sealed class GoalCalendarResult
     internal static GoalCalendarResult Refused(GoalCalendarOutcome outcome, string message) => new(outcome, message, null);
 
     internal static GoalCalendarResult Found(GoalCalendarView calendar) => new(GoalCalendarOutcome.Found, null, calendar);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static GoalCalendarResult Deactivated { get; } =
+        Refused(GoalCalendarOutcome.Deactivated, AccountTexts.Deactivated);
 }

@@ -1,8 +1,10 @@
 using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
+using HT.Application.Accounts;
 using HT.Application.Suggestions;
 using HT.Domain.Accounts;
+using HT.Domain.Feedback;
 using HT.Domain.Habits;
 using HT.Domain.Suggestions;
 using HT.Ui.Components.Pages;
@@ -20,7 +22,8 @@ namespace HT.UiTests.Components.Pages;
 /// SuggestionReviewService and the fake stores: the Tabs, the queue oldest first with the current entry, the review's
 /// heading, sender line and quote, the Decided table, and both EmptyStates; and (US3, T059) the review form's starting
 /// values, the independence statement, the three actions, the refusals, the Notices and SC-002's action counts. The
-/// clock reads 4 Dec 12:00 UTC, so a decision made here is the latest.
+/// clock reads 4 Dec 12:00 UTC, so a decision made here is the latest. The administrator signs in with
+/// <see cref="PageServices.SignInStored"/> (slice 11, T069), and one Open feedback item gives the Feedback tab its count.
 /// </summary>
 public sealed class AdminSuggestionsPageTests : BunitContext
 {
@@ -44,6 +47,7 @@ public sealed class AdminSuggestionsPageTests : BunitContext
         catalog.Add(Catalog("Yoga", CatalogHabitState.Draft, Category.Body));
         catalog.Add(Catalog("Sugar", CatalogHabitState.Unpublished, Category.Health, Intent.Reduce, "candy"));
         _suggestions = this.AddSuggestions();
+        this.AddFeedback().Seed("anna.k@example.com", FeedbackTopic.Other, "One open", Dec1);
         _suggestions.SetSender(_hana, "Hana");
         _suggestions.SetSender(_ana, "ana@example.com");
         Services.GetRequiredService<BunitNavigationManager>().OnNotFound += (_, _) => _notFound++;
@@ -52,7 +56,7 @@ public sealed class AdminSuggestionsPageTests : BunitContext
 
     private IRenderedComponent<AdminSuggestions> RenderPage(string address = "/admin/suggestions", string role = "Administrator")
     {
-        _authorization.SignIn(role, "admin@example.com");
+        this.SignInStored(_authorization, role, "admin@example.com");
         Services.GetRequiredService<BunitNavigationManager>().NavigateTo(address);
         return Render<AdminSuggestions>();
     }
@@ -200,7 +204,7 @@ public sealed class AdminSuggestionsPageTests : BunitContext
         Assert.Empty(cut.FindAll(".ht-grid-2"));
         Assert.Empty(cut.FindAll("table"));
         Assert.Empty(cut.FindAll(".ht-empty a, .ht-empty button"));
-        Assert.Equal([("Catalog3", null, "3"), ("Suggestions0", "page", "0")], Tabs(cut));
+        Assert.Equal([("Catalog3", null, "3"), ("Suggestions0", "page", "0"), ("Feedback1", null, "1"), ("Accounts", null, null)], Tabs(cut));
     }
 
     [Fact]
@@ -212,8 +216,8 @@ public sealed class AdminSuggestionsPageTests : BunitContext
         var cut = RenderPage();
 
         Assert.Equal("Administration sections", cut.Find("nav.ht-tabs").GetAttribute("aria-label"));
-        Assert.Equal(["/admin", "/admin/suggestions"], cut.FindAll("nav.ht-tabs a").Select(a => a.GetAttribute("href")));
-        Assert.Equal([("Catalog3", null, "3"), ("Suggestions3", "page", "3")], Tabs(cut));
+        Assert.Equal(["/admin", "/admin/suggestions", "/admin/feedback", "/admin/accounts"], cut.FindAll("nav.ht-tabs a").Select(a => a.GetAttribute("href")));
+        Assert.Equal([("Catalog3", null, "3"), ("Suggestions3", "page", "3"), ("Feedback1", null, "1"), ("Accounts", null, null)], Tabs(cut));
         // "+ New catalog habit" stays on the Catalog tab only.
         Assert.DoesNotContain("+ New catalog habit", cut.Markup, StringComparison.Ordinal);
     }
@@ -403,7 +407,7 @@ public sealed class AdminSuggestionsPageTests : BunitContext
         Assert.Equal(Dec4, decision.DecidedAt);
         Assert.Equal([("Journaling", "true"), ("Cold shower", null)], Rows(cut).Select(r => (r.Name, r.Current)));
         Assert.Equal("Journaling", cut.Find("#review-name").GetAttribute("value"));
-        Assert.Equal([("Catalog3", null, "3"), ("Suggestions2", "page", "2")], Tabs(cut));
+        Assert.Equal([("Catalog3", null, "3"), ("Suggestions2", "page", "2"), ("Feedback1", null, "1"), ("Accounts", null, null)], Tabs(cut));
         Assert.Equal(["No phone in bed"], DecidedNames(cut));
         Assert.Equal([tag], DecidedTags(cut));
         Assert.Empty(cut.FindAll(".ht-notice[role=alert]"));
@@ -504,5 +508,58 @@ public sealed class AdminSuggestionsPageTests : BunitContext
         Assert.Equal("No suggestions waiting", cut.Find(".ht-empty h3").TextContent);
         Assert.Empty(cut.FindAll(".ht-grid-2"));
         Assert.Equal(["Too close to Swimming."], cut.FindAll("table.ht-table tbody tr td:last-child").Select(td => td.TextContent));
+    }
+
+    [Fact]
+    public void R_17_a_Deactivated_acting_administrator_gets_the_forced_navigation_on_open()
+    {
+        SeedQueue();
+        var id = _authorization.SignIn("Administrator", "admin@example.com");
+        this.DeactivateAccount(id, Role.Administrator, "admin@example.com");
+        Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/admin/suggestions");
+
+        var cut = Render<AdminSuggestions>();
+
+        this.AssertSessionEnded("http://localhost/admin/suggestions");
+        Assert.Equal(0, _notFound);
+        Assert.Empty(cut.FindAll(".ht-select-row"));
+    }
+
+    /// <summary>
+    /// The account is deactivated after the queue read, before the catalog count (2), the history (3), the open feedback
+    /// count (4) or the current suggestion (5) is read: each of those reads ends the session too.
+    /// </summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void R_17_a_Deactivated_acting_administrator_gets_the_forced_navigation_on_a_later_read(int find)
+    {
+        SeedQueue();
+        var id = this.SignInStored(_authorization, "Administrator", "admin@example.com");
+        Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/admin/suggestions");
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateBeforeFind(new AccountId(id), find, Role.Administrator, "admin@example.com");
+
+        var cut = Render<AdminSuggestions>();
+
+        this.AssertSessionEnded("http://localhost/admin/suggestions");
+        Assert.Equal(0, _notFound);
+        Assert.Empty(cut.FindAll(".ht-select-row"));
+    }
+
+    [Fact]
+    public async Task R_17_a_Deactivated_acting_administrator_gets_the_forced_navigation_on_Approve_and_publish()
+    {
+        SeedQueue();
+        var id = _authorization.SignIn("Administrator", "admin@example.com");
+        Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/admin/suggestions");
+        var cut = Render<AdminSuggestions>();
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateStored(new AccountId(id), Role.Administrator, "admin@example.com");
+
+        await Action(cut, "Approve & publish").ClickAsync(new MouseEventArgs());
+
+        this.AssertSessionEnded("http://localhost/admin/suggestions");
+        Assert.Empty(_suggestions.Decisions);
     }
 }

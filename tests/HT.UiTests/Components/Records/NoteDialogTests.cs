@@ -1,5 +1,6 @@
 using AngleSharp.Dom;
 using Bunit;
+using HT.Application.Accounts;
 using HT.Application.Goals;
 using HT.Application.Records;
 using HT.Domain.Accounts;
@@ -413,5 +414,19 @@ public sealed class NoteDialogTests : BunitContext
         Assert.Equal((MeditationAttempts.Sat14, EvaluationState.Missed, "Travelling."), (saved.FirstDate, saved.State, saved.Note));
         Assert.Equal("Travelling.", _records.NotesOfGoal(goal)[MeditationAttempts.Sat14].Value);
         Assert.DoesNotContain(_records.RecordsOfGoal(goal), r => r.Date == MeditationAttempts.Sat14);
+    }
+
+    [Fact]
+    public async Task R_17_a_Deactivated_acting_user_gets_the_forced_navigation_and_no_note_is_saved()
+    {
+        var (cut, goal) = await OpenAsync(Reading20MinDaily, Utc(20, 10), Mon16);
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateStored(_user.AccountId!.Value);
+        cut.Find("textarea").Input("Ill with a cold.");
+
+        await SaveAsync(cut);
+
+        this.AssertSessionEnded();
+        Assert.Empty(_records.NotesOfGoal(goal));
+        Assert.Empty(_saved);
     }
 }

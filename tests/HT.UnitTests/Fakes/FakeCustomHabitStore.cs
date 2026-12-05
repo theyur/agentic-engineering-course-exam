@@ -20,6 +20,21 @@ public sealed class FakeCustomHabitStore : ICustomHabitStore
     /// <summary>Writes that changed the store: creates, updates and deletes.</summary>
     public int WriteCount { get; private set; }
 
+    /// <summary>Slice 11: calls of <see cref="ListAsync"/>.</summary>
+    public int ListReads { get; private set; }
+
+    /// <summary>Slice 11: calls of <see cref="FindAsync"/>.</summary>
+    public int FindReads { get; private set; }
+
+    /// <summary>Slice 11: calls of <see cref="NameKeyExistsAsync"/>.</summary>
+    public int NameKeyReads { get; private set; }
+
+    /// <summary>Slice 11: calls of <see cref="CreateAsync"/>, <see cref="UpdateAsync"/> and <see cref="DeleteAsync"/>, refused ones included.</summary>
+    public int WriteCalls { get; private set; }
+
+    /// <summary>Slice 11: every read call of the port, so a test can prove that no custom habit was read before a refusal.</summary>
+    public int Reads => ListReads + FindReads + NameKeyReads;
+
     /// <summary>
     /// The goal store that reads this store; set by <see cref="FakeGoalStore"/>'s constructor, so there is one
     /// construction order and no cycle. The delete rule for habits that goals use reads it (FR-035).
@@ -94,6 +109,7 @@ public sealed class FakeCustomHabitStore : ICustomHabitStore
     {
         lock (_gate)
         {
+            ListReads++;
             _readOwners.Add(owner);
             return Task.FromResult<IReadOnlyList<CustomHabit>>(_habits.Where(h => h.Owner == owner).Select(WithSuggestion).ToList());
         }
@@ -103,6 +119,7 @@ public sealed class FakeCustomHabitStore : ICustomHabitStore
     {
         lock (_gate)
         {
+            FindReads++;
             _readOwners.Add(owner);
             var habit = _habits.FirstOrDefault(h => h.Owner == owner && h.Id == id);
             return Task.FromResult(habit is null ? null : WithSuggestion(habit));
@@ -133,6 +150,7 @@ public sealed class FakeCustomHabitStore : ICustomHabitStore
     {
         lock (_gate)
         {
+            WriteCalls++;
             if (TakeRefusal() || KeyTaken(owner, definition.Name.Key, null))
             {
                 return Task.FromResult(CreateCustomHabitOutcome.NameTaken);
@@ -149,6 +167,7 @@ public sealed class FakeCustomHabitStore : ICustomHabitStore
     {
         lock (_gate)
         {
+            WriteCalls++;
             var index = _habits.FindIndex(h => h.Owner == owner && h.Id == id);
             if (index < 0)
             {
@@ -172,10 +191,17 @@ public sealed class FakeCustomHabitStore : ICustomHabitStore
     /// and otherwise a delete. The goal store's lock is taken first and this store's lock inside it, never the other way
     /// round, so no goal is created on the habit between the check and the delete.
     /// </summary>
-    public Task<DeleteCustomHabitOutcome> DeleteAsync(AccountId owner, HabitId id, CancellationToken cancellationToken) =>
-        Task.FromResult(Goals is { } goals
+    public Task<DeleteCustomHabitOutcome> DeleteAsync(AccountId owner, HabitId id, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            WriteCalls++;
+        }
+
+        return Task.FromResult(Goals is { } goals
             ? goals.WithGoalsOnCustomHabit(id, used => Delete(owner, id, used))
             : Delete(owner, id, used: false));
+    }
 
     private DeleteCustomHabitOutcome Delete(AccountId owner, HabitId id, bool used)
     {
@@ -203,6 +229,7 @@ public sealed class FakeCustomHabitStore : ICustomHabitStore
     {
         lock (_gate)
         {
+            NameKeyReads++;
             return Task.FromResult(KeyTaken(owner, key, except));
         }
     }

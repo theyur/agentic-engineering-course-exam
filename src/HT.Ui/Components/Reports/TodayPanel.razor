@@ -10,6 +10,7 @@
 @using HT.Ui.Habits
 @inject UseCaseScope UseCases
 @inject ActingUserAccessor ActingUsers
+@inject NavigationManager Navigation
 @* design/pages/PageHomeSignedIn, slice 6 state (HP-003, research R-12, contracts/host.md "Signed-in Home"): the Home's
    interactive island, prerendered, with no parameter. It reads the dashboard itself, through UseCaseScope, and renders
    ht-home__panel (display:contents, so its two parts take their places in the page's ht-home grid): the four StatTiles
@@ -132,8 +133,18 @@
     {
         var result = await UseCases.RunAsync<ReportService, DashboardResult>(
             (service, token) => service.GetDashboardAsync(_actingUser, token), CancellationToken.None);
+        if (result.Outcome == DashboardOutcome.Deactivated)
+        {
+            _sessionEnded = true;
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         _dashboard = result.Dashboard;
     }
+
+    // Set when the dashboard read found the acting account deactivated and the session ended (research R-17).
+    private bool _sessionEnded;
 
     private static (GoalId Goal, DateOnly First) KeyOf(TodayEntry entry) => (entry.GoalId, entry.Entry.FirstDate);
 
@@ -168,6 +179,11 @@
     private async Task SavedAsync(HistoryEntry entry)
     {
         await ReadAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         _recordOpen = false;
         _noteOpen = false;
     }
@@ -200,6 +216,11 @@
     private async Task ExcusedAsync()
     {
         await ReadAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         _excuseOpen = false;
     }
 

@@ -1,4 +1,5 @@
 using Bunit;
+using HT.Application.Accounts;
 using HT.Application.Goals;
 using HT.Application.Records;
 using HT.Domain.Accounts;
@@ -1134,5 +1135,19 @@ public sealed class RecordDialogTests : BunitContext
         Assert.Equal("92% (13 of 14)", (await MeditationAttempts.AttemptAsync(this, _user, goal, 1)).Attempt.Stats.ConsistencyText);
         var latest = (await MeditationAttempts.AttemptsAsync(this, _user, goal))[0];
         Assert.Equal((2, "N/A"), (latest.Number, latest.Stats.ConsistencyText));
+    }
+
+    [Fact]
+    public async Task R_17_a_Deactivated_acting_user_gets_the_forced_navigation_and_nothing_is_recorded()
+    {
+        var (cut, goal) = await OpenAsync(Reading20MinDaily, Utc(16, 10));
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateStored(_user.AccountId!.Value);
+        cut.Find(".ht-stepper input").Change("20");
+
+        await cut.Find(".ht-dialog__foot .ht-btn--primary").ClickAsync(new MouseEventArgs());
+
+        this.AssertSessionEnded();
+        Assert.Empty(_records.RecordsOfGoal(goal));
+        Assert.Empty(_saved);
     }
 }

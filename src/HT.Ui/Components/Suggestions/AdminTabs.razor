@@ -1,9 +1,11 @@
+@using HT.Application.Administration
+@using HT.Application.Feedback
 @using HT.Application.Suggestions
-@* design/pages/PageAdmin.md, "Slice 10 state" (HP-004; contracts/host.md "Admin Tabs"): the link Tabs of the
-   administration pages, under the neutral privacy Notice of /admin and /admin/suggestions. "Catalog" (/admin) counts
-   every catalog habit, any state; "Suggestions" (/admin/suggestions) counts the waiting habit suggestions
-   (ListQueueAsync's Count). The page passes the current tab and both counts, so the component calls nothing. No
-   "Feedback" or "Accounts" until slice 11 (ADR 0008). *@
+@* design/pages/PageAdmin.md, "Slice 11 state" (HP-002; contracts/host.md "Admin Tabs"): the link Tabs of the
+   administration pages, under the neutral privacy Notice. "Catalog" (/admin) counts every catalog habit, any state;
+   "Suggestions" (/admin/suggestions) counts the waiting habit suggestions (ListQueueAsync's Count); "Feedback"
+   (/admin/feedback) shows the Open count the page passes (every admin page reads CountOpenAsync, T068); "Accounts"
+   (/admin/accounts) has no count. The page passes the current tab and the counts, so the component calls nothing. *@
 <Tabs Links="true" Label="@SuggestionTexts.AdminTabsLabel" Items="Items" />
 
 @code {
@@ -19,16 +21,24 @@
     [Parameter, EditorRequired]
     public int SuggestionCount { get; set; }
 
+    /// <summary>The number of Open feedback items; null shows no count.</summary>
+    [Parameter]
+    public int? FeedbackCount { get; set; }
+
     private IReadOnlyList<Tabs.TabItem> Items =>
     [
         new(SuggestionTexts.CatalogTab, "/admin", CatalogCount, Current == AdminSection.Catalog),
         new(SuggestionTexts.SuggestionsTab, "/admin/suggestions", SuggestionCount, Current == AdminSection.Suggestions),
+        new(FeedbackTexts.FeedbackTab, "/admin/feedback", FeedbackCount, Current == AdminSection.Feedback),
+        new(AdministrationTexts.AccountsTab, "/admin/accounts", null, Current == AdminSection.Accounts),
     ];
 
-    /// <summary>The administration sections of slice 10.</summary>
+    /// <summary>The administration sections, in the Tabs' order.</summary>
     public enum AdminSection
     {
         Catalog,
         Suggestions,
+        Feedback,
+        Accounts,
     }
 }

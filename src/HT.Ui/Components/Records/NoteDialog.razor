@@ -1,8 +1,10 @@
 @using HT.Application.Records
 @using HT.Domain.Accounts
 @using HT.Domain.Goals
+@using HT.Ui.Account
 @using HT.Ui.Habits
 @inject UseCaseScope UseCases
+@inject NavigationManager Navigation
 @* design/components/NoteDialog, slice 5 state amended by specs/006-note-editing (HP-003, US4-AS7; 006 HP-004;
    contracts/host.md "NoteDialog"): the private note of one History row, opened only from a row without a record, by
    its "Add note" (the field starts empty) or its "Edit note" (the field starts with the note, so saving without a
@@ -135,6 +137,12 @@
             var note = _note;
             var result = await UseCases.RunAsync<RecordingService, NoteSaveResult>(
                 (service, token) => service.SaveNoteAsync(ActingUser, GoalId, date, note, token), CancellationToken.None);
+            if (result.Outcome == NoteSaveOutcome.Deactivated)
+            {
+                await DeactivatedSession.EndAsync(Navigation);
+                return;
+            }
+
             if (result.Entry is { } saved)
             {
                 _error = null;

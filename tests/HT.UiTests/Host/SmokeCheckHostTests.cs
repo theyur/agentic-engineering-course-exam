@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using HT.Application.Administration;
 using HT.Application.Community;
 using HT.Application.Operator;
 using HT.Application.Suggestions;
@@ -19,7 +20,9 @@ namespace HT.UiTests.Host;
 /// names, notes and amounts (slice 5 HP-008), demo5's goal names and notes (slice 6 HP-008), demo6's goal names, reasons
 /// and notes (slice 7 HP-011), demo7's goal names, notes, ending notes, outcomes and later target (slice 8 HP-012), or the
 /// demo community accounts' public display names, catalog habits, bands and figures (slice 9 HP-012), or the demo
-/// suggestions' habit names, messages, reason, senders and state words (slice 10 HP-009, HP-013).
+/// suggestions' habit names, messages, reason, senders and state words (slice 10 HP-009, HP-013), or the demo feedback
+/// messages, internal note, deactivation reason and the other demo administration accounts (slice 11 HP-008, HP-010). Slice
+/// 11 adds check 12, <c>demo administration</c>, which the rule-breaking demo password fails too.
 /// </summary>
 [Collection(DerivedDatabaseHostCollection.Name)]
 public sealed partial class SmokeCheckHostTests
@@ -46,6 +49,7 @@ public sealed partial class SmokeCheckHostTests
                 "demo history " + DemoHistoryService.DemoEmail, "demo report " + DemoReportService.DemoEmail,
                 "demo pause " + DemoPauseService.DemoEmail, "demo goal changes " + DemoGoalChangeService.DemoEmail,
                 "demo community " + DemoCommunity.FirstEmail, "demo suggestions " + DemoSuggestions.FirstEmail,
+                "demo administration " + DemoAdministration.DeactivatedEmail,
             ],
             result.CheckLines.Select(CheckName));
 
@@ -76,6 +80,10 @@ public sealed partial class SmokeCheckHostTests
         // Slice 10 HP-009: the published demo suggestion in the catalog, the suggestion states of demo16 to demo18, and the
         // queue, the review of "Cold shower" and the Decided history on /admin/suggestions.
         Assert.Equal("PASS demo suggestions demo16@example.com (3 of 3)", Line(result, "demo suggestions " + DemoSuggestions.FirstEmail));
+
+        // Slice 11 HP-008: demo19's refused sign-in with the deactivated Notice, the four demo items on the Feedback tab with
+        // the Resolved one's note, and the demo accounts' states on the Accounts tab.
+        Assert.Equal("PASS demo administration demo19@example.com (3 of 3)", Line(result, "demo administration " + DemoAdministration.DeactivatedEmail));
         Assert.Matches(LaterTiming(), result.TimingLine);
         Assert.True(result.LaterRequests >= 1);
     }
@@ -116,6 +124,11 @@ public sealed partial class SmokeCheckHostTests
         Assert.Equal(
             "FAIL demo suggestions demo16@example.com: catalog does not list the published demo suggestion",
             Line(result, "demo suggestions " + DemoSuggestions.FirstEmail));
+
+        // Slice 11 HP-008: demo19 does not exist, so its sign-in gives the failure text, not the deactivated Notice.
+        Assert.Equal(
+            "FAIL demo administration demo19@example.com: deactivated demo account is not refused at sign-in",
+            Line(result, "demo administration " + DemoAdministration.DeactivatedEmail));
         Assert.EndsWith(", later n/a", result.TimingLine, StringComparison.Ordinal);
     }
 
@@ -230,6 +243,16 @@ public sealed partial class SmokeCheckHostTests
             SuggestionTexts.PublishedInCatalog,
             SuggestionTexts.Accepted,
             SuggestionTexts.NotAccepted,
+
+            // Slice 11 HP-008, HP-010: the demo feedback messages, the internal note, the deactivation reason, the demo
+            // administration accounts other than the check's own, and the community word check 12 finds. The state words
+            // are left out: the failure reasons name the parts in plain words ("deactivated demo account", "resolved demo
+            // item").
+            .. DemoAdministration.Accounts.SelectMany(a => a.Feedback).Select(f => f.Message),
+            DemoAdministration.ResolvedNote,
+            DemoAdministration.DeactivationReasonText,
+            .. DemoAdministration.Emails.Skip(1),
+            AdministrationTexts.NotTakingPart,
         ];
         Assert.All(forbidden, value => Assert.DoesNotContain(value, text, StringComparison.OrdinalIgnoreCase));
         return (result, text);

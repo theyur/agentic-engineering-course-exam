@@ -1,6 +1,8 @@
 using System.Reflection;
 using HT.Application.Accounts;
+using HT.Application.Administration;
 using HT.Application.Community;
+using HT.Application.Feedback;
 using HT.Application.Exemptions;
 using HT.Application.Goals;
 using HT.Application.Habits;
@@ -36,7 +38,20 @@ public sealed class UseCaseParameterTests
     public static TheoryData<Type> SignedInServices =>
         new(typeof(CatalogAdministrationService), typeof(CustomHabitService), typeof(GoalService), typeof(ProfileService),
             typeof(RecordingService), typeof(ReportService), typeof(ExcusalService), typeof(PauseService), typeof(GoalChangeService),
-            typeof(AttemptService), typeof(HabitSuggestionService), typeof(SuggestionReviewService));
+            typeof(AttemptService), typeof(HabitSuggestionService), typeof(SuggestionReviewService), typeof(AccountAdministrationService),
+            typeof(FeedbackService), typeof(FeedbackReviewService));
+
+    /// <summary>
+    /// Slice 11 (specs/012 FR-025, research R-10, plan Complexity Tracking): the only use cases that take an account
+    /// identifier, ADR 0033's named exception. Deactivating and reactivating act on a target account chosen by the acting
+    /// administrator, so they take its identifier after the acting user; they return no data of the target. Every other
+    /// method of the signed-in services, the account list included, takes none.
+    /// </summary>
+    private static readonly (Type Service, string Method)[] TargetAccountExceptions =
+    [
+        (typeof(AccountAdministrationService), nameof(AccountAdministrationService.DeactivateAsync)),
+        (typeof(AccountAdministrationService), nameof(AccountAdministrationService.ReactivateAsync)),
+    ];
 
     [Fact]
     public void Every_public_method_of_GoalChangeService_takes_the_acting_user_first_and_the_cancellation_token_last()
@@ -296,10 +311,33 @@ public sealed class UseCaseParameterTests
         Assert.NotEmpty(methods);
 
         var offenders = methods
-            .Where(m => m.GetParameters() is not [{ } first, ..] || first.ParameterType != typeof(ActingUser) || Takes(m, typeof(AccountId)))
+            .Where(m => m.GetParameters() is not [{ } first, ..]
+                || first.ParameterType != typeof(ActingUser)
+                || (Takes(m, typeof(AccountId)) && !TargetAccountExceptions.Contains((service, m.Name))))
             .Select(m => m.Name)
             .ToList();
         Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Only_deactivate_and_reactivate_take_a_target_account_after_the_acting_user()
+    {
+        // Slice 11 (ADR 0033's named exception): each exception exists, takes the acting user first, the target's
+        // identifier second and the token last, so the exception list cannot let a renamed or reshaped method through.
+        Assert.All(TargetAccountExceptions, exception =>
+        {
+            var method = Assert.Single(PublicMethods(exception.Service), m => m.Name == exception.Method);
+            Assert.True(
+                method.GetParameters() is [{ } first, { } second, .., { } last]
+                    && first.ParameterType == typeof(ActingUser)
+                    && second.ParameterType == typeof(AccountId)
+                    && last.ParameterType == typeof(CancellationToken)
+                    && method.GetParameters().Count(p => p.ParameterType == typeof(AccountId)) == 1,
+                method.Name);
+        });
+        Assert.DoesNotContain(
+            typeof(AccountAdministrationService).GetConstructors().SelectMany(c => c.GetParameters()),
+            p => p.ParameterType == typeof(AccountId));
     }
 
     [Fact]

@@ -5,6 +5,8 @@
 <link rel="stylesheet" href="../css/tokens.css">
 <link rel="stylesheet" href="../css/ht-components.css"><title>Footer — preview</title></head>
 <body>
-<div class="ht"><footer class="ht-footer"><div class="ht-footer__inner"><span>Habit Tracker · Agentic Engineering course project</span><span class="ht-spacer"></span><a href="#">Privacy</a><a href="#">Send feedback</a></div></footer></div>
+<!-- Slice 11 (HP-001, D-1): "Send feedback" only for a signed-in registered user. It is a button (aria-haspopup="dialog") that opens the FeedbackDialog; when the dialog closes, focus returns to it. A visitor and an administrator get the footer without it. -->
+<div class="ht"><div class="ht-eyebrow" style="padding:16px 16px 8px">Registered user</div><footer class="ht-footer"><div class="ht-footer__inner"><span>Habit Tracker · Agentic Engineering course project</span><span class="ht-spacer"></span><a href="#">Privacy</a><button type="button" class="ht-footer__link" aria-haspopup="dialog">Send feedback</button></div></footer></div>
+<div class="ht"><div class="ht-eyebrow" style="padding:16px 16px 8px">Visitor and administrator</div><footer class="ht-footer"><div class="ht-footer__inner"><span>Habit Tracker · Agentic Engineering course project</span><span class="ht-spacer"></span><a href="#">Privacy</a></div></footer></div>
 </body>
 </html>

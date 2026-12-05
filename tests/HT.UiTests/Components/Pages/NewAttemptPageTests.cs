@@ -1,6 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
+using HT.Application.Accounts;
 using HT.Domain.Accounts;
 using HT.Domain.Goals;
 using HT.Ui.Components.Pages;
@@ -189,6 +190,36 @@ public sealed class NewAttemptPageTests : BunitContext
             Assert.DoesNotContain("Meditation", cut.Markup, StringComparison.Ordinal);
         }
 
+        Assert.True(GoalOf(goal).IsEnded);
+    }
+
+    [Fact]
+    public async Task R_17_a_Deactivated_owner_gets_the_forced_navigation_on_open()
+    {
+        var user = SignIn();
+        var goal = await EndedAsync(this, user);
+        Clock.SetUtcNow(Utc(18, 8));
+        this.DeactivateAccount(user.AccountId!.Value.Value);
+
+        var cut = RenderPage(goal);
+
+        this.AssertSessionEnded();
+        Assert.Equal(0, _notFound);
+        Assert.Empty(cut.FindAll("form"));
+    }
+
+    [Fact]
+    public async Task R_17_a_Deactivated_owner_gets_the_forced_navigation_on_Start_attempt()
+    {
+        var user = SignIn();
+        var goal = await EndedAsync(this, user);
+        Clock.SetUtcNow(Utc(18, 8));
+        var cut = RenderPage(goal);
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateStored(user.AccountId!.Value);
+
+        Button(cut, "Start attempt").Click();
+
+        this.AssertSessionEnded();
         Assert.True(GoalOf(goal).IsEnded);
     }
 }

@@ -1,5 +1,6 @@
 using Bunit;
 using Bunit.TestDoubles;
+using HT.Application.Accounts;
 using HT.Application.Goals;
 using HT.Application.Records;
 using HT.Domain.Accounts;
@@ -1365,5 +1366,54 @@ public sealed class GoalDetailPageTests : BunitContext
         Assert.Equal(["Settings", "Earlier attempts"], column.QuerySelectorAll(".ht-card__title").Select(Text));
         Assert.Equal(["Meditation, 10 min daily"], column.QuerySelectorAll(".ht-goal__meta").Select(Text));
         Assert.Empty(cut.FindAll("table"));
+    }
+
+    [Fact]
+    public void R_17_a_Deactivated_owner_gets_the_forced_navigation_on_open()
+    {
+        var (goal, owner) = OwnedReadingFromTue10();
+        this.DeactivateAccount(owner.Value);
+
+        var cut = RenderGoal(goal);
+
+        this.AssertSessionEnded();
+        Assert.Equal(0, _notFound);
+        Assert.Empty(cut.FindAll("table[aria-label=History]"));
+    }
+
+    /// <summary>
+    /// The account is deactivated after the page shell's and the body's goal reads (1, 2), before the pauses (3), the
+    /// attempts (4), what can be recorded (5), the history (6), the report (7) or the recent notes (8) are read: each of
+    /// those reads ends the session too.
+    /// </summary>
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    public void R_17_GoalDetailBody_a_Deactivated_owner_gets_the_forced_navigation_on_a_later_read(int find)
+    {
+        var (goal, owner) = OwnedReadingFromTue10();
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateBeforeFind(owner, find);
+
+        RenderGoal(goal);
+
+        this.AssertSessionEnded();
+        Assert.Equal(0, _notFound);
+    }
+
+    [Fact]
+    public async Task R_17_GoalDetailBody_a_Deactivated_owner_gets_the_forced_navigation_on_Remove_excusal()
+    {
+        var (goal, owner) = OwnedReadingFromTue10(g => _records.SeedExcusal(g, Sun15));
+        var cut = RenderGoal(goal);
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateStored(owner);
+
+        await HistoryRow(cut, "Sun 15 Nov").QuerySelector("td.ht-actions > button:last-of-type")!.ClickAsync(new MouseEventArgs());
+
+        this.AssertSessionEnded();
+        Assert.Single(_records.ExemptionsOfGoal(goal).Excusals);
     }
 }

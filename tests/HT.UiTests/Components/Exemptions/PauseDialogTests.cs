@@ -1,5 +1,6 @@
 using AngleSharp.Dom;
 using Bunit;
+using HT.Application.Accounts;
 using HT.Application.Goals;
 using HT.Application.Records;
 using HT.Domain.Accounts;
@@ -314,5 +315,18 @@ public sealed class PauseDialogTests : BunitContext
         Assert.Equal("2026-11-16", From(cut).GetAttribute("value"));
         Assert.True(string.IsNullOrEmpty(Until(cut).GetAttribute("value")));
         Assert.Empty(cut.FindAll(".ht-field__error"));
+    }
+
+    [Fact]
+    public async Task R_17_a_Deactivated_acting_user_gets_the_forced_navigation_and_nothing_is_paused()
+    {
+        var (cut, goal) = await OpenAsync();
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateStored(_user.AccountId!.Value);
+
+        await PauseAsync(cut);
+
+        this.AssertSessionEnded();
+        Assert.Empty(_records.ExemptionsOfGoal(goal).Pauses);
+        Assert.Equal(0, _saved);
     }
 }

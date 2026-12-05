@@ -1,5 +1,6 @@
 using Bunit;
 using Bunit.TestDoubles;
+using HT.Application.Accounts;
 using HT.Application.Exemptions;
 using HT.Application.Goals;
 using HT.Application.Records;
@@ -497,5 +498,73 @@ public sealed class GoalsListTests : BunitContext
             [("Active", "/goals", "page"), ("Paused", "/goals?tab=paused", null), ("Ended", "/goals?tab=ended", null)],
             TabsOf(cut));
         Assert.Equal([ReadingName], Names(cut));
+    }
+
+    [Fact]
+    public async Task R_17_a_Deactivated_registered_user_gets_the_forced_navigation()
+    {
+        var user = SignInUser();
+        await CreateAsync(user, "Reading", EveryDay, Tue17);
+        _clock.SetUtcNow(Tue17TenOClock);
+        this.DeactivateAccount(user.AccountId!.Value.Value);
+
+        var cut = Render<GoalsList>();
+
+        this.AssertSessionEnded();
+        Assert.Empty(cut.FindAll(".ht-goalitem"));
+    }
+
+    /// <summary>
+    /// "Resume" on a goal resumed elsewhere is refused (read 1); the account is deactivated before the overview is read
+    /// again (read 2): the session ends and the refusal is not shown.
+    /// </summary>
+    [Fact]
+    public async Task R_17_a_Deactivated_registered_user_gets_the_forced_navigation_when_the_list_is_read_after_Resume()
+    {
+        var (user, _, yoga, _) = await TwoPausedGoalsAsync();
+        var cut = RenderTab("paused");
+        await using (var scope = Services.CreateAsyncScope())
+        {
+            var resumed = await scope.ServiceProvider.GetRequiredService<PauseService>().ResumeAsync(user, yoga, CancellationToken.None);
+            Assert.Equal(ResumeOutcome.Resumed, resumed.Outcome);
+        }
+
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateBeforeFind(user.AccountId!.Value, 2);
+
+        await ResumeOf(cut, YogaName)!.ClickAsync(new MouseEventArgs());
+
+        this.AssertSessionEnded();
+        Assert.Empty(cut.FindAll("p.ht-field__error[role=alert]"));
+    }
+
+    /// <summary>
+    /// The account is deactivated after a save or an excusal from the dialog (read 1), before the overview is read again
+    /// (read 2): the session ends and the page leaves the dialog as it was.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task R_17_a_Deactivated_registered_user_gets_the_forced_navigation_when_the_list_is_read_after_a_dialog(bool excuse)
+    {
+        var user = SignInUser();
+        await CreateAsync(user, "Yoga", MinutesOn(DayOfWeek.Monday), Mon16);
+        _clock.SetUtcNow(Tue17TenOClock);
+        var cut = Render<GoalsList>();
+        await RecordOf(cut, YogaName)!.ClickAsync(new MouseEventArgs());
+        if (excuse)
+        {
+            await cut.FindAll(".ht-dialog__foot .ht-btn")[^1].ClickAsync(new MouseEventArgs());
+        }
+        else
+        {
+            cut.Find(".ht-stepper input").Change("12");
+        }
+
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateBeforeFind(user.AccountId!.Value, 2);
+
+        await cut.Find(".ht-dialog__foot .ht-btn--primary").ClickAsync(new MouseEventArgs());
+
+        this.AssertSessionEnded();
+        Assert.Single(cut.FindAll("[role=dialog]"));
     }
 }

@@ -198,10 +198,15 @@ internal sealed class CommunityStore : ICommunityStore
             .ToList();
     }
 
-    /// <summary>The accounts that take part and have the registered-user role; with <paramref name="owner"/>, only that one.</summary>
+    /// <summary>
+    /// The accounts that take part, have the registered-user role and are not deactivated (slice 11 research R-06: a
+    /// deactivated account's participation is suspended, its consent and name kept); with <paramref name="owner"/>, only
+    /// that one.
+    /// </summary>
     private IQueryable<HtUser> Participants(Guid? owner)
     {
-        var users = _db.Users.AsNoTracking().Where(u => u.TakesPartInCommunity && u.Role == Role.RegisteredUser);
+        var users = _db.Users.AsNoTracking()
+            .Where(u => u.TakesPartInCommunity && u.Role == Role.RegisteredUser && u.DeactivatedAt == null);
         return owner is { } id ? users.Where(u => u.Id == id) : users;
     }
 

@@ -2,8 +2,10 @@
 @using HT.Domain.Accounts
 @using HT.Domain.Goals
 @using HT.Domain.Habits
+@using HT.Ui.Account
 @using HT.Ui.Habits
 @inject UseCaseScope UseCases
+@inject NavigationManager Navigation
 @* design/pages/PageNewGoal, "Habit chooser" (HP-001, HP-012): a Dialog "Choose a habit" with a SearchField, then
    the Published catalog habits and the user's custom habits, each list in name order and shown only when it has a
    match. The catalog list comes from browsing with the search text; the custom list matches names with the same
@@ -96,6 +98,12 @@
             _loaded = false;
             var custom = await UseCases.RunAsync<CustomHabitService, CustomHabitListResult>(
                 (service, token) => service.ListAsync(ActingUser, token), CancellationToken.None);
+            if (custom.Outcome == CustomHabitListOutcome.Deactivated)
+            {
+                await DeactivatedSession.EndAsync(Navigation);
+                return;
+            }
+
             _custom = custom.Habits;
             await LoadCatalogAsync();
             _loaded = true;

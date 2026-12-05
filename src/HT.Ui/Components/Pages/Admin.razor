@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @rendermode InteractiveServer
 @implements IDisposable
+@using HT.Application.Feedback
 @using HT.Application.Habits
 @using HT.Application.Suggestions
 @using HT.Domain.Accounts
@@ -15,7 +16,8 @@
 @inject NavigationManager Navigation
 @* design/pages/PageAdmin, slice 4 state (US3-AS20, HP-009, HP-010, HP-008): no "Updated" column. Slice 10 state
    (HP-004): the heading alone, then under the neutral privacy Notice the AdminTabs with "Catalog" current, its count
-   the list call's Total and the Suggestions count from one ListQueueAsync call at the first load; "+ New catalog
+   the list call's Total and the Suggestions count from one ListQueueAsync call at the first load (slice 11, T068: and
+   the Feedback count from one CountOpenAsync call); "+ New catalog
    habit" ends the search row of the Catalog tab. Publish and Unpublish act from the row and the row shows the new state at once. Unpublish of a
    habit that goals use gets "confirmation needed" from the use case and opens a Dialog with the use case's text (the
    number of goals only, ADR 0012); its "Unpublish" confirms, and Cancel, × and Esc change nothing and give the focus
@@ -31,7 +33,7 @@
         </div>
         <div class="ht-stack">
             <Notice Neutral="true"><b>Privacy:</b> admins manage public content and accounts. Private goals, records, notes and personal reports are not available here.</Notice>
-            <AdminTabs Current="AdminTabs.AdminSection.Catalog" CatalogCount="_total" SuggestionCount="_waiting" />
+            <AdminTabs Current="AdminTabs.AdminSection.Catalog" CatalogCount="_total" SuggestionCount="_waiting" FeedbackCount="_openCount" />
             <div>
                 <div class="ht-results-bar">
                     <SearchField Id="admin-search" Label="Search catalog" Value="@_search" ValueChanged="OnSearchChangedAsync" />
@@ -88,6 +90,9 @@
     // The Suggestions tab's count: the waiting habit suggestions, read once at the first load (HP-004).
     private int _waiting;
     private bool _waitingRead;
+
+    // The Feedback tab's Open count (slice 11, HP-002, T068), read with the Suggestions count at the first load.
+    private int _openCount;
     private string _search = string.Empty;
     private bool _loaded;
     private int _request;
@@ -135,6 +140,12 @@
         var search = _search;
         var result = await UseCases.RunAsync<CatalogAdministrationService, CatalogHabitListResult>(
             (service, token) => service.ListAsync(_actingUser, search, token), CancellationToken.None);
+        if (result.Outcome == CatalogHabitListOutcome.Deactivated)
+        {
+            await EndSessionAsync();
+            return;
+        }
+
         if (result.Outcome != CatalogHabitListOutcome.Found)
         {
             Navigation.NotFound();
@@ -145,13 +156,28 @@
         {
             var queue = await UseCases.RunAsync<SuggestionReviewService, SuggestionQueueResult>(
                 (service, token) => service.ListQueueAsync(_actingUser, token), CancellationToken.None);
+            if (queue.Outcome == SuggestionQueueOutcome.Deactivated)
+            {
+                await EndSessionAsync();
+                return;
+            }
+
             if (queue.Outcome != SuggestionQueueOutcome.Found)
             {
                 Navigation.NotFound();
                 return;
             }
 
+            var open = await UseCases.RunAsync<FeedbackReviewService, FeedbackCountResult>(
+                (service, token) => service.CountOpenAsync(_actingUser, token), CancellationToken.None);
+            if (open.Outcome == FeedbackCountOutcome.Deactivated)
+            {
+                await EndSessionAsync();
+                return;
+            }
+
             _waiting = queue.Count;
+            _openCount = open.Count;
             _waitingRead = true;
         }
 
@@ -165,10 +191,26 @@
         _loaded = true;
     }
 
+    // Set when a read found the acting account deactivated and the session ended (research R-17).
+    private bool _sessionEnded;
+
+    /// <summary>Ends the session of a deactivated acting account (research R-17) and marks it ended.</summary>
+    private async Task EndSessionAsync()
+    {
+        _sessionEnded = true;
+        await DeactivatedSession.EndAsync(Navigation);
+    }
+
     private async Task PublishAsync(HabitId id)
     {
-        await UseCases.RunAsync<CatalogAdministrationService, CatalogHabitPublishResult>(
+        var result = await UseCases.RunAsync<CatalogAdministrationService, CatalogHabitPublishResult>(
             (service, token) => service.PublishAsync(_actingUser, id, token), CancellationToken.None);
+        if (result.Outcome == CatalogHabitPublishOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         await LoadAsync();
     }
 
@@ -176,6 +218,12 @@
     private async Task UnpublishAsync(CatalogHabitListItem habit)
     {
         var result = await UnpublishAsync(habit.Id, confirmed: false);
+        if (result.Outcome == CatalogHabitUnpublishOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (result.Outcome == CatalogHabitUnpublishOutcome.ConfirmationNeeded)
         {
             _focusAfterDialog = habit.Id;
@@ -193,8 +241,14 @@
             return;
         }
 
-        await UnpublishAsync(confirmation.Id, confirmed: true);
+        var result = await UnpublishAsync(confirmation.Id, confirmed: true);
         _confirmation = null;
+        if (result.Outcome == CatalogHabitUnpublishOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         await LoadAsync();
     }
 
@@ -226,6 +280,11 @@
         }
 
         await LoadAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         var query = string.IsNullOrWhiteSpace(_search) ? null : _search;
         _appliedQuery = query ?? string.Empty;
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("q", query), replace: true);

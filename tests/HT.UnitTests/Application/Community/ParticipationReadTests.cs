@@ -108,6 +108,20 @@ public sealed class ParticipationReadTests
     }
 
     [Fact]
+    public async Task FR_031_a_deactivated_account_is_refused_with_no_store_call()
+    {
+        var user = _world.AddParticipant("s11-read-deactivated@example.com", "Anna K.");
+        _world.Accounts.Deactivate(user.AccountId!.Value, new DateTimeOffset(2026, 11, 29, 9, 0, 0, TimeSpan.Zero), "Spam display name x7");
+
+        var result = await ReadAsync(user);
+
+        Assert.Equal(ParticipationReadOutcome.Deactivated, result.Outcome);
+        Assert.Equal("This account is deactivated.", result.Message);
+        Assert.Null(result.Participation);
+        AssertNoStoreCall();
+    }
+
+    [Fact]
     public async Task An_account_that_is_not_stored_is_refused_with_no_store_call()
     {
         var result = await ReadAsync(ActingUser.ForAccount(new AccountId(Guid.NewGuid()), Role.RegisteredUser));

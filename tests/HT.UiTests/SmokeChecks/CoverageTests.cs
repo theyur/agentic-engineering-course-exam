@@ -11,7 +11,7 @@ namespace HT.UiTests.SmokeChecks;
 /// every method of the demo data ports <see cref="IDemoDataStore"/>, <see cref="IDemoHistoryStore"/>,
 /// <see cref="IDemoReportStore"/> (slice 6 research R-11), <see cref="IDemoPauseStore"/> (slice 7 HP-011) and
 /// <see cref="IDemoGoalChangeStore"/> (slice 8 HP-012), <see cref="IDemoCommunityStore"/> (slice 9 HP-012) and
-/// <see cref="IDemoSuggestionStore"/> (slice 10 HP-009) has an entry in
+/// <see cref="IDemoSuggestionStore"/> (slice 10 HP-009) and <see cref="IDemoAdministrationStore"/> (slice 11 HP-008) has an entry in
 /// <see cref="SmokeCheckCoverage.Entries"/> with its port, and every entry still matches a parameter of its port. A slice
 /// that adds demo data changes a port, so this test fails until it extends the smoke check.
 /// </summary>
@@ -22,7 +22,7 @@ public sealed class CoverageTests
     /// <summary>The demo data ports: every demo write goes through one of them.</summary>
     private static readonly IReadOnlyList<Type> Ports =
         [typeof(IDemoDataStore), typeof(IDemoHistoryStore), typeof(IDemoReportStore), typeof(IDemoPauseStore), typeof(IDemoGoalChangeStore),
-            typeof(IDemoCommunityStore), typeof(IDemoSuggestionStore)];
+            typeof(IDemoCommunityStore), typeof(IDemoSuggestionStore), typeof(IDemoAdministrationStore)];
 
     public static TheoryData<string, string, string> PortParameters()
     {
@@ -100,7 +100,7 @@ public sealed class CoverageTests
         Assert.Equal(expected, SmokeCheckCoverage.Entries.Where(e => e.Port == typeof(IDemoHistoryStore)));
         Assert.Equal(10, SmokeCheckCoverage.Entries.Count(e =>
             e.Port != typeof(IDemoReportStore) && e.Port != typeof(IDemoPauseStore) && e.Port != typeof(IDemoGoalChangeStore)
-            && e.Port != typeof(IDemoCommunityStore) && e.Port != typeof(IDemoSuggestionStore)));
+            && e.Port != typeof(IDemoCommunityStore) && e.Port != typeof(IDemoSuggestionStore) && e.Port != typeof(IDemoAdministrationStore)));
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class CoverageTests
         Assert.Equal(expected, SmokeCheckCoverage.Entries.Where(e => e.Port == typeof(IDemoReportStore)));
         Assert.Equal(14, SmokeCheckCoverage.Entries.Count(e =>
             e.Port != typeof(IDemoPauseStore) && e.Port != typeof(IDemoGoalChangeStore) && e.Port != typeof(IDemoCommunityStore)
-            && e.Port != typeof(IDemoSuggestionStore)));
+            && e.Port != typeof(IDemoSuggestionStore) && e.Port != typeof(IDemoAdministrationStore)));
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class CoverageTests
 
         Assert.Equal(expected, SmokeCheckCoverage.Entries.Where(e => e.Port == typeof(IDemoPauseStore)));
         Assert.Equal(18, SmokeCheckCoverage.Entries.Count(e =>
-            e.Port != typeof(IDemoGoalChangeStore) && e.Port != typeof(IDemoCommunityStore) && e.Port != typeof(IDemoSuggestionStore)));
+            e.Port != typeof(IDemoGoalChangeStore) && e.Port != typeof(IDemoCommunityStore) && e.Port != typeof(IDemoSuggestionStore) && e.Port != typeof(IDemoAdministrationStore)));
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public sealed class CoverageTests
         ];
 
         Assert.Equal(expected, SmokeCheckCoverage.Entries.Where(e => e.Port == typeof(IDemoGoalChangeStore)));
-        Assert.Equal(22, SmokeCheckCoverage.Entries.Count(e => e.Port != typeof(IDemoCommunityStore) && e.Port != typeof(IDemoSuggestionStore)));
+        Assert.Equal(22, SmokeCheckCoverage.Entries.Count(e => e.Port != typeof(IDemoCommunityStore) && e.Port != typeof(IDemoSuggestionStore) && e.Port != typeof(IDemoAdministrationStore)));
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public sealed class CoverageTests
         ];
 
         Assert.Equal(expected, SmokeCheckCoverage.Entries.Where(e => e.Port == typeof(IDemoCommunityStore)));
-        Assert.Equal(27, SmokeCheckCoverage.Entries.Count(e => e.Port != typeof(IDemoSuggestionStore)));
+        Assert.Equal(27, SmokeCheckCoverage.Entries.Count(e => e.Port != typeof(IDemoSuggestionStore) && e.Port != typeof(IDemoAdministrationStore)));
     }
 
     [Fact]
@@ -199,7 +199,31 @@ public sealed class CoverageTests
         ];
 
         Assert.Equal(expected, SmokeCheckCoverage.Entries.Where(e => e.Port == typeof(IDemoSuggestionStore)));
-        Assert.Equal(31, SmokeCheckCoverage.Entries.Count);
+        Assert.Equal(31, SmokeCheckCoverage.Entries.Count(e => e.Port != typeof(IDemoAdministrationStore)));
+    }
+
+    [Fact]
+    public void Slice_11_adds_the_demo_administration_port_with_check_12()
+    {
+        // Slice 11 contracts/host.md "Smoke check 12" (HP-008): the 5 data parameters of CreateDemoAdministrationAccountAsync,
+        // 36 entries in all. The password is covered by part 1: the deactivated result needs the correct password.
+        const string method = nameof(IDemoAdministrationStore.CreateDemoAdministrationAccountAsync);
+        CoverageEntry[] expected =
+        [
+            new(typeof(IDemoAdministrationStore), method, "email", typeof(Email),
+                "12 demo administration: part 1, the refused sign-in; part 2, the feedback senders; part 3, the listed accounts"),
+            new(typeof(IDemoAdministrationStore), method, "password", typeof(string),
+                "12 demo administration: part 1, the deactivated result, which needs the correct password"),
+            new(typeof(IDemoAdministrationStore), method, "profile", typeof(DemoAccountProfile),
+                "12 demo administration: part 3, listed as registered users, Not taking part, with one Joined month"),
+            new(typeof(IDemoAdministrationStore), method, "deactivation", typeof(DemoDeactivation),
+                "12 demo administration: part 1, the deactivated Notice at sign-in, and part 3, Deactivated with its reason"),
+            new(typeof(IDemoAdministrationStore), method, "feedback", typeof(IReadOnlyList<DemoFeedback>),
+                "12 demo administration: part 2, the four items with their topics, senders, states and dates, and the Resolved item's note"),
+        ];
+
+        Assert.Equal(expected, SmokeCheckCoverage.Entries.Where(e => e.Port == typeof(IDemoAdministrationStore)));
+        Assert.Equal(36, SmokeCheckCoverage.Entries.Count);
     }
 
     /// <summary>Every parameter of every method of each demo data port, except the <see cref="CancellationToken"/>.</summary>

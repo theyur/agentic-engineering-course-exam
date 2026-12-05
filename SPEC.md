@@ -34,7 +34,7 @@ Community comparison is an optional, secondary motivation—not the measure of p
 ## 3. Audience and access
 
 - **Anonymous visitor:** browse the public habit catalog and publicly available community comparison views.
-- **Registered user:** all anonymous capabilities, plus manage personal goals, record activity, see personal reports, create private custom habits, suggest catalog additions, and opt into community participation.
+- **Registered user:** all anonymous capabilities, plus manage personal goals, record activity, see personal reports, create private custom habits, suggest catalog additions, send feedback to the administrators, and opt into community participation.
 - **Administrator:** maintain the public catalog, review suggestions and feedback, and deactivate/reactivate accounts; **no access to private goals, activity logs, journals, or individual personal reports**.
 
 ## 4. Habit catalog

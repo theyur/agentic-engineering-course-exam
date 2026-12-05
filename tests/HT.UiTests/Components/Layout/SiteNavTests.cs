@@ -1,8 +1,13 @@
 using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
+using HT.Application.Feedback;
+using HT.Domain.Feedback;
+using HT.Ui.Components.Feedback;
 using HT.Ui.Components.Layout;
 using HT.Ui.Components.Shared;
+using HT.UiTests.Components.Pages;
+using HT.UnitTests.Fakes;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
@@ -11,26 +16,29 @@ using Microsoft.Extensions.DependencyInjection;
 namespace HT.UiTests.Components.Layout;
 
 /// <summary>
-/// Slice 1 US5-AS1 to AS5, HP-010, HP-014, amended by slice 2 HP-011 (US5-AS1) and slice 4 HP-009 (US8-AS1, US8-AS2):
-/// the items of each audience and the behaviour of both menus.
+/// Slice 1 US5-AS1 to AS5, HP-010, HP-014, amended by slice 2 HP-011 (US5-AS1), slice 4 HP-009 (US8-AS1, US8-AS2) and
+/// slice 11 HP-001 (the mobile menu's "Send feedback" for registered users only, research R-13): the items of each
+/// audience and the behaviour of both menus.
 /// </summary>
 public sealed class SiteNavTests : BunitContext
 {
     private const string Email = "ana@example.com";
 
-    // Links of later slices (ADR 0008); none of them may appear yet ("Catalog" and "Admin" came with slice 2, "Goals"
-    // and "New goal" with slice 4, "Community" with slice 9).
-    private static readonly string[] LaterLinks = ["Send feedback"];
+    // Slice 11 (HP-001, D-1): "Send feedback" is in the registered user's mobile menu only; never in the bar, the
+    // account menu, or the menus of a visitor or an administrator.
+    private static readonly string[] FeedbackLinks = [FeedbackTexts.SendFeedback];
 
     // The slice 4 links, for registered users only (HP-009, FR-021).
     private static readonly string[] GoalLinks = ["Goals", "New goal"];
 
     private readonly BunitAuthorizationContext _authorization;
+    private readonly FakeFeedbackStore _feedback;
 
     public SiteNavTests()
     {
         _authorization = AddAuthorization();
         Services.AddSingleton<AntiforgeryStateProvider>(new FixedAntiforgery());
+        _feedback = this.AddFeedback();
     }
 
     [Fact]
@@ -48,7 +56,7 @@ public sealed class SiteNavTests : BunitContext
         Assert.Equal(["/catalog", "/community"], cut.FindAll(".ht-nav__links a").Select(a => a.GetAttribute("href")));
         Assert.Equal("Main", cut.Find("nav.ht-nav__links").GetAttribute("aria-label"));
         Assert.Empty(cut.FindAll(".ht-avatar"));
-        AssertAbsent(cut, [.. LaterLinks, .. GoalLinks, "Admin", "Today", "Profile", "Sign out"]);
+        AssertAbsent(cut, [.. FeedbackLinks, .. GoalLinks, "Admin", "Today", "Profile", "Sign out"]);
     }
 
     [Theory]
@@ -68,7 +76,7 @@ public sealed class SiteNavTests : BunitContext
 
         Assert.Equal(["Profile", "Sign out"], Texts(cut.FindAll(".ht-popover a, .ht-popover button")));
         Assert.Equal("/profile", cut.Find(".ht-popover a").GetAttribute("href"));
-        AssertAbsent(cut, [.. LaterLinks, "Sign in", "Register"]);
+        AssertAbsent(cut, [.. FeedbackLinks, "Sign in", "Register"]);
     }
 
     [Fact]
@@ -98,7 +106,7 @@ public sealed class SiteNavTests : BunitContext
 
         var menu = cut.Find("#" + SiteNav.MobileMenuId);
         Assert.Equal(
-            ["Today", "Goals", "Catalog", "Community", "hr", "New goal", "Profile", "Sign out"],
+            ["Today", "Goals", "Catalog", "Community", "hr", "New goal", "Profile", "Send feedback", "Sign out"],
             menu.Children.Select(c => c.TagName == "HR" ? "hr" : c.TextContent.Trim()));
         Assert.Single(menu.QuerySelectorAll("a[href='/goals'] svg.ht-icon"));
         var newGoal = Assert.Single(menu.QuerySelectorAll("a[href='/goals/new']"));
@@ -177,9 +185,11 @@ public sealed class SiteNavTests : BunitContext
     }
 
     [Theory]
-    [InlineData("RegisteredUser", new[] { "Today", "Goals", "Catalog", "Community", "New goal", "Profile", "Sign out" })]
-    [InlineData("Administrator", new[] { "Today", "Catalog", "Community", "Admin", "Profile", "Sign out" })]
-    public void US5_AS4_the_narrow_menu_of_a_signed_in_user_lists_the_same_items_as_the_wide_navigation(string role, string[] items)
+    [InlineData("RegisteredUser", new[] { "Today", "Goals", "Catalog", "Community", "New goal", "Profile", "Sign out" },
+        new[] { "Today", "Goals", "Catalog", "Community", "New goal", "Profile", "Send feedback", "Sign out" })]
+    [InlineData("Administrator", new[] { "Today", "Catalog", "Community", "Admin", "Profile", "Sign out" },
+        new[] { "Today", "Catalog", "Community", "Admin", "Profile", "Sign out" })]
+    public void US5_AS4_the_narrow_menu_of_a_signed_in_user_lists_the_same_items_as_the_wide_navigation(string role, string[] items, string[] mobileItems)
     {
         SignIn(role);
         var cut = Render<SiteNav>();
@@ -189,13 +199,127 @@ public sealed class SiteNavTests : BunitContext
             .Concat(Texts(cut.FindAll(".ht-nav__end > a")).Select(t => t.TrimStart('+', ' ')))
             .Concat(Texts(cut.FindAll(".ht-popover a, .ht-popover button")))
             .ToList();
+        AssertAbsent(cut, [.. FeedbackLinks, "Sign in", "Register"]);
 
         cut.Find(MobileButton).Click();
 
         Assert.Equal(items, wide);
-        Assert.Equal(wide, Texts(cut.FindAll(MobileItems)));
-        AssertAbsent(cut, [.. LaterLinks, "Sign in", "Register"]);
+        // Slice 11 (HP-001): the mobile menu's one item more, "Send feedback", for a registered user only.
+        Assert.Equal(mobileItems, Texts(cut.FindAll(MobileItems)));
+        Assert.Equal(wide, Texts(cut.FindAll(MobileItems)).Where(item => item != FeedbackTexts.SendFeedback));
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Administrator")]
+    public void HP_001_a_visitor_or_an_administrator_has_no_Send_feedback_in_the_mobile_menu_and_no_dialog(string? role)
+    {
+        if (role is not null)
+        {
+            SignIn(role);
+        }
+
+        var cut = Render<SiteNav>();
+        cut.Find(MobileButton).Click();
+
+        AssertAbsent(cut, FeedbackLinks);
+        Assert.Empty(cut.FindComponents<FeedbackDialog>());
+    }
+
+    [Fact]
+    public void HP_001_Send_feedback_is_a_dialog_button_with_its_icon_after_Profile()
+    {
+        SignIn("RegisteredUser");
+        var cut = Render<SiteNav>();
+        cut.Find(MobileButton).Click();
+
+        var button = FeedbackButton(cut);
+
+        Assert.Equal("button", button.GetAttribute("type"));
+        Assert.Equal("dialog", button.GetAttribute("aria-haspopup"));
+        Assert.Single(button.QuerySelectorAll("svg.ht-icon"));
+        Assert.Equal("/profile", button.PreviousElementSibling?.GetAttribute("href"));
+    }
+
+    [Fact]
+    public void HP_001_choosing_Send_feedback_closes_the_menu_without_moving_focus_and_the_dialog_stays_open()
+    {
+        SignIn("RegisteredUser");
+        var cut = Render<SiteNav>();
+        cut.Find(MobileButton).Click();
+        var focusBefore = JSInterop.Invocations.Count(i => i.Identifier == "Blazor._internal.domWrapper.focus");
+
+        FeedbackButton(cut).Click();
+
+        Assert.Empty(cut.FindAll("#" + SiteNav.MobileMenuId));
+        Assert.Equal("false", cut.Find(MobileButton).GetAttribute("aria-expanded"));
+        var dialog = cut.Find(".ht-dialog");
+        Assert.Equal(FeedbackTexts.SendFeedback, dialog.QuerySelector("h2")?.TextContent);
+        // The only focus call is the dialog's own move to Topic, never the menu button's.
+        var focusCalls = JSInterop.Invocations.Where(i => i.Identifier == "Blazor._internal.domWrapper.focus").Skip(focusBefore).ToList();
+        Assert.Single(focusCalls);
+    }
+
+    [Fact]
+    public void HP_001_Esc_closes_only_the_dialog_and_focus_returns_to_the_mobile_menu_button()
+    {
+        SignIn("RegisteredUser");
+        var cut = Render<SiteNav>();
+        // bUnit writes the element reference into the markup of the first render only.
+        var buttonReference = cut.Find(MobileButton).GetAttribute("blazor:elementReference");
+        Assert.False(string.IsNullOrEmpty(buttonReference));
+        cut.Find(MobileButton).Click();
+        FeedbackButton(cut).Click();
+        var focusBefore = JSInterop.Invocations.Count(i => i.Identifier == "Blazor._internal.domWrapper.focus");
+
+        cut.Find(".ht-dialog").KeyDown(new KeyboardEventArgs { Key = "Escape" });
+
+        Assert.Empty(cut.FindAll(".ht-dialog"));
+        Assert.Empty(cut.FindAll("#" + SiteNav.MobileMenuId));
+        var focusCalls = JSInterop.Invocations.Where(i => i.Identifier == "Blazor._internal.domWrapper.focus").Skip(focusBefore).ToList();
+        Assert.Single(focusCalls);
+        Assert.Equal(buttonReference, ElementReferenceIdOf(focusCalls[0]));
+    }
+
+    [Fact]
+    public void HP_001_the_dialog_stops_Esc_so_SiteNavs_own_Esc_handler_does_not_run()
+    {
+        SignIn("RegisteredUser");
+        var cut = Render<SiteNav>();
+        cut.Find(MobileButton).Click();
+        FeedbackButton(cut).Click();
+        // The menu opened again behind the dialog: SiteNav's Esc handler would close it if the key reached it.
+        cut.Find(MobileButton).Click();
+        Assert.Single(cut.FindAll("#" + SiteNav.MobileMenuId));
+
+        cut.Find(".ht-dialog").KeyDown(new KeyboardEventArgs { Key = "Escape" });
+
+        Assert.Empty(cut.FindAll(".ht-dialog"));
+        Assert.Single(cut.FindAll("#" + SiteNav.MobileMenuId));
+    }
+
+    [Fact]
+    public void HP_001_the_dialog_from_the_mobile_menu_sends_with_the_signed_in_user()
+    {
+        _authorization.SignIn("RegisteredUser");
+        var cut = Render<SiteNav>();
+        cut.Find(MobileButton).Click();
+        FeedbackButton(cut).Click();
+
+        cut.Find("select").Change(nameof(FeedbackTopic.IdeaForTheApp));
+        cut.Find("textarea").Input("Could the week start on Sunday?");
+        cut.FindAll(".ht-dialog__foot button")[0].Click();
+
+        Assert.Equal(FeedbackTexts.Sent, cut.Find(".ht-notice[role=status]").TextContent.Trim());
+        var added = Assert.Single(_feedback.Added);
+        Assert.Equal((FeedbackTopic.IdeaForTheApp, "Could the week start on Sunday?"), (added.Topic, added.Message));
+    }
+
+    private static IElement FeedbackButton(IRenderedComponent<SiteNav> cut) =>
+        Assert.Single(cut.FindAll($"#{SiteNav.MobileMenuId} button"), b => b.TextContent.Trim() == FeedbackTexts.SendFeedback);
+
+    private static string? ElementReferenceIdOf(JSRuntimeInvocation invocation) =>
+        invocation.Arguments is [ElementReference reference, ..] ? reference.Id : null;
 
     [Theory]
     [InlineData("RegisteredUser")]

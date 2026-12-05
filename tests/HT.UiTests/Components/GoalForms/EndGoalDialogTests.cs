@@ -1,5 +1,6 @@
 using AngleSharp.Dom;
 using Bunit;
+using HT.Application.Accounts;
 using HT.Application.Goals;
 using HT.Domain.Accounts;
 using HT.Domain.Goals;
@@ -246,5 +247,18 @@ public sealed class EndGoalDialogTests : BunitContext
         Assert.All(Radios(cut), radio => Assert.False(radio.HasAttribute("checked")));
         Assert.True(string.IsNullOrEmpty(Note(cut).GetAttribute("value")));
         Assert.Empty(cut.FindAll(".ht-field__error"));
+    }
+
+    [Fact]
+    public async Task R_17_a_Deactivated_acting_user_gets_the_forced_navigation_and_the_goal_is_not_ended()
+    {
+        var (cut, goal) = await OpenAsync();
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateStored(_user.AccountId!.Value);
+
+        await EndAsync(cut);
+
+        this.AssertSessionEnded();
+        Assert.False(IsEnded(goal));
+        Assert.Equal(0, _saved);
     }
 }

@@ -55,4 +55,17 @@ public sealed class HtUser : IdentityUser<Guid>
     /// null exactly when <see cref="PublicDisplayName"/> is null. Written at insert and by the community store only.
     /// </summary>
     public string? PublicDisplayNameKey { get; set; }
+
+    /// <summary>
+    /// Slice 11 (FR-023, research R-01, R-02): when an administrator deactivated the account; null while Active. Set and
+    /// cleared only by the account administration store's conditional statements and demo administration loading's
+    /// insert, never by Identity's full-row update. Set exactly when <see cref="DeactivationReason"/> is set.
+    /// </summary>
+    public DateTimeOffset? DeactivatedAt { get; set; }
+
+    /// <summary>
+    /// Slice 11 (FR-023, research R-01): the trimmed reason of the deactivation, 1 to 500 characters; null while Active.
+    /// Same writers as <see cref="DeactivatedAt"/>.
+    /// </summary>
+    public string? DeactivationReason { get; set; }
 }

@@ -1,6 +1,8 @@
 using ArchUnitNET.xUnit;
 using HT.Application.Accounts;
+using HT.Application.Administration;
 using HT.Application.Community;
+using HT.Application.Feedback;
 using HT.Application.Goals;
 using HT.Application.Habits;
 using HT.Application.Operator;
@@ -148,6 +150,15 @@ public sealed class UiDependencyTests
     }
 
     [Fact]
+    public void NoUiTypeMayDependOnTheDemoAdministrationStorePort()
+    {
+        Types().That().ResideInAssembly(ArchitectureModel.Ui)
+            .Should().NotDependOnAny(Types(true).That().Are(typeof(IDemoAdministrationStore)))
+            .Because("the port writes demo feedback and a deactivation without an acting user; the host reaches it only through DemoAdministrationService (ADR 0010, ADR 0013, ADR 0035, specs/012 research R-12)")
+            .Check(ArchitectureModel.Architecture);
+    }
+
+    [Fact]
     public void NoUiTypeMayDependOnTheCommunityStorePort()
     {
         Types().That().ResideInAssembly(ArchitectureModel.Ui)
@@ -166,12 +177,57 @@ public sealed class UiDependencyTests
     }
 
     [Fact]
+    public void NoUiTypeMayDependOnTheAccountAdministrationStorePort()
+    {
+        Types().That().ResideInAssembly(ArchitectureModel.Ui)
+            .Should().NotDependOnAny(Types(true).That().Are(typeof(IAccountAdministrationStore)))
+            .Because("the port lists, deactivates and reactivates every registered user without an acting user, ADR 0033's named exception; the host reaches account administration only through AccountAdministrationService, which checks the acting administrator first (ADR 0010, ADR 0033, specs/012 research R-10)")
+            .Check(ArchitectureModel.Architecture);
+    }
+
+    [Fact]
+    public void NoUiTypeMayDependOnTheFeedbackStorePort()
+    {
+        Types().That().ResideInAssembly(ArchitectureModel.Ui)
+            .Should().NotDependOnAny(Types(true).That().Are(typeof(IFeedbackStore)))
+            .Because("the port's review members read and change the feedback of every sender without an acting user, ADR 0033's named exception; the host reaches feedback only through FeedbackService and FeedbackReviewService, which check the acting user first (ADR 0010, ADR 0033, specs/012 research R-07)")
+            .Check(ArchitectureModel.Architecture);
+    }
+
+    [Fact]
     public void OnlyTheHostsOperatorTypesMayDependOnTheOperatorServices()
     {
         Types().That().ResideInAssembly(ArchitectureModel.Ui)
             .And().DoNotResideInNamespaceMatching(@"^HT\.Ui\.Operator(\..*)?$")
-            .Should().NotDependOnAny(Types(true).That().Are(typeof(OperatorService), typeof(DemoDataService), typeof(DemoHistoryService), typeof(DemoReportService), typeof(DemoPauseService), typeof(DemoGoalChangeService), typeof(DemoCommunityService), typeof(DemoSuggestionService)))
-            .Because("no page offers administrator creation, demo loading, demo history loading, demo report loading, demo pause loading, demo goal-change loading, demo community loading or demo suggestion loading; only the startup tasks run them (FR-014, FR-016, research R-13, slice 5 research R-13, slice 6 research R-14, slice 7 research R-08, slice 8 research R-09, slice 9 research R-07, slice 10 research R-09)")
+            .Should().NotDependOnAny(Types(true).That().Are(typeof(OperatorService), typeof(DemoDataService), typeof(DemoHistoryService), typeof(DemoReportService), typeof(DemoPauseService), typeof(DemoGoalChangeService), typeof(DemoCommunityService), typeof(DemoSuggestionService), typeof(DemoAdministrationService)))
+            .Because("no page offers administrator creation, demo loading, demo history loading, demo report loading, demo pause loading, demo goal-change loading, demo community loading, demo suggestion loading or demo administration loading; only the startup tasks run them (FR-014, FR-016, research R-13, slice 5 research R-13, slice 6 research R-14, slice 7 research R-08, slice 8 research R-09, slice 9 research R-07, slice 10 research R-09, slice 11 research R-12)")
             .Check(ArchitectureModel.Architecture);
+    }
+
+    [Fact]
+    public void NoUiTypeMayCallTheKeptConstructorsThatSkipTheDeactivatedCheck()
+    {
+        Types().That().ResideInAssembly(ArchitectureModel.Ui)
+            .Should().NotCallAny(KeptConstructors.All)
+            .Because("a service built with a kept constructor skips FR-031's deactivated check; the host gets the four services from AddHtApplication, which builds them with the constructors that take the account store (ADR 0034, plan Complexity Tracking)")
+            .Check(ArchitectureModel.Architecture);
+    }
+
+    [Fact]
+    public void TheKeptConstructorsAreTheFiveEarlierConstructorsOfTheFourServices()
+    {
+        var kept = KeptConstructors.All.GetObjects(ArchitectureModel.Architecture)
+            .Select(member => $"{member.DeclaringType.Name}({string.Join(", ", member.Parameters.Select(p => p.Name))})")
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Equal(
+        [
+            "CatalogAdministrationService(ICatalogHabitStore, IGoalStore)",
+            "CatalogService(ICatalogHabitStore, IGoalStore)",
+            "CatalogService(ICatalogHabitStore, IGoalStore, TimeProvider)",
+            "CustomHabitService(ICustomHabitStore, IGoalStore)",
+            "HabitSuggestionService(IHabitSuggestionStore, ICustomHabitStore, TimeProvider)",
+        ], kept);
     }
 }

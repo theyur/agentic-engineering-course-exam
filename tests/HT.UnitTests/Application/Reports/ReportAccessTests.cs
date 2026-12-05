@@ -1,4 +1,3 @@
-using HT.Application.Accounts;
 using HT.Application.Reports;
 using HT.Domain.Accounts;
 using HT.Domain.Goals;
@@ -126,6 +125,17 @@ public sealed class ReportAccessTests
         var calls = await EveryUseCaseAsync(ActingUser.ForAccount(new AccountId(Guid.NewGuid()), Role.RegisteredUser), a);
 
         AssertRefusedBeforeAnyLookup(calls, "NotSignedIn", NotSignedIn);
+    }
+
+    [Fact]
+    public async Task FR_031_a_deactivated_account_gets_This_account_is_deactivated_from_every_use_case_before_any_lookup()
+    {
+        var (a, _) = await TwoUsersGoalsAsync();
+        _world.Accounts.Deactivate(_world.User.AccountId!.Value, Thu12TenOClock, "Spam display name x7");
+
+        var calls = await EveryUseCaseAsync(_world.User, a);
+
+        AssertRefusedBeforeAnyLookup(calls, "Deactivated", "This account is deactivated.");
     }
 
     [Fact]

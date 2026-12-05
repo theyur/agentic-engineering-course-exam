@@ -130,6 +130,12 @@
         var actingUser = _actingUser;
         var custom = await UseCases.RunAsync<CustomHabitService, CustomHabitListResult>(
             (service, token) => service.ListAsync(actingUser, token), CancellationToken.None);
+        if (custom.Outcome == CustomHabitListOutcome.Deactivated)
+        {
+            await EndSessionAsync();
+            return;
+        }
+
         if (custom.Outcome != CustomHabitListOutcome.Found)
         {
             return;
@@ -138,6 +144,12 @@
         // Browsing as the acting user says whether this user gets goal information (HP-005, FR-032).
         var published = await UseCases.RunAsync<CatalogService, CatalogBrowseResult>(
             (service, token) => service.BrowseAsync(actingUser, new CatalogFilter(), false, token), CancellationToken.None);
+        if (published.Outcome == CatalogBrowseOutcome.Deactivated)
+        {
+            await EndSessionAsync();
+            return;
+        }
+
         _publicCount = published.Count;
         _customCount = custom.Habits.Count;
         _tracksGoals = published.TrackedCount is not null;
@@ -145,6 +157,11 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         // The page writes its own filters to the address, so they come back here: compare what the address means,
         // not the boxes, because both boxes and none checked are the same address (no intent).
         var search = Query ?? string.Empty;
@@ -183,6 +200,12 @@
                 (service, token) => service.BrowseAsync(actingUser, filter, onlyTracked, token), CancellationToken.None)
             : await UseCases.RunAsync<CatalogService, CatalogBrowseResult>(
                 (service, token) => service.BrowseAsync(filter, token), CancellationToken.None);
+        if (result.Outcome == CatalogBrowseOutcome.Deactivated)
+        {
+            await EndSessionAsync();
+            return;
+        }
+
         if (request != _request)
         {
             return;
@@ -191,6 +214,16 @@
         _habits = result.Habits;
         _trackedCount = result.TrackedCount;
         _loaded = true;
+    }
+
+    // Set when a read found the acting account deactivated and the session ended (research R-17).
+    private bool _sessionEnded;
+
+    /// <summary>Ends the session of a deactivated acting account (research R-17) and marks it ended.</summary>
+    private async Task EndSessionAsync()
+    {
+        _sessionEnded = true;
+        await DeactivatedSession.EndAsync(Navigation);
     }
 
     private static string? SearchKey(string? search) => string.IsNullOrWhiteSpace(search) ? null : search;
@@ -256,6 +289,11 @@
     private async Task ApplyAsync()
     {
         await LoadAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
         {
             ["q"] = string.IsNullOrWhiteSpace(_search) ? null : _search,

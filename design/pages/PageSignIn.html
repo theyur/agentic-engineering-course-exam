@@ -15,7 +15,19 @@
     <button class="ht-btn ht-btn--primary ht-btn--block">Sign in</button>
   </form>
   <p class="ht-auth__alt">New here? <a href="#">Create an account</a></p>
-</main><footer class="ht-footer"><div class="ht-footer__inner"><span>Habit Tracker · Agentic Engineering course project</span><span class="ht-spacer"></span><a href="#">Privacy</a><a href="#">Send feedback</a></div></footer>
+</main><footer class="ht-footer"><div class="ht-footer__inner"><span>Habit Tracker · Agentic Engineering course project</span><span class="ht-spacer"></span><a href="#">Privacy</a></div></footer>
+<!-- Slice 11 state (HP-007, FR-030, D-4): the correct password of a deactivated account, outside a sign-in block. The Notice "This account is deactivated. Contact the administrators." at the top of the form card (role="alert"); no error under the password field; the entered email is kept, the password is not; no session is issued. A wrong password keeps "Email or password is not correct." under the password field. -->
+<div class="ht-auth" aria-label="Slice 11 state">
+  <div class="ht-eyebrow" style="padding-top:28px">Slice 11 state · a deactivated account with its correct password</div>
+  <h1>Sign in</h1><p class="ht-muted" style="margin:0 0 20px">Welcome back. Your goals are waiting.</p>
+  <form class="ht-card ht-stack">
+    <div class="ht-notice ht-notice--neutral" role="alert"><span>This account is deactivated. Contact the administrators.</span></div>
+    <label class="ht-field"><span class="ht-field__label">Email</span><input class="ht-input" type="email" value="demo19@example.com" autocomplete="email"></label>
+    <label class="ht-field"><span class="ht-field__label">Password</span><input class="ht-input" type="password" autocomplete="current-password"></label>
+    <label class="ht-check"><input type="checkbox"> Keep me signed in</label>
+    <button class="ht-btn ht-btn--primary ht-btn--block">Sign in</button>
+  </form>
+</div>
 </div>
 </body>
 </html>

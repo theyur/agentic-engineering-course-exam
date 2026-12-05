@@ -52,7 +52,7 @@
   <div class="ht-dialog__foot"><button type="button" class="ht-btn ht-btn--primary">Unpublish</button><button type="button" class="ht-btn ht-btn--secondary">Cancel</button></div>
 </div></div>
 </div>
-<!-- Slice 10 state (HP-004, plan "Spec discrepancies" 4, contracts/host.md "Admin Tabs"): the heading "Administration" alone, then the neutral privacy Notice, then the link Tabs (nav.ht-tabs, aria-label="Administration sections") "Catalog" (/admin, the count of every catalog habit) and "Suggestions" (/admin/suggestions, the count of waiting suggestions), "Catalog" current. "+ New catalog habit" moves onto the Catalog tab, at the right of the search row after "Showing N of M". The table, its Tags, its actions and the Unpublish Dialog are slice 4's. "Feedback" and "Accounts" stay in the full preview and come in slice 11. -->
+<!-- Slice 10 state (HP-004, plan "Spec discrepancies" 4, contracts/host.md "Admin Tabs"): the heading "Administration" alone, then the neutral privacy Notice, then the link Tabs (nav.ht-tabs, aria-label="Administration sections") "Catalog" (/admin, the count of every catalog habit) and "Suggestions" (/admin/suggestions, the count of waiting suggestions), "Catalog" current. "+ New catalog habit" moves onto the Catalog tab, at the right of the search row after "Showing N of M". The table, its Tags, its actions and the Unpublish Dialog are slice 4's. "Feedback" and "Accounts" stay in the full preview and are present from slice 11 (see "Slice 11 state" below). -->
 <header class="ht-nav"><div class="ht-nav__inner"><a class="ht-nav__brand" href="#">Habit Tracker</a><nav class="ht-nav__links" aria-label="Main"><a href="#">Today</a><a href="#">Catalog</a><a href="#">Community</a><a href="#" aria-current="page">Admin</a></nav><div class="ht-nav__end"><div class="ht-account ht-layer-top"><button type="button" class="ht-avatar ht-avatar-btn" aria-label="Account menu for admin@example.com" aria-haspopup="true" aria-expanded="false" aria-controls="account-menu">A</button></div></div></div></header>
 <div class="ht-container" aria-label="Slice 10 state">
 <div class="ht-eyebrow" style="padding-top:28px">Slice 10 state · Catalog tab (/admin), 3 suggestions waiting</div>
@@ -67,7 +67,16 @@
 <div class="ht-eyebrow" style="margin:24px 0 8px">Slice 10 state · the Tabs with no suggestion waiting</div>
 <nav class="ht-tabs" aria-label="Administration sections"><a class="ht-tab" href="/admin" aria-current="page">Catalog<span class="ht-count">22</span></a><a class="ht-tab" href="/admin/suggestions">Suggestions<span class="ht-count">0</span></a></nav>
 </div>
-<footer class="ht-footer"><div class="ht-footer__inner"><span>Habit Tracker · Agentic Engineering course project</span><span class="ht-spacer"></span><a href="#">Privacy</a><a href="#">Send feedback</a></div></footer>
+<!-- Slice 11 state (HP-002, contracts/host.md "Admin Tabs"): the link Tabs (nav.ht-tabs, aria-label="Administration sections") gain "Feedback" (/admin/feedback, the count of Open feedback, "0" when none is open) and "Accounts" (/admin/accounts, no count), on /admin, /admin/suggestions, /admin/feedback and /admin/accounts, under the neutral privacy Notice. The current tab has aria-current="page". The footer has no "Send feedback" (administrators do not get it, D-1). The Catalog tab is otherwise slice 10's. -->
+<div class="ht-container" aria-label="Slice 11 state">
+<div class="ht-eyebrow" style="padding-top:28px">Slice 11 state · the Tabs on /admin, 3 suggestions waiting, 5 feedback items open</div>
+<nav class="ht-tabs" aria-label="Administration sections"><a class="ht-tab" href="/admin" aria-current="page">Catalog<span class="ht-count">22</span></a><a class="ht-tab" href="/admin/suggestions">Suggestions<span class="ht-count">3</span></a><a class="ht-tab" href="/admin/feedback">Feedback<span class="ht-count">5</span></a><a class="ht-tab" href="/admin/accounts">Accounts</a></nav>
+<div class="ht-eyebrow" style="margin:24px 0 8px">Slice 11 state · the Tabs on /admin/feedback, no feedback open</div>
+<nav class="ht-tabs" aria-label="Administration sections"><a class="ht-tab" href="/admin">Catalog<span class="ht-count">22</span></a><a class="ht-tab" href="/admin/suggestions">Suggestions<span class="ht-count">0</span></a><a class="ht-tab" href="/admin/feedback" aria-current="page">Feedback<span class="ht-count">0</span></a><a class="ht-tab" href="/admin/accounts">Accounts</a></nav>
+<div class="ht-eyebrow" style="margin:24px 0 8px">Slice 11 state · the Tabs on /admin/accounts</div>
+<nav class="ht-tabs" aria-label="Administration sections"><a class="ht-tab" href="/admin">Catalog<span class="ht-count">22</span></a><a class="ht-tab" href="/admin/suggestions">Suggestions<span class="ht-count">3</span></a><a class="ht-tab" href="/admin/feedback">Feedback<span class="ht-count">5</span></a><a class="ht-tab" href="/admin/accounts" aria-current="page">Accounts</a></nav>
+</div>
+<footer class="ht-footer"><div class="ht-footer__inner"><span>Habit Tracker · Agentic Engineering course project</span><span class="ht-spacer"></span><a href="#">Privacy</a></div></footer>
 </div>
 </body>
 </html>

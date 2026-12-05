@@ -1,7 +1,9 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using HT.Application.Accounts;
+using HT.Application.Administration;
 using HT.Application.Community;
+using HT.Application.Feedback;
 using HT.Application.Suggestions;
 
 namespace HT.SmokeCheck;
@@ -11,7 +13,8 @@ namespace HT.SmokeCheck;
 /// and handler names of a form, the first heading, the names on habit cards and goal items, the goal items' links, the
 /// text of a card, the stat labels, tile labels and status chips (slice 6), the goal items' meta texts (slice 7), the
 /// attempt lines and the text of a labelled table (slice 8), the Community page's bands and catalog habit performance and
-/// the Profile's band (slice 9), the custom habits' suggestion states and the suggestion queue (slice 10), and the linked
+/// the Profile's band (slice 9), the custom habits' suggestion states and the suggestion queue (slice 10), the feedback and
+/// account rows of the admin pages (slice 11), and the linked
 /// stylesheets and scripts.
 /// Every value is HTML-decoded. Names and texts are compared in memory and never printed.
 /// </summary>
@@ -325,6 +328,71 @@ public static partial class PageReader
         return rows;
     }
 
+    /// <summary>
+    /// The rows of the "Feedback" DataTable on <c>/admin/feedback</c>, in document order (smoke check 12, slice 11 HP-008):
+    /// for each <c>&lt;tr&gt;</c> with at least five <c>&lt;td&gt;</c> cells, the text of the Date, Topic, From, Message and
+    /// Status cells, and the decoded <c>href</c> of the Topic cell's <c>a.ht-row-link</c> (the row's selection anchor), or
+    /// null. The header row has no <c>&lt;td&gt;</c> and is left out; empty when the table is not on the page. Texts are
+    /// compared in memory and never printed.
+    /// </summary>
+    public static IReadOnlyList<FeedbackListRow> ReadFeedbackRows(string html)
+    {
+        ArgumentNullException.ThrowIfNull(html);
+        var rows = new List<FeedbackListRow>();
+        foreach (var cells in TableRows(html, FeedbackTexts.FeedbackTableLabel))
+        {
+            var link = RowLinkPattern().Match(cells[1]);
+            rows.Add(new FeedbackListRow(
+                CellText(cells[0]), CellText(cells[1]), CellText(cells[2]), CellText(cells[3]), CellText(cells[4]),
+                link.Success ? Attribute(link.Groups["attributes"].Value, "href") : null));
+        }
+
+        return rows;
+    }
+
+    /// <summary>
+    /// The rows of the "Registered accounts" DataTable on <c>/admin/accounts</c>, in document order (smoke check 12, slice
+    /// 11 HP-008): for each <c>&lt;tr&gt;</c> with at least five <c>&lt;td&gt;</c> cells, the text of the Account, Public
+    /// name, Joined and Community cells; the Status cell's Tag word (its first <c>ht-chip</c>); and the line under the Tag,
+    /// the text of the cell's <c>div.ht-muted</c> (the deactivation date and reason), or null. Empty when the table is not
+    /// on the page. Texts are compared in memory and never printed.
+    /// </summary>
+    public static IReadOnlyList<AccountListRow> ReadAccountRows(string html)
+    {
+        ArgumentNullException.ThrowIfNull(html);
+        var rows = new List<AccountListRow>();
+        foreach (var cells in TableRows(html, AdministrationTexts.AccountsTableLabel))
+        {
+            var tag = ChipTextPattern().Match(cells[4]);
+            var line = MutedTextPattern().Match(cells[4]);
+            rows.Add(new AccountListRow(
+                CellText(cells[0]), CellText(cells[1]), CellText(cells[2]), CellText(cells[3]),
+                tag.Success ? Text(tag.Groups["inner"].Value) : null,
+                line.Success ? CellText(line.Groups["inner"].Value) : null));
+        }
+
+        return rows;
+    }
+
+    /// <summary>The inner markup of the <c>&lt;td&gt;</c> cells of each row with at least five, of the labelled table.</summary>
+    private static IEnumerable<List<string>> TableRows(string html, string label)
+    {
+        var body = TableBody(html, label);
+        if (body is null)
+        {
+            yield break;
+        }
+
+        foreach (Match row in RowPattern().Matches(body))
+        {
+            var cells = CellPattern().Matches(row.Groups["inner"].Value).Select(cell => cell.Groups["inner"].Value).ToList();
+            if (cells.Count >= 5)
+            {
+                yield return cells;
+            }
+        }
+    }
+
     /// <summary>The text of the chip right after the last strong chip in the card's Tags, or null.</summary>
     private static string? SuggestionTagText(string card)
     {
@@ -606,7 +674,31 @@ public static partial class PageReader
 
     [GeneratedRegex("""<span\b[^>]*\bclass="(?:[^"]*\s)?ht-row__meta(?:\s[^"]*)?"[^>]*>(?<inner>.*?)</span\s*>""", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex RowMetaPattern();
+
+    [GeneratedRegex("""<a\b(?<attributes>[^>]*\bclass="(?:[^"]*\s)?ht-row-link(?:\s[^"]*)?"[^>]*)>""", RegexOptions.IgnoreCase)]
+    private static partial Regex RowLinkPattern();
+
+    [GeneratedRegex("""<div\b[^>]*\bclass="(?:[^"]*\s)?ht-muted(?:\s[^"]*)?"[^>]*>(?<inner>.*?)</div\s*>""", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex MutedTextPattern();
 }
+
+/// <summary>A row of the "Feedback" DataTable on <c>/admin/feedback</c> (smoke check 12, slice 11 HP-008).</summary>
+/// <param name="Date">The Date cell, such as "4 Dec".</param>
+/// <param name="Topic">The Topic cell, such as "Something does not work".</param>
+/// <param name="From">The From cell: the sender email.</param>
+/// <param name="Message">The Message cell: the whole message, which the page cuts only by CSS.</param>
+/// <param name="Status">The Status cell's Tag word, "Open" or "Resolved".</param>
+/// <param name="Href">The Topic link's decoded <c>href</c> as written on the page, or null when it has none.</param>
+public sealed record FeedbackListRow(string Date, string Topic, string From, string Message, string Status, string? Href);
+
+/// <summary>A row of the "Registered accounts" DataTable on <c>/admin/accounts</c> (smoke check 12, slice 11 HP-008).</summary>
+/// <param name="Email">The Account cell: the email.</param>
+/// <param name="PublicName">The Public name cell, or "—".</param>
+/// <param name="Joined">The Joined cell, such as "Nov 2026", or "—".</param>
+/// <param name="Community">The Community cell, such as "Not taking part", or "—".</param>
+/// <param name="Status">The Status cell's Tag word, "Active" or "Deactivated", or null when the cell has no Tag.</param>
+/// <param name="StatusLine">The line under the Tag, such as "4 Dec 2026 · {reason}", or null when there is none.</param>
+public sealed record AccountListRow(string Email, string PublicName, string Joined, string Community, string? Status, string? StatusLine);
 
 /// <summary>A custom-habit card of "My custom habits": its name, its suggestion Tag and its reason line (smoke check 11, slice 10 HP-009).</summary>
 /// <param name="Habit">The custom habit's visible name.</param>

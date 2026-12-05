@@ -147,6 +147,62 @@ public sealed class ChangePasswordTests
         Assert.Equal(PasswordChangeOutcome.CurrentPasswordWrong, result.Outcome);
     }
 
+    [Fact]
+    public async Task FR_031_a_deactivated_account_is_refused_before_the_current_password_is_checked()
+    {
+        var account = _store.Add("deactivated.change@example.com", "walking42");
+        _store.Deactivate(account.Id, new DateTimeOffset(2026, 11, 10, 9, 0, 0, TimeSpan.Zero), "Spam display name x7");
+
+        var result = await ChangeAsync(account, "walking42", "running42");
+
+        Assert.Equal(PasswordChangeOutcome.Deactivated, result.Outcome);
+        Assert.Equal("This account is deactivated.", result.Message);
+        Assert.Equal(0, _store.PasswordCheckCount);
+        Assert.Equal(0, _store.PasswordChangeCount);
+        Assert.Equal("walking42", _store.PasswordOf(account.Id));
+    }
+
+    [Fact]
+    public async Task FR_031_a_deactivated_account_with_a_wrong_password_and_a_broken_rule_still_gets_the_deactivated_refusal()
+    {
+        var account = _store.Add("deactivated.wrong@example.com", "walking42");
+        _store.Deactivate(account.Id, new DateTimeOffset(2026, 11, 10, 9, 0, 0, TimeSpan.Zero), "Spam display name x7");
+
+        var result = await ChangeAsync(account, "wrong4242", "short");
+
+        Assert.Equal(PasswordChangeOutcome.Deactivated, result.Outcome);
+        Assert.Equal(0, _store.PasswordCheckCount);
+    }
+
+    [Fact]
+    public async Task A_change_that_loses_to_a_deactivation_gives_the_deactivated_refusal()
+    {
+        // Slice 11 (research R-02): the store reports that the change did not apply, and the re-read account is
+        // deactivated.
+        var account = _store.Add("change-deact@example.com", "walking42");
+        _store.DeactivateOnNextPasswordChange(new DateTimeOffset(2026, 11, 11, 9, 0, 0, TimeSpan.Zero), "Spam display name x7");
+
+        var result = await ChangeAsync(account, "walking42", "running42");
+
+        Assert.Equal(PasswordChangeOutcome.Deactivated, result.Outcome);
+        Assert.Equal("This account is deactivated.", result.Message);
+        Assert.Equal("walking42", _store.PasswordOf(account.Id));
+    }
+
+    [Fact]
+    public async Task A_change_that_loses_on_an_active_account_gives_current_password_wrong()
+    {
+        // Slice 11 (research R-02): a false from the store with the re-read account still active stays as before.
+        var account = _store.Add("change-race@example.com", "walking42");
+        _store.ChangePasswordAfterNextCheck("swimming42");
+
+        var result = await ChangeAsync(account, "walking42", "running42");
+
+        Assert.Equal(PasswordChangeOutcome.CurrentPasswordWrong, result.Outcome);
+        Assert.Equal(AccountTexts.CurrentPasswordWrong, result.Message);
+        Assert.Equal("swimming42", _store.PasswordOf(account.Id));
+    }
+
     private Task<PasswordChangeResult> ChangeAsync(Account account, string current, string next) =>
         _service.ChangePasswordAsync(ActingUser.ForAccount(account.Id, account.Role), current, next, CancellationToken.None);
 

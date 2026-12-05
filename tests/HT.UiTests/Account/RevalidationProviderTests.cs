@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Security.Claims;
 using HT.Application.Accounts;
+using HT.Application.Administration;
 using HT.Domain.Accounts;
 using HT.Persistence.Identity;
 using HT.Ui.Account;
@@ -49,6 +50,33 @@ public sealed class RevalidationProviderTests(HostFixture host)
         await HostClient.DeleteUserAsync(host.ConnectionString, "revalidate.deleted@example.com");
 
         Assert.False(await IsCurrentAsync(principal));
+    }
+
+    [Fact]
+    public async Task HP_006_a_deactivated_account_is_not_current_even_with_a_current_stamp_and_is_again_after_reactivation()
+    {
+        var administrator = await host.CreateAccountAsync("revalidate.admin@example.com", Password, Role.Administrator);
+        var account = await host.CreateAccountAsync("revalidate.deactivated@example.com", Password);
+        var acting = ActingUser.ForAccount(administrator.Id, Role.Administrator);
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var deactivated = await scope.ServiceProvider.GetRequiredService<AccountAdministrationService>()
+                .DeactivateAsync(acting, account.Id, "Revalidation test reason", CancellationToken.None);
+            Assert.Equal(AccountDeactivateOutcome.AccountDeactivated, deactivated.Outcome);
+        }
+
+        // Built after the deactivation, so its stamp claim equals the renewed stored stamp.
+        var principal = await PrincipalOfAsync(account.Id);
+        Assert.False(await IsCurrentAsync(principal));
+
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var reactivated = await scope.ServiceProvider.GetRequiredService<AccountAdministrationService>()
+                .ReactivateAsync(acting, account.Id, CancellationToken.None);
+            Assert.Equal(AccountReactivateOutcome.Reactivated, reactivated.Outcome);
+        }
+
+        Assert.True(await IsCurrentAsync(principal));
     }
 
     [Fact]

@@ -4,11 +4,16 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @inject NavigationManager Navigation
 @using HT.Domain.Accounts
+@using HT.Application.Feedback
+@using HT.Ui.Components.Feedback
 @* design/components/TopNav and MobileNav, slice 4 (HP-009) and slice 9 (HP-001): "Catalog" and "Community" for every audience, "Admin" for
    administrators, and "Goals" and "+ New goal" for registered users only (FR-021); no links of later slices
    (ADR 0008). The only interactive component: it
    holds the state of the avatar menu and the narrow-screen menu. Each closes on Esc, on a click outside (the
-   click-away layer) and on choosing an item, and focus goes back to its button. Opening one closes the other. *@
+   click-away layer) and on choosing an item, and focus goes back to its button. Opening one closes the other.
+   Slice 11 (HP-001, research R-13): the registered user's mobile menu has "Send feedback", a button that closes the
+   menu without moving focus and opens the FeedbackDialog, rendered outside the menu so closing the menu keeps it; the
+   dialog stops Esc, and when it closes, focus returns to the menu button. *@
 <div @onkeydown="OnKeyDownAsync">
     <header class="ht-nav">
         <div class="ht-nav__inner">
@@ -92,9 +97,18 @@
                     <a href="/goals/new" @onclick="ChooseItemAsync"><HtIcon Name="plus" />New goal</a>
                 }
                 <a href="/profile" @onclick="ChooseItemAsync"><HtIcon Name="user" />Profile</a>
+                @if (_isRegisteredUser)
+                {
+                    <button type="button" aria-haspopup="dialog" @onclick="OpenFeedback"><HtIcon Name="message-square-text" />@FeedbackTexts.SendFeedback</button>
+                }
                 @SignOutForm
             }
         </nav>
+    }
+    @if (_isRegisteredUser)
+    {
+        <FeedbackDialog Open="_feedbackOpen" OnClose="() => _feedbackOpen = false" FocusOnClose="() => _mobileButton.FocusAsync()"
+                        ActingUser="_actingUser" />
     }
     @if (_open != Menu.None)
     {
@@ -121,6 +135,8 @@
     private string? _name;
     private bool _isAdministrator;
     private bool _isRegisteredUser;
+    private bool _feedbackOpen;
+    private ActingUser _actingUser = ActingUser.Anonymous;
     private ElementReference _accountButton;
     private ElementReference _mobileButton;
 
@@ -171,6 +187,7 @@
         _name = AccountClaims.NameOf(user);
         _isAdministrator = _email is not null && user!.IsInRole(nameof(Role.Administrator));
         _isRegisteredUser = _email is not null && user!.IsInRole(nameof(Role.RegisteredUser));
+        _actingUser = ActingUserAccessor.FromPrincipal(user);
 
         // The circuit's revalidation ended the session while the page stays open, for example after a password
         // change in another browser (HP-007). The page body is rendered statically, so reload it: the new request
@@ -194,6 +211,13 @@
     }
 
     private Task ChooseItemAsync() => CloseAsync();
+
+    /// <summary>"Send feedback": closes the menu without moving focus and opens the FeedbackDialog (research R-13).</summary>
+    private void OpenFeedback()
+    {
+        _open = Menu.None;
+        _feedbackOpen = true;
+    }
 
     private async Task CloseAsync()
     {

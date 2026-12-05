@@ -1,6 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
+using HT.Application.Accounts;
 using HT.Application.Goals;
 using HT.Application.Habits;
 using HT.Application.Records;
@@ -310,5 +311,51 @@ public sealed class AttemptDetailPageTests : BunitContext
             Assert.Empty(cut.FindAll(".ht-stats"));
             Assert.DoesNotContain("Meditation", cut.Markup, StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public async Task R_17_a_Deactivated_acting_user_gets_the_forced_navigation_when_the_attempt_page_opens()
+    {
+        var user = SignIn();
+        var goal = await RestartedAsync(this, user, Utc(23, 12));
+        this.DeactivateAccount(user.AccountId!.Value.Value);
+
+        var cut = RenderAttempt(goal, 1);
+
+        this.AssertSessionEnded();
+        Assert.Equal(0, _notFound);
+        Assert.Empty(cut.FindAll("h1"));
+    }
+
+    /// <summary>
+    /// The account is deactivated after the page shell's and the body's goal reads (1, 2), before the attempt read (3):
+    /// that read ends the session, and the page gives no Not found.
+    /// </summary>
+    [Fact]
+    public async Task R_17_AttemptDetailBody_a_Deactivated_acting_user_gets_the_forced_navigation_when_the_attempt_is_read()
+    {
+        var user = SignIn();
+        var goal = await RestartedAsync(this, user, Utc(23, 12));
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateBeforeFind(user.AccountId!.Value, 3);
+
+        var cut = RenderAttempt(goal, 1);
+
+        this.AssertSessionEnded();
+        Assert.Equal(0, _notFound);
+        Assert.Empty(cut.FindAll("table"));
+    }
+
+    [Fact]
+    public async Task R_17_AttemptDetailBody_a_Deactivated_acting_user_gets_the_forced_navigation_on_Remove_excusal()
+    {
+        var user = SignIn();
+        var goal = await RestartedOnTheDayOfTheEndingAsync(user, g => _records.SeedExcusal(g, Sun15));
+        var cut = RenderAttempt(goal, 1);
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateStored(user.AccountId!.Value);
+
+        await HistoryRow(cut, "Sun 15 Nov").QuerySelector("td.ht-actions > button:last-of-type")!.ClickAsync(new MouseEventArgs());
+
+        this.AssertSessionEnded();
+        Assert.Single(_records.ExemptionsOfGoal(goal).Excusals);
     }
 }

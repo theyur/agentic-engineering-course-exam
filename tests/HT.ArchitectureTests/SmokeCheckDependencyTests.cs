@@ -37,4 +37,13 @@ public sealed class SmokeCheckDependencyTests
 
         Assert.Empty(offenders);
     }
+
+    [Fact]
+    public void SmokeCheckMustNotCallTheKeptConstructorsThatSkipTheDeactivatedCheck()
+    {
+        Types().That().ResideInAssembly(ArchitectureModel.SmokeCheck)
+            .Should().NotCallAny(KeptConstructors.All)
+            .Because("a service built with a kept constructor skips FR-031's deactivated check (ADR 0034, plan Complexity Tracking)")
+            .Check(ArchitectureModel.Architecture);
+    }
 }

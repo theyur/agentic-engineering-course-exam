@@ -1,3 +1,4 @@
+using HT.Application.Accounts;
 using HT.Domain.Goals;
 
 namespace HT.Application.Goals;
@@ -30,6 +31,9 @@ public enum SettingsChangeOutcome
     NameTooLong,
     Unchanged,
     Changed,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -77,6 +81,10 @@ public sealed class SettingsChangeResult
 
     internal static SettingsChangeResult Unchanged() =>
         new(SettingsChangeOutcome.Unchanged, GoalChangeTexts.SettingsUnchanged, null, null);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static SettingsChangeResult Deactivated { get; } =
+        Refused(SettingsChangeOutcome.Deactivated, AccountTexts.Deactivated, null);
 }
 
 /// <summary>
@@ -92,6 +100,9 @@ public enum GoalEndOutcome
     OutcomeMissing,
     NoteTooLong,
     Ended,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -129,6 +140,10 @@ public sealed class GoalEndResult
 
     internal static GoalEndResult Ended(DateOnly endingDate, DateOnly lastDate) =>
         new(GoalEndOutcome.Ended, GoalChangeTexts.Ended, endingDate, lastDate);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static GoalEndResult Deactivated { get; } =
+        Refused(GoalEndOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>
@@ -142,6 +157,9 @@ public enum NewAttemptValuesOutcome
     NotFound,
     NotEnded,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -167,6 +185,10 @@ public sealed class NewAttemptValuesResult
     internal static NewAttemptValuesResult Refused(NewAttemptValuesOutcome outcome, string message) => new(outcome, message, null);
 
     internal static NewAttemptValuesResult Found(NewAttemptValues values) => new(NewAttemptValuesOutcome.Found, null, values);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static NewAttemptValuesResult Deactivated { get; } =
+        Refused(NewAttemptValuesOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>
@@ -198,6 +220,9 @@ public enum AttemptStartOutcome
     StartDateNotAfterEnding,
     StartDateTooFar,
     Started,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -238,4 +263,8 @@ public sealed class AttemptStartResult
 
     internal static AttemptStartResult Started(int attemptNumber, DateOnly startDate) =>
         new(AttemptStartOutcome.Started, GoalChangeTexts.AttemptStarted, attemptNumber, startDate, null);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static AttemptStartResult Deactivated { get; } =
+        Refused(AttemptStartOutcome.Deactivated, AccountTexts.Deactivated, null);
 }

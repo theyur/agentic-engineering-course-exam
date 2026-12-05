@@ -211,6 +211,34 @@ public sealed class ParticipationSaveTests
         Assert.Equal(0, _world.Community.ParticipationWrites);
     }
 
+    [Theory]
+    [InlineData(true, "Anna K.")]
+    [InlineData(true, "anna@example.com")]
+    [InlineData(false, null)]
+    public async Task FR_031_a_deactivated_account_is_refused_before_the_name_check_and_nothing_changes(bool takesPart, string? name)
+    {
+        var user = _world.AddParticipant("s11-save-deactivated@example.com", "Bohdan");
+        _world.Accounts.Deactivate(user.AccountId!.Value, new DateTimeOffset(2026, 11, 29, 9, 0, 0, TimeSpan.Zero), "Spam display name x7");
+
+        AssertRefused(await SaveAsync(user, takesPart, name), ParticipationSaveOutcome.Deactivated, "This account is deactivated.", name);
+
+        Assert.Equal(0, _world.Community.ParticipationWrites);
+        Assert.Equal(0, _world.Community.ParticipationReads);
+        _world.Accounts.Reactivate(user.AccountId!.Value);
+        var kept = await ReadAsync(user);
+        Assert.Equal((true, "Bohdan"), (kept.TakesPart, kept.PublicDisplayName));
+    }
+
+    [Fact]
+    public async Task FR_042_an_administrator_with_no_stored_account_keeps_the_administrator_refusal()
+    {
+        var unknown = ActingUser.ForAccount(new AccountId(Guid.NewGuid()), Role.Administrator);
+
+        AssertRefused(await SaveAsync(unknown, true, "Anna K."), ParticipationSaveOutcome.NotForAdministrators, NotForAdministrators, "Anna K.");
+
+        Assert.Equal(0, _world.Community.ParticipationWrites);
+    }
+
     [Fact]
     public async Task A_name_of_31_characters_with_an_at_sign_is_refused_as_too_long()
     {

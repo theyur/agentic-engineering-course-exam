@@ -69,6 +69,12 @@
     {
         _actingUser = await ActingUsers.GetAsync();
         var list = await ListAsync();
+        if (list.Outcome == CustomHabitListOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (list.Outcome != CustomHabitListOutcome.Found)
         {
             Navigation.NotFound();
@@ -101,6 +107,12 @@
     private async Task SentAsync()
     {
         var list = await ListAsync();
+        if (list.Outcome == CustomHabitListOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (list.Outcome != CustomHabitListOutcome.Found)
         {
             Navigation.NotFound();

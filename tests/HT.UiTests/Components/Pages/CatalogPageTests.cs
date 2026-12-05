@@ -1,5 +1,6 @@
 using Bunit;
 using Bunit.TestDoubles;
+using HT.Application.Accounts;
 using HT.Application.Goals;
 using HT.Domain.Accounts;
 using HT.Domain.Goals;
@@ -335,5 +336,42 @@ public sealed class CatalogPageTests : BunitContext
         Assert.Empty(cut.FindAll(".ht-tabs"));
         Assert.DoesNotContain("Create custom habit", cut.Markup, StringComparison.Ordinal);
         Assert.Equal(role is null ? 1 : 0, cut.FindAll(".ht-notice").Count);
+    }
+
+    [Fact]
+    public void R_17_a_Deactivated_acting_user_gets_the_forced_navigation()
+    {
+        var id = _authorization.SignIn("RegisteredUser");
+        this.DeactivateAccount(id);
+
+        RenderAt("/catalog?q=read");
+
+        this.AssertSessionEnded("http://localhost/catalog?q=read");
+    }
+
+    /// <summary>After the first read ended the session, the page reads no catalog list and shows no cards.</summary>
+    [Fact]
+    public void R_17_a_Deactivated_acting_user_gets_no_catalog_list_after_the_session_ended()
+    {
+        var id = _authorization.SignIn("RegisteredUser");
+        this.DeactivateAccount(id);
+
+        var cut = RenderAt("/catalog");
+
+        this.AssertSessionEnded("http://localhost/catalog");
+        Assert.Empty(Names(cut));
+    }
+
+    /// <summary>A category whose read finds the account deactivated ends the session and writes no filter to the address after it.</summary>
+    [Fact]
+    public void R_17_a_Deactivated_acting_user_gets_the_forced_navigation_on_a_filter_and_no_address_update()
+    {
+        var id = _authorization.SignIn("RegisteredUser");
+        var cut = RenderAt("/catalog");
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateStored(new AccountId(id));
+
+        cut.FindAll("[role=radiogroup] input")[2].Change(true);
+
+        this.AssertSessionEnded("http://localhost/catalog");
     }
 }

@@ -40,6 +40,12 @@ public sealed class PublicSurfaceTests
     /// The habit suggestion types of <c>HT.Domain.Suggestions</c> join them with specs/011-suggest-for-catalog (research R-10),
     /// with the habit suggestion port, its contract types, the texts, the views, the results and the use cases
     /// <c>HabitSuggestionService</c> and <c>SuggestionReviewService</c> of <c>HT.Application.Suggestions</c> and the owner's <c>HabitSuggestionStatusView</c> on <c>CustomHabitView</c> of <c>HT.Application.Habits</c>.
+    /// The deactivation types of <c>HT.Domain.Accounts</c> (with <c>Account</c>, which gains <c>Deactivation</c>) and the feedback
+    /// types of the new <c>HT.Domain.Feedback</c> join them with specs/012-administration (research R-01, R-15), with the
+    /// account administration port, its records, the texts, the views, the results and the use case
+    /// <c>AccountAdministrationService</c> of the new <c>HT.Application.Administration</c> (research R-10), and the feedback
+    /// texts, port, records, send result and the use case <c>FeedbackService</c> of the new <c>HT.Application.Feedback</c>,
+    /// with its review views, results and the use case <c>FeedbackReviewService</c> (US2).
     /// </summary>
     [Theory]
     [InlineData("HT.Domain.Records", "RecordValue")]
@@ -214,6 +220,63 @@ public sealed class PublicSurfaceTests
     [InlineData("HT.Application.Operator", "DemoSuggestionLoadingOutcome")]
     [InlineData("HT.Application.Operator", "DemoSuggestionAccountResult")]
     [InlineData("HT.Application.Operator", "DemoSuggestionAccountOutcome")]
+    [InlineData("HT.Domain.Accounts", "AccountDeactivation")]
+    [InlineData("HT.Domain.Accounts", "DeactivationReason")]
+    [InlineData("HT.Domain.Accounts", "DeactivationReasonProblem")]
+    [InlineData("HT.Domain.Accounts", "Account")]
+    [InlineData("HT.Domain.Feedback", "FeedbackId")]
+    [InlineData("HT.Domain.Feedback", "FeedbackTopic")]
+    [InlineData("HT.Domain.Feedback", "FeedbackState")]
+    [InlineData("HT.Domain.Feedback", "FeedbackTextProblem")]
+    [InlineData("HT.Domain.Feedback", "FeedbackMessage")]
+    [InlineData("HT.Domain.Feedback", "InternalNote")]
+    [InlineData("HT.Application.Administration", "AdministrationTexts")]
+    [InlineData("HT.Application.Administration", "IAccountAdministrationStore")]
+    [InlineData("HT.Application.Administration", "RegisteredAccountRecord")]
+    [InlineData("HT.Application.Administration", "AccountTarget")]
+    [InlineData("HT.Application.Administration", "AccountStateChangeOutcome")]
+    [InlineData("HT.Application.Administration", "AccountStateFilter")]
+    [InlineData("HT.Application.Administration", "AccountState")]
+    [InlineData("HT.Application.Administration", "AccountListEntry")]
+    [InlineData("HT.Application.Administration", "AccountListResult")]
+    [InlineData("HT.Application.Administration", "AccountListOutcome")]
+    [InlineData("HT.Application.Administration", "AccountDeactivateResult")]
+    [InlineData("HT.Application.Administration", "AccountDeactivateOutcome")]
+    [InlineData("HT.Application.Administration", "AccountReactivateResult")]
+    [InlineData("HT.Application.Administration", "AccountReactivateOutcome")]
+    [InlineData("HT.Application.Administration", "AccountAdministrationService")]
+    [InlineData("HT.Application.Feedback", "FeedbackTexts")]
+    [InlineData("HT.Application.Feedback", "IFeedbackStore")]
+    [InlineData("HT.Application.Feedback", "FeedbackRecord")]
+    [InlineData("HT.Application.Feedback", "FeedbackFilter")]
+    [InlineData("HT.Application.Feedback", "FeedbackStateChangeOutcome")]
+    [InlineData("HT.Application.Feedback", "FeedbackSendResult")]
+    [InlineData("HT.Application.Feedback", "FeedbackSendOutcome")]
+    [InlineData("HT.Application.Feedback", "FeedbackService")]
+    [InlineData("HT.Application.Feedback", "FeedbackItem")]
+    [InlineData("HT.Application.Feedback", "FeedbackDetails")]
+    [InlineData("HT.Application.Feedback", "FeedbackListResult")]
+    [InlineData("HT.Application.Feedback", "FeedbackListOutcome")]
+    [InlineData("HT.Application.Feedback", "FeedbackReadResult")]
+    [InlineData("HT.Application.Feedback", "FeedbackReadOutcome")]
+    [InlineData("HT.Application.Feedback", "FeedbackStateResult")]
+    [InlineData("HT.Application.Feedback", "FeedbackStateOutcome")]
+    [InlineData("HT.Application.Feedback", "FeedbackNoteResult")]
+    [InlineData("HT.Application.Feedback", "FeedbackNoteOutcome")]
+    [InlineData("HT.Application.Feedback", "FeedbackCountResult")]
+    [InlineData("HT.Application.Feedback", "FeedbackCountOutcome")]
+    [InlineData("HT.Application.Feedback", "FeedbackReviewService")]
+    [InlineData("HT.Application.Operator", "DemoAdministration")]
+    [InlineData("HT.Application.Operator", "DemoAdministrationAccount")]
+    [InlineData("HT.Application.Operator", "DemoDeactivation")]
+    [InlineData("HT.Application.Operator", "DemoFeedback")]
+    [InlineData("HT.Application.Operator", "IDemoAdministrationStore")]
+    [InlineData("HT.Application.Operator", "CreateDemoAdministrationAccountOutcome")]
+    [InlineData("HT.Application.Operator", "DemoAdministrationService")]
+    [InlineData("HT.Application.Operator", "DemoAdministrationLoadingResult")]
+    [InlineData("HT.Application.Operator", "DemoAdministrationLoadingOutcome")]
+    [InlineData("HT.Application.Operator", "DemoAdministrationAccountResult")]
+    [InlineData("HT.Application.Operator", "DemoAdministrationAccountOutcome")]
     public void TheNewRecordingTypesHaveNoNodaTimeTypeInTheirSignatures(string ns, string typeName)
     {
         var types = new[] { ArchitectureModel.Domain, ArchitectureModel.Application }

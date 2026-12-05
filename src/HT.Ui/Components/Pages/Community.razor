@@ -5,6 +5,7 @@
 @using HT.Ui.Components.Community
 @inject CommunityService CommunityService
 @inject ActingUserAccessor ActingUsers
+@inject NavigationManager Navigation
 @* design/pages/PageCommunity, "Slice 9 state" (HP-002, HP-007, HP-008, US4-AS4, US4-AS5; contracts/host.md "Community
    page"). Static, for every audience: anonymous visitors, registered users and administrators. One
    CommunityService.GetCommunityAsync per render, the same for every audience (FR-011), plus GetParticipationAsync for a
@@ -87,6 +88,12 @@
         {
             // The Notice only: a refusal (the account is gone) gives no view and so no Notice.
             var participation = await CommunityService.GetParticipationAsync(actingUser, CancellationToken.None);
+            if (participation.Outcome == ParticipationReadOutcome.Deactivated)
+            {
+                await DeactivatedSession.EndAsync(Navigation);
+                return;
+            }
+
             _participation = participation.Outcome == ParticipationReadOutcome.Found ? participation.Participation : null;
         }
 

@@ -14,4 +14,11 @@ public sealed record Account(AccountId Id, Email Email, Role Role, SignInBlock S
 
     /// <summary>When the account was created (FR-030); null for accounts created before slice 4.</summary>
     public DateTimeOffset? CreatedAt { get; init; }
+
+    /// <summary>
+    /// The account's deactivation (FR-023, research R-01): null while the account is Active. Set only by the account
+    /// reads, from the stored state; deactivating and reactivating write the store directly, never through this value.
+    /// An init property, so the positional members stay as they were (research R-16).
+    /// </summary>
+    public AccountDeactivation? Deactivation { get; init; }
 }

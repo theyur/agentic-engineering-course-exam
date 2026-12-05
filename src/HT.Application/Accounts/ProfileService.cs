@@ -40,7 +40,13 @@ public sealed class ProfileService
     public async Task<TimeZoneReadResult> GetTimeZoneAsync(ActingUser actingUser, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actingUser);
-        if (await FindActingAccountAsync(actingUser, cancellationToken).ConfigureAwait(false) is not { } account)
+        var acting = await ActingAccountCheck.CheckAsync(_accounts, actingUser, cancellationToken).ConfigureAwait(false);
+        if (acting.State == ActingAccountState.Deactivated)
+        {
+            return TimeZoneReadResult.Deactivated;
+        }
+
+        if (acting.Account is not { } account)
         {
             return TimeZoneReadResult.NotSignedIn;
         }
@@ -62,7 +68,13 @@ public sealed class ProfileService
         ActingUser actingUser, string? timeZone, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actingUser);
-        if (await FindActingAccountAsync(actingUser, cancellationToken).ConfigureAwait(false) is not { } account)
+        var acting = await ActingAccountCheck.CheckAsync(_accounts, actingUser, cancellationToken).ConfigureAwait(false);
+        if (acting.State == ActingAccountState.Deactivated)
+        {
+            return TimeZoneChangeResult.Deactivated;
+        }
+
+        if (acting.Account is not { } account)
         {
             return TimeZoneChangeResult.NotSignedIn;
         }
@@ -112,7 +124,13 @@ public sealed class ProfileService
     public async Task<NameChangeResult> ChangeNameAsync(ActingUser actingUser, string? name, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actingUser);
-        if (await FindActingAccountAsync(actingUser, cancellationToken).ConfigureAwait(false) is not { } account)
+        var acting = await ActingAccountCheck.CheckAsync(_accounts, actingUser, cancellationToken).ConfigureAwait(false);
+        if (acting.State == ActingAccountState.Deactivated)
+        {
+            return NameChangeResult.Deactivated;
+        }
+
+        if (acting.Account is not { } account)
         {
             return NameChangeResult.NotSignedIn;
         }
@@ -134,7 +152,13 @@ public sealed class ProfileService
     public async Task<ProfileReadResult> GetProfileAsync(ActingUser actingUser, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actingUser);
-        if (await FindActingAccountAsync(actingUser, cancellationToken).ConfigureAwait(false) is not { } account)
+        var acting = await ActingAccountCheck.CheckAsync(_accounts, actingUser, cancellationToken).ConfigureAwait(false);
+        if (acting.State == ActingAccountState.Deactivated)
+        {
+            return ProfileReadResult.Deactivated;
+        }
+
+        if (acting.Account is not { } account)
         {
             return ProfileReadResult.NotSignedIn;
         }
@@ -157,7 +181,13 @@ public sealed class ProfileService
     public async Task<HomeHeadingResult> GetHomeHeadingAsync(ActingUser actingUser, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actingUser);
-        if (await FindActingAccountAsync(actingUser, cancellationToken).ConfigureAwait(false) is not { } account)
+        var acting = await ActingAccountCheck.CheckAsync(_accounts, actingUser, cancellationToken).ConfigureAwait(false);
+        if (acting.State == ActingAccountState.Deactivated)
+        {
+            return HomeHeadingResult.Deactivated;
+        }
+
+        if (acting.Account is not { } account)
         {
             return HomeHeadingResult.NotSignedIn;
         }
@@ -176,9 +206,6 @@ public sealed class ProfileService
         _ => AccountTexts.GoodEvening,
     };
 
-    /// <summary>The acting user's own account, or null for the anonymous visitor or an account that is not stored.</summary>
-    private async Task<Account?> FindActingAccountAsync(ActingUser actingUser, CancellationToken cancellationToken) =>
-        actingUser.AccountId is { } id ? await _accounts.FindByIdAsync(id, cancellationToken).ConfigureAwait(false) : null;
 
     /// <summary>A stored zone, or the installation's default when none is stored (FR-025, research R-04).</summary>
     private NamedTimeZone ZoneOf(string? storedTimeZone) =>

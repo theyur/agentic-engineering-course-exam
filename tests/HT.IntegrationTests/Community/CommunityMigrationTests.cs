@@ -21,7 +21,7 @@ namespace HT.IntegrationTests.Community;
 /// a note, an excusal and a pause, and a demo-style account with a name and a creation time, both literally written
 /// before the migration. After it every existing account has <c>TakesPartInCommunity = 0</c> and no name or key, the
 /// columns and the filtered unique index on the key have the binary collation, the slice 8 columns and rows are
-/// unchanged, and the accounts and the goal read back through the stores. <c>Down</c> drops the index and the three
+/// unchanged, and the accounts (at the latest schema) and the goal read back through the stores. <c>Down</c> drops the index and the three
 /// columns; the database is then migrated to the latest again. The test composes its own provider with its own clock,
 /// and the one reflection of the tests resolves the internal context by its type name.
 /// </summary>
@@ -92,7 +92,7 @@ public sealed class CommunityMigrationTests(MigrationDatabaseFixture database)
             Assert.Null(row["PublicDisplayNameKey"]);
         });
 
-        // (4) The slice 8 columns and rows are unchanged, and the accounts and the goal read back through the stores.
+        // (4) The slice 8 columns and rows are unchanged, and the accounts (at the latest schema) and the goal read back through the stores.
         Assert.Equal(usersBefore, await UserStateAsync());
         Assert.Equal(rowsBefore, await GoalStateAsync(goal));
         await using (var scope = provider.CreateAsyncScope())
@@ -100,15 +100,6 @@ public sealed class CommunityMigrationTests(MigrationDatabaseFixture database)
             var community = scope.ServiceProvider.GetRequiredService<ICommunityStore>();
             Assert.Equal(CommunityParticipation.None, await community.ReadParticipationAsync(owner, CancellationToken.None));
             Assert.Equal(CommunityParticipation.None, await community.ReadParticipationAsync(demo, CancellationToken.None));
-            Assert.Null(await community.ReadParticipantAsync(owner, new DateOnly(2026, 10, 21), CancellationToken.None));
-
-            var accounts = scope.ServiceProvider.GetRequiredService<IAccountStore>();
-            var found = await accounts.FindByIdAsync(owner, CancellationToken.None);
-            Assert.NotNull(found);
-            Assert.Equal(("Europe/Kyiv", "It-Com Migration"), (found.StoredTimeZone, found.Name));
-            var foundDemo = await accounts.FindByIdAsync(demo, CancellationToken.None);
-            Assert.NotNull(foundDemo);
-            Assert.Equal(("It-Com Demo", (DateTimeOffset?)new DateTimeOffset(2026, 11, 1, 8, 0, 0, TimeSpan.Zero)), (foundDemo.Name, foundDemo.CreatedAt));
 
             var stored = await scope.ServiceProvider.GetRequiredService<IGoalStore>().FindAsync(owner, goal, CancellationToken.None);
             Assert.NotNull(stored);
@@ -123,6 +114,21 @@ public sealed class CommunityMigrationTests(MigrationDatabaseFixture database)
         Assert.Equal(usersBefore, await UserStateAsync());
         Assert.True(await HtDatabase.MigrateAsync(provider, CancellationToken.None) > 0);
         Assert.NotNull(await Sql.ReadUserAsync(database.ConnectionString, Email));
+
+        // The accounts read back through the account store, and the owner is no participant. Read at the latest schema:
+        // since slice 11 both stores read the deactivation columns, which the Community schema does not have yet.
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            Assert.Null(await scope.ServiceProvider.GetRequiredService<ICommunityStore>()
+                .ReadParticipantAsync(owner, new DateOnly(2026, 10, 21), CancellationToken.None));
+            var accounts = scope.ServiceProvider.GetRequiredService<IAccountStore>();
+            var found = await accounts.FindByIdAsync(owner, CancellationToken.None);
+            Assert.NotNull(found);
+            Assert.Equal(("Europe/Kyiv", "It-Com Migration"), (found.StoredTimeZone, found.Name));
+            var foundDemo = await accounts.FindByIdAsync(demo, CancellationToken.None);
+            Assert.NotNull(foundDemo);
+            Assert.Equal(("It-Com Demo", (DateTimeOffset?)new DateTimeOffset(2026, 11, 1, 8, 0, 0, TimeSpan.Zero)), (foundDemo.Name, foundDemo.CreatedAt));
+        }
     }
 
     private static async Task MigrateToAsync(IServiceProvider provider, string migration, bool deleteFirst)

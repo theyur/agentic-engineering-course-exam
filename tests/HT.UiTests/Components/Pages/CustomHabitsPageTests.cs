@@ -202,4 +202,18 @@ public sealed class CustomHabitsPageTests : BunitContext
         Assert.Empty(cut.FindAll(".ht-tabs"));
         Assert.DoesNotContain("Cold shower", cut.Markup, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void R_17_a_Deactivated_owner_gets_the_forced_navigation()
+    {
+        var owner = new AccountId(_authorization.SignIn("RegisteredUser"));
+        _store.Add(owner, Definition("Cold shower", Category.Body, icon: "droplet"));
+        this.DeactivateAccount(owner.Value);
+
+        var cut = RenderPage();
+
+        this.AssertSessionEnded("http://localhost/custom-habits");
+        Assert.Equal(0, _notFound);
+        Assert.DoesNotContain("Cold shower", cut.Markup, StringComparison.Ordinal);
+    }
 }

@@ -2,13 +2,16 @@ using System.Security.Claims;
 using Bunit;
 using Bunit.TestDoubles;
 using HT.Application.Accounts;
+using HT.Application.Administration;
 using HT.Application.Community;
 using HT.Application.Exemptions;
+using HT.Application.Feedback;
 using HT.Application.Goals;
 using HT.Application.Habits;
 using HT.Application.Records;
 using HT.Application.Reports;
 using HT.Application.Suggestions;
+using HT.Domain.Accounts;
 using HT.Ui.Account;
 using HT.Ui.Habits;
 using HT.UnitTests.Fakes;
@@ -30,8 +33,16 @@ public static class PageServices
         ArgumentNullException.ThrowIfNull(context);
         store ??= new FakeCatalogHabitStore();
         context.Services.AddSingleton<ICatalogHabitStore>(store);
-        context.Services.AddScoped<CatalogService>();
-        context.Services.AddScoped<CatalogAdministrationService>();
+        // Slice 11 (FR-031): the constructors that take the account store, as AddHtApplication registers them.
+        context.Services.AddScoped(provider => new CatalogService(
+            provider.GetRequiredService<ICatalogHabitStore>(),
+            provider.GetRequiredService<IGoalStore>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<IAccountStore>()));
+        context.Services.AddScoped(provider => new CatalogAdministrationService(
+            provider.GetRequiredService<ICatalogHabitStore>(),
+            provider.GetRequiredService<IGoalStore>(),
+            provider.GetRequiredService<IAccountStore>()));
         context.Services.AddSingleton<UseCaseScope>();
         context.Services.AddScoped<ActingUserAccessor>();
         context.AddGoals();
@@ -47,7 +58,11 @@ public static class PageServices
     {
         ArgumentNullException.ThrowIfNull(context);
         context.AddGoals();
-        context.Services.AddScoped<CustomHabitService>();
+        // Slice 11 (FR-031): the constructor that takes the account store, as AddHtApplication registers it.
+        context.Services.AddScoped(provider => new CustomHabitService(
+            provider.GetRequiredService<ICustomHabitStore>(),
+            provider.GetRequiredService<IGoalStore>(),
+            provider.GetRequiredService<IAccountStore>()));
         return Registered<ICustomHabitStore, FakeCustomHabitStore>(context.Services);
     }
 
@@ -75,10 +90,36 @@ public static class PageServices
     }
 
     /// <summary>
+    /// Slice 11: the account administration fake that <see cref="AddGoals"/> registered over the page services'
+    /// <see cref="FakeAccountStore"/> (registering the goal fakes first if needed), so a page test can seed registered
+    /// users, deactivate them and set their participation.
+    /// </summary>
+    public static FakeAccountAdministrationStore AddAccountAdministration(this BunitContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        context.AddGoals();
+        return Registered<IAccountAdministrationStore, FakeAccountAdministrationStore>(context.Services);
+    }
+
+    /// <summary>
+    /// Slice 11: the feedback fake that <see cref="AddGoals"/> registered over the page services' <see cref="FakeAccountStore"/>
+    /// (registering the goal fakes first if needed), so a test can seed feedback and see what was sent, with the
+    /// <see cref="UseCaseScope"/> and <see cref="ActingUserAccessor"/> the FeedbackDialog and its launcher resolve.
+    /// </summary>
+    public static FakeFeedbackStore AddFeedback(this BunitContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        context.AddGoals();
+        context.Services.TryAddSingleton<UseCaseScope>();
+        context.Services.TryAddScoped<ActingUserAccessor>();
+        return Registered<IFeedbackStore, FakeFeedbackStore>(context.Services);
+    }
+
+    /// <summary>
     /// Registers, each with TryAdd, the goal fakes every page test resolves: a <see cref="FakeCustomHabitStore"/>, a
     /// <see cref="FakeAccountStore"/> that knows every signed-in user, a <see cref="FakeGoalStore"/> built from the
     /// registered fakes, a <see cref="FakeRecordStore"/> sharing that goal store's goals, a <see cref="FakeTimeProvider"/>, the UTC <see cref="InstallationTimeZone"/>, and the
-    /// <see cref="GoalService"/>, <see cref="GoalChangeService"/> (slice 8), <see cref="ProfileService"/>, <see cref="RecordingService"/>, <see cref="ReportService"/>, <see cref="AttemptService"/> (slice 8), <see cref="ExcusalService"/> and <see cref="PauseService"/> over them, and (slice 9) a <see cref="FakeCommunityStore"/> with the <see cref="CommunityService"/> over it, and (slice 10) a <see cref="FakeHabitSuggestionStore"/> attached to the custom-habit fake with the <see cref="HabitSuggestionService"/> and the <see cref="SuggestionReviewService"/> over it. Returns the
+    /// <see cref="GoalService"/>, <see cref="GoalChangeService"/> (slice 8), <see cref="ProfileService"/>, <see cref="RecordingService"/>, <see cref="ReportService"/>, <see cref="AttemptService"/> (slice 8), <see cref="ExcusalService"/> and <see cref="PauseService"/> over them, and (slice 9) a <see cref="FakeCommunityStore"/> with the <see cref="CommunityService"/> over it, and (slice 10) a <see cref="FakeHabitSuggestionStore"/> attached to the custom-habit fake with the <see cref="HabitSuggestionService"/> and the <see cref="SuggestionReviewService"/> over it, and (slice 11) a <see cref="FakeAccountAdministrationStore"/> over the account fake with the <see cref="AccountAdministrationService"/> over it, and a <see cref="FakeFeedbackStore"/> over the account fake with the <see cref="FeedbackService"/> and the <see cref="FeedbackReviewService"/> over it. Returns the
     /// registered goal store. The catalog store is the one <see cref="AddCatalog"/> registered, or a new one.
     /// </summary>
     public static FakeGoalStore AddGoals(this BunitContext context)
@@ -118,8 +159,26 @@ public static class PageServices
             services.AddSingleton<IHabitSuggestionStore>(new FakeHabitSuggestionStore(Registered<ICustomHabitStore, FakeCustomHabitStore>(services)));
         }
 
-        services.TryAddScoped<HabitSuggestionService>();
+        // Slice 11 (FR-031): the constructor that takes the account store, as AddHtApplication registers it.
+        services.TryAddScoped(provider => new HabitSuggestionService(
+            provider.GetRequiredService<IHabitSuggestionStore>(),
+            provider.GetRequiredService<ICustomHabitStore>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<IAccountStore>()));
         services.TryAddScoped<SuggestionReviewService>();
+        if (!services.Any(d => d.ServiceType == typeof(IAccountAdministrationStore)))
+        {
+            services.AddSingleton<IAccountAdministrationStore>(new FakeAccountAdministrationStore(Registered<IAccountStore, FakeAccountStore>(services)));
+        }
+
+        services.TryAddScoped<AccountAdministrationService>();
+        if (!services.Any(d => d.ServiceType == typeof(IFeedbackStore)))
+        {
+            services.AddSingleton<IFeedbackStore>(new FakeFeedbackStore(Registered<IAccountStore, FakeAccountStore>(services)));
+        }
+
+        services.TryAddScoped<FeedbackService>();
+        services.TryAddScoped<FeedbackReviewService>();
         return Registered<IGoalStore, FakeGoalStore>(services);
     }
 
@@ -131,6 +190,26 @@ public static class PageServices
         authorization.SetAuthorized(email);
         authorization.SetRoles(role);
         authorization.SetClaims(new Claim(ClaimTypes.NameIdentifier, id.ToString()));
+        return id;
+    }
+
+    /// <summary>
+    /// Slice 11 (critic-tasks-pass-1 MAJOR-2): signs the context in as <see cref="SignIn"/> does and stores the account
+    /// under the claim's identifier, with this role and email, in the page services' <see cref="FakeAccountStore"/>
+    /// (registered here if no account store is yet, as <see cref="AddGoals"/> registers it). An administrator signed in
+    /// through it has a stored administrator role, which the services that check the stored role need:
+    /// <see cref="FakeAccountStore.KnowsEverySignedInUser"/> would otherwise answer a registered user.
+    /// </summary>
+    public static Guid SignInStored(
+        this BunitContext context, BunitAuthorizationContext authorization, string role, string email = "ana@example.com")
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var stored = Enum.Parse<Role>(role);
+        var services = context.Services;
+        services.TryAddSingleton<IAccountStore>(new FakeAccountStore { KnowsEverySignedInUser = true });
+        var accounts = Registered<IAccountStore, FakeAccountStore>(services);
+        var id = authorization.SignIn(role, email);
+        accounts.AddAt(new AccountId(id), email, stored);
         return id;
     }
 

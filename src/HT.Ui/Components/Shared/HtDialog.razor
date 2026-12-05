@@ -7,7 +7,7 @@
 {
     <div class="ht-backdrop">
         <div class="ht-dialog" role="dialog" aria-modal="true" aria-labelledby="@TitleId" tabindex="-1"
-             @ref="_dialog" @onkeydown="OnKeyDownAsync">
+             @ref="_dialog" @onkeydown="OnKeyDownAsync" @onkeydown:stopPropagation="StopKeyPropagation">
             <div class="ht-dialog__head">
                 <div>
                     <h2 id="@TitleId">@Title</h2>
@@ -61,6 +61,13 @@
     /// </summary>
     [Parameter]
     public Func<ValueTask>? FocusOnClose { get; set; }
+
+    /// <summary>
+    /// Stops key events, Esc included, from reaching the elements around the dialog, so Esc closes only the dialog
+    /// (the FeedbackDialog in the mobile menu, whose own Esc handler would otherwise run too; research R-13).
+    /// </summary>
+    [Parameter]
+    public bool StopKeyPropagation { get; set; }
 
     /// <summary>The action and its object: "Delete this custom habit?".</summary>
     [Parameter, EditorRequired]

@@ -8,8 +8,9 @@ namespace HT.Application.Suggestions;
 
 /// <summary>
 /// The administrator's review of habit suggestions (FR-010, FR-011, FR-016, FR-017; research R-06, R-07, R-11; ADR
-/// 0031). Every member checks, in FR-016's order, a signed-in acting user, then the administrator role, before any store
-/// call. The list and read members then read the acting administrator's own account, and only it, for its time zone,
+/// 0031). Every member checks, in FR-016's order, a signed-in acting user, then (slice 11, FR-031) an account that is not
+/// deactivated, then the administrator role, before any other store call. The one read of the acting administrator's
+/// own account, and only it, also gives the list and read members its time zone,
 /// which gives the views' <c>SentOn</c> and <c>DecidedOn</c> (the stored zone, else the installation's default, as
 /// <see cref="ProfileService"/> does); an acting administrator whose account is not stored is not signed in. No member
 /// takes an account identifier or reads a sender's account; the sender's one value comes from the store. Logs nothing
@@ -47,14 +48,20 @@ public sealed class SuggestionReviewService
     public async Task<SuggestionQueueResult> ListQueueAsync(ActingUser actingUser, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actingUser);
-        if (Refusal(actingUser) is { } refusal)
+        var access = await AccessAsync(actingUser, cancellationToken).ConfigureAwait(false);
+        if (access.Refusal is { } refusal)
         {
+            if (refusal == Access.Deactivated)
+            {
+                return SuggestionQueueResult.Deactivated;
+            }
+
             return SuggestionQueueResult.Refused(
                 refusal == Access.NotSignedIn ? SuggestionQueueOutcome.NotSignedIn : SuggestionQueueOutcome.NotAdministrator,
                 MessageOf(refusal));
         }
 
-        if (await ZoneOfActingAccountAsync(actingUser, cancellationToken).ConfigureAwait(false) is not { } zone)
+        if (ZoneOf(access.Account) is not { } zone)
         {
             return SuggestionQueueResult.Refused(SuggestionQueueOutcome.NotSignedIn, AccountTexts.NotSignedIn);
         }
@@ -74,14 +81,20 @@ public sealed class SuggestionReviewService
         ActingUser actingUser, HabitSuggestionId suggestion, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actingUser);
-        if (Refusal(actingUser) is { } refusal)
+        var access = await AccessAsync(actingUser, cancellationToken).ConfigureAwait(false);
+        if (access.Refusal is { } refusal)
         {
+            if (refusal == Access.Deactivated)
+            {
+                return WaitingSuggestionResult.Deactivated;
+            }
+
             return WaitingSuggestionResult.Refused(
                 refusal == Access.NotSignedIn ? WaitingSuggestionOutcome.NotSignedIn : WaitingSuggestionOutcome.NotAdministrator,
                 MessageOf(refusal));
         }
 
-        if (await ZoneOfActingAccountAsync(actingUser, cancellationToken).ConfigureAwait(false) is not { } zone)
+        if (ZoneOf(access.Account) is not { } zone)
         {
             return WaitingSuggestionResult.Refused(WaitingSuggestionOutcome.NotSignedIn, AccountTexts.NotSignedIn);
         }
@@ -120,8 +133,14 @@ public sealed class SuggestionReviewService
         ActingUser actingUser, HabitSuggestionId suggestion, string? reason, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actingUser);
-        if (Refusal(actingUser) is { } refusal)
+        var access = await AccessAsync(actingUser, cancellationToken).ConfigureAwait(false);
+        if (access.Refusal is { } refusal)
         {
+            if (refusal == Access.Deactivated)
+            {
+                return SuggestionRejectResult.Deactivated;
+            }
+
             return SuggestionRejectResult.Refused(
                 refusal == Access.NotSignedIn ? SuggestionRejectOutcome.NotSignedIn : SuggestionRejectOutcome.NotAdministrator,
                 MessageOf(refusal));
@@ -153,14 +172,20 @@ public sealed class SuggestionReviewService
     public async Task<SuggestionHistoryResult> ListHistoryAsync(ActingUser actingUser, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actingUser);
-        if (Refusal(actingUser) is { } refusal)
+        var access = await AccessAsync(actingUser, cancellationToken).ConfigureAwait(false);
+        if (access.Refusal is { } refusal)
         {
+            if (refusal == Access.Deactivated)
+            {
+                return SuggestionHistoryResult.Deactivated;
+            }
+
             return SuggestionHistoryResult.Refused(
                 refusal == Access.NotSignedIn ? SuggestionHistoryOutcome.NotSignedIn : SuggestionHistoryOutcome.NotAdministrator,
                 MessageOf(refusal));
         }
 
-        if (await ZoneOfActingAccountAsync(actingUser, cancellationToken).ConfigureAwait(false) is not { } zone)
+        if (ZoneOf(access.Account) is not { } zone)
         {
             return SuggestionHistoryResult.Refused(SuggestionHistoryOutcome.NotSignedIn, AccountTexts.NotSignedIn);
         }
@@ -174,8 +199,14 @@ public sealed class SuggestionReviewService
     {
         ArgumentNullException.ThrowIfNull(actingUser);
         ArgumentNullException.ThrowIfNull(input);
-        if (Refusal(actingUser) is { } refusal)
+        var access = await AccessAsync(actingUser, cancellationToken).ConfigureAwait(false);
+        if (access.Refusal is { } refusal)
         {
+            if (refusal == Access.Deactivated)
+            {
+                return SuggestionDecisionResult.Deactivated;
+            }
+
             return SuggestionDecisionResult.Refused(
                 refusal == Access.NotSignedIn ? SuggestionDecisionOutcome.NotSignedIn : SuggestionDecisionOutcome.NotAdministrator,
                 MessageOf(refusal));
@@ -224,13 +255,32 @@ public sealed class SuggestionReviewService
     {
         NotSignedIn,
         NotAdministrator,
+        Deactivated,
     }
 
-    /// <summary>FR-016 steps 1 and 2, before any store call.</summary>
-    private static Access? Refusal(ActingUser actingUser) =>
-        actingUser.AccountId is null ? Access.NotSignedIn
-        : actingUser.Role != Role.Administrator ? Access.NotAdministrator
-        : null;
+    /// <summary>
+    /// FR-016 steps 1 and 2, before any store call but the acting account's own read. Slice 11 (FR-031, research R-03):
+    /// that one read comes right after "You are not signed in." and refuses a deactivated account before the role check;
+    /// it also gives the stored account whose zone the list and read members use. An acting administrator with no stored
+    /// account passes, as before (FR-042): the decisions go on, the list and read members say "You are not signed in.".
+    /// </summary>
+    private async Task<Checked> AccessAsync(ActingUser actingUser, CancellationToken cancellationToken)
+    {
+        if (actingUser.AccountId is null)
+        {
+            return new Checked(Access.NotSignedIn, null);
+        }
+
+        var acting = await ActingAccountCheck.CheckAsync(_accounts, actingUser, cancellationToken).ConfigureAwait(false);
+        if (acting.State == ActingAccountState.Deactivated)
+        {
+            return new Checked(Access.Deactivated, null);
+        }
+
+        return actingUser.Role != Role.Administrator
+            ? new Checked(Access.NotAdministrator, null)
+            : new Checked(null, acting.Account);
+    }
 
     private static string MessageOf(Access refusal) =>
         refusal == Access.NotSignedIn ? AccountTexts.NotSignedIn : CatalogTexts.NotAdministrator;
@@ -256,12 +306,12 @@ public sealed class SuggestionReviewService
         r.Sender ?? throw new InvalidOperationException("The suggestion's read gave no sender.");
 
     /// <summary>
-    /// The acting administrator's own zone: the stored named time zone, or the installation's default for an account that
-    /// has none stored (research R-11); null when the account is not stored.
+    /// The acting administrator's own zone, from the account <see cref="AccessAsync"/> read: the stored named time zone,
+    /// or the installation's default for an account that has none stored (research R-11); null when the account is not
+    /// stored.
     /// </summary>
-    private async Task<NamedTimeZone?> ZoneOfActingAccountAsync(ActingUser actingUser, CancellationToken cancellationToken)
+    private NamedTimeZone? ZoneOf(Account? account)
     {
-        var account = await _accounts.FindByIdAsync(actingUser.AccountId!.Value, cancellationToken).ConfigureAwait(false);
         if (account is null)
         {
             return null;
@@ -269,4 +319,7 @@ public sealed class SuggestionReviewService
 
         return NamedTimeZone.TryParse(account.StoredTimeZone, out var zone) ? zone : _defaultZone.Value;
     }
+
+    /// <summary>The refusal of steps 1 and 2 (or the deactivated one), else none and the acting account as stored (null when not stored).</summary>
+    private readonly record struct Checked(Access? Refusal, Account? Account);
 }

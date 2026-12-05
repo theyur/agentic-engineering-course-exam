@@ -36,6 +36,20 @@ The last part of the preview shows the Catalog tab as slice 10 builds it (HP-004
   - "Catalog" (`/admin`) with `span.ht-count` the number of every catalog habit, any state (the M of "Showing N of M");
   - "Suggestions" (`/admin/suggestions`) with the number of waiting suggestions (`ListQueueAsync`'s `Count`), "0" when none waits.
 
-  The current tab has `aria-current="page"`. "Feedback" and "Accounts" stay in the full preview and are absent until slice 11 (ADR 0008).
+  The current tab has `aria-current="page"`. "Feedback" and "Accounts" stay in the full preview and are present from slice 11 (see "Slice 11 state" below; ADR 0008).
 - The Catalog tab: the search row of slice 2 ("Search catalog", then "Showing N of M") ends with primary "+ New catalog habit" (→ `PageAdminCatalogHabit`), so the action is on the Catalog tab only (settled here, T009). The table (`aria-label="Catalog habits"`), its Tags, its row actions and slice 4's Unpublish Dialog are unchanged.
 - A registered user still gets the Not found page on `/admin`; a visitor is sent to sign in.
+
+## Slice 11 state
+
+The last part of the preview shows the Tabs as slice 11 builds them (HP-002, contracts/host.md "Admin Tabs", ADR 0008).
+
+- Under the neutral privacy Notice, the link Tabs (`AdminTabs`: `nav.ht-tabs` with `aria-label="Administration sections"`), on `/admin`, `/admin/suggestions`, `/admin/feedback` and `/admin/accounts`, in this order:
+  - "Catalog" (`/admin`) with the number of every catalog habit, as in slice 10;
+  - "Suggestions" (`/admin/suggestions`) with the number of waiting suggestions, as in slice 10;
+  - "Feedback" (`/admin/feedback`, `pages/PageAdminFeedback.md`) with `span.ht-count` the number of Open feedback items (`CountOpenAsync`), "0" when none is open;
+  - "Accounts" (`/admin/accounts`, `pages/PageAdminAccounts.md`) with no count.
+
+  The current tab has `aria-current="page"`. Each admin page reads the counts it shows and passes them; the component calls nothing.
+- The footer has no "Send feedback" on any admin page: administrators do not get it (D-1, `components/Footer.md`).
+- The Catalog tab and the Suggestions tab are otherwise unchanged.

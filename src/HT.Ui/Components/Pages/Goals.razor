@@ -50,6 +50,12 @@
     protected override async Task OnInitializedAsync()
     {
         var result = await GoalService.ListAsync(await ActingUsers.GetAsync(), CancellationToken.None);
+        if (result.Outcome == GoalListOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (result.Outcome != GoalListOutcome.Found)
         {
             Navigation.NotFound();

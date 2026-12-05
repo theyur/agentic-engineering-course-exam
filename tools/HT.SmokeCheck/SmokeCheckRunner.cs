@@ -3,13 +3,16 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using HT.Application.Accounts;
+using HT.Application.Administration;
 using HT.Application.Community;
+using HT.Application.Feedback;
 using HT.Application.Operator;
 using HT.Application.Records;
 using HT.Application.Reports;
 using HT.Application.Suggestions;
 using HT.Domain.Community;
 using HT.Domain.Evaluation;
+using HT.Domain.Feedback;
 using HT.Domain.Goals;
 using HT.Domain.Habits;
 using HT.Domain.Reports;
@@ -80,6 +83,15 @@ public sealed class SmokeCheckRunner(Func<HttpClient> createClient, SmokeCheckOp
 
     /// <summary>The Suggestions page (slice 10 HP-005), which check 11 reads signed in as the configured administrator.</summary>
     private const string SuggestionsPath = "/admin/suggestions";
+
+    /// <summary>The Feedback tab with the filter All (slice 11 HP-003, contracts/host.md "Feedback tab"), which check 12 reads.</summary>
+    private const string FeedbackAllPath = "/admin/feedback?filter=all";
+
+    /// <summary>The Accounts tab (slice 11 HP-004), which check 12 reads with its default filter All.</summary>
+    private const string AccountsPath = "/admin/accounts";
+
+    /// <summary>The name of the session cookie a sign-in issues; check 12 expects none for the deactivated demo account.</summary>
+    private const string SessionCookieName = ".AspNetCore.Identity.Application";
 
     /// <summary>The title of the goal page's Settings card (<c>GoalSettingsCard.razor</c>), whose text check 9 reads.</summary>
     private const string SettingsTitle = "Settings";
@@ -208,6 +220,7 @@ public sealed class SmokeCheckRunner(Func<HttpClient> createClient, SmokeCheckOp
         await WriteCheckAsync(lines, await CheckDemoGoalChangesAsync().ConfigureAwait(false)).ConfigureAwait(false);
         await WriteCheckAsync(lines, await CheckDemoCommunityAsync().ConfigureAwait(false)).ConfigureAwait(false);
         await WriteCheckAsync(lines, await CheckDemoSuggestionsAsync().ConfigureAwait(false)).ConfigureAwait(false);
+        await WriteCheckAsync(lines, await CheckDemoAdministrationAsync().ConfigureAwait(false)).ConfigureAwait(false);
 
         var laterMilliseconds = later?.Milliseconds;
         var laterRequests = later?.Requests ?? 0;
@@ -1022,6 +1035,187 @@ public sealed class SmokeCheckRunner(Func<HttpClient> createClient, SmokeCheckOp
         SuggestionTexts.From(sender, date)[..^DateTexts.DayMonth(date).Length];
 
     /// <summary>
+    /// Check 12 (slice 11 HP-008, contracts/host.md "Smoke check 12", ADR 0035), in three parts: (1) a sign-in as
+    /// <see cref="DemoAdministration.DeactivatedEmail"/> with the demo password shows the deactivated Notice
+    /// (<see cref="AccountTexts.SignInDeactivated"/>) and sets no session cookie; (2) the configured administrator signs in,
+    /// and <c>GET /admin/feedback?filter=all</c> holds the four demo items of <see cref="DemoAdministration.Accounts"/> with
+    /// their topics, senders and states, the Open ones newest first with dates the data's days apart, and the Resolved
+    /// item's detail card, reached through its row anchor, holds its internal note; (3) <c>GET /admin/accounts</c> shows the
+    /// deactivated demo account as "Deactivated" with its reason under the Tag, the others as "Active" and "Not taking part",
+    /// all with the same Joined month. The tool does not know the run time, so dates are checked relative to each other.
+    /// Every expected text comes from <c>HT.Application</c>. The deactivated account is used only for the refused sign-in.
+    /// The reason is the first failing part's, in contracts/host.md's order, and never names a message, note, reason or
+    /// account name (HP-010).
+    /// </summary>
+    private async Task<string> CheckDemoAdministrationAsync()
+    {
+        var name = $"demo administration {DemoAdministration.DeactivatedEmail}";
+        return await GuardAsync(name, async () =>
+        {
+            List<NamesPart> parts = [await DeactivatedSignInPartAsync().ConfigureAwait(false)];
+            using var client = _createClient();
+            if (!await SignInAsync(client, _options.AdministratorEmail, _options.AdministratorPassword).ConfigureAwait(false))
+            {
+                parts.Add(new NamesPart(0, 2, "the sign-in was refused"));
+                return PartsLine(name, parts);
+            }
+
+            parts.Add(await AdministrationFeedbackPartAsync(client).ConfigureAwait(false));
+            parts.Add(await AdministrationAccountsPartAsync(client).ConfigureAwait(false));
+            return PartsLine(name, parts);
+        }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Part 1 of check 12: on a new client, the sign-in post of the deactivated demo account with the demo password answers
+    /// 200 with the deactivated Notice and no <see cref="SessionCookieName"/> cookie.
+    /// </summary>
+    private async Task<NamesPart> DeactivatedSignInPartAsync()
+    {
+        using var client = _createClient();
+        using var response = await PostSignInAsync(client, DemoAdministration.DeactivatedEmail, _options.DemoPassword).ConfigureAwait(false);
+        if (response is not { StatusCode: HttpStatusCode.OK })
+        {
+            return new NamesPart(0, 1, "deactivated demo account is not refused at sign-in");
+        }
+
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+        return html.Contains(AccountTexts.SignInDeactivated, StringComparison.Ordinal) && !SetsSessionCookie(response)
+            ? new NamesPart(1, 1, null)
+            : new NamesPart(0, 1, "deactivated demo account is not refused at sign-in");
+    }
+
+    /// <summary>True when the response sets the session cookie, or a chunk of it.</summary>
+    private static bool SetsSessionCookie(HttpResponseMessage response) =>
+        response.Headers.TryGetValues("Set-Cookie", out var cookies)
+        && cookies.Any(cookie => cookie.StartsWith(SessionCookieName, StringComparison.Ordinal));
+
+    /// <summary>
+    /// Part 2 of check 12: <c>GET /admin/feedback?filter=all</c> (<see cref="PageReader.ReadFeedbackRows"/>) holds a row for
+    /// each demo item with its message, topic, sender and state; the Open ones are newest first, each the data's days after
+    /// the next; the Resolved row's anchor leads to a detail card that holds its note. The first problem is kept, in
+    /// contracts/host.md's order.
+    /// </summary>
+    private static async Task<NamesPart> AdministrationFeedbackPartAsync(HttpClient client)
+    {
+        var (status, html) = await GetPageAsync(client, FeedbackAllPath).ConfigureAwait(false);
+        if (status != HttpStatusCode.OK)
+        {
+            return new NamesPart(0, 1, $"GET {FeedbackAllPath} gave {StatusText(status)}");
+        }
+
+        var rows = PageReader.ReadFeedbackRows(html);
+        var found = new List<(DemoFeedbackItem Item, FeedbackListRow Row, int Index)>();
+        foreach (var item in DemoFeedbackItems())
+        {
+            var index = IndexOf(rows, row => string.Equals(row.Message, item.Message, StringComparison.Ordinal)
+                && string.Equals(row.Topic, FeedbackTexts.TopicText(item.Topic), StringComparison.Ordinal)
+                && string.Equals(row.From, item.Sender, StringComparison.Ordinal)
+                && string.Equals(row.Status, item.Resolved ? FeedbackTexts.ResolvedState : FeedbackTexts.OpenState, StringComparison.Ordinal));
+            if (index < 0)
+            {
+                return new NamesPart(0, 1, "feedback does not hold the demo items");
+            }
+
+            found.Add((item, rows[index], index));
+        }
+
+        var open = found.Where(f => !f.Item.Resolved).OrderBy(f => f.Item.SentDaysBefore).ToList();
+        var datesMatch = open.All(f => DayMonths.ContainsKey(f.Row.Date))
+            && Enumerable.Range(1, Math.Max(0, open.Count - 1)).All(i =>
+                open[i - 1].Index < open[i].Index
+                && Follows(open[i].Row.Date, open[i - 1].Row.Date, open[i].Item.SentDaysBefore - open[i - 1].Item.SentDaysBefore));
+        if (!datesMatch)
+        {
+            return new NamesPart(0, 1, "feedback dates do not match the demo items");
+        }
+
+        var noteProblem = await ResolvedNoteProblemAsync(client, found.Where(f => f.Item.Resolved).Select(f => (f.Item, f.Row))).ConfigureAwait(false);
+        return noteProblem is null ? new NamesPart(1, 1, null) : new NamesPart(0, 1, noteProblem);
+    }
+
+    /// <summary>
+    /// For each Resolved demo item, its detail card through the row anchor (<see cref="PageReader.ReadCardText"/> with the
+    /// topic as the card's title) holds its internal note; null when all do, otherwise the reason, which names no note or
+    /// link.
+    /// </summary>
+    private static async Task<string?> ResolvedNoteProblemAsync(HttpClient client, IEnumerable<(DemoFeedbackItem Item, FeedbackListRow Row)> resolved)
+    {
+        const string problem = "resolved demo item has no note";
+        foreach (var (item, row) in resolved)
+        {
+            if (row.Href is not { } href || !IsSitePath(href) || item.Note is not { } note)
+            {
+                return problem;
+            }
+
+            var (status, html) = await GetPageAsync(client, href).ConfigureAwait(false);
+            if (status != HttpStatusCode.OK)
+            {
+                return string.Create(CultureInfo.InvariantCulture, $"GET the resolved demo item gave {StatusText(status)}");
+            }
+
+            var card = PageReader.ReadCardText(html, FeedbackTexts.TopicText(item.Topic));
+            if (card is null || !card.Contains(note, StringComparison.Ordinal))
+            {
+                return problem;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Part 3 of check 12: <c>GET /admin/accounts</c> (<see cref="PageReader.ReadAccountRows"/>) has a row for each demo
+    /// administration email: a deactivated one "Deactivated" with its reason at the end of the line under the Tag, an
+    /// active one "Active" and "Not taking part"; all with the same Joined month, which is not "—".
+    /// </summary>
+    private static async Task<NamesPart> AdministrationAccountsPartAsync(HttpClient client)
+    {
+        var (status, html) = await GetPageAsync(client, AccountsPath).ConfigureAwait(false);
+        if (status != HttpStatusCode.OK)
+        {
+            return new NamesPart(0, 1, $"GET {AccountsPath} gave {StatusText(status)}");
+        }
+
+        var rows = PageReader.ReadAccountRows(html);
+        var shown = DemoAdministration.Accounts
+            .Select(account => (Account: account, Row: rows.FirstOrDefault(row => string.Equals(row.Email, account.Email, StringComparison.Ordinal))))
+            .ToList();
+        var joined = shown[0].Row?.Joined;
+        var match = joined is not null && !string.Equals(joined, AdministrationTexts.None, StringComparison.Ordinal)
+            && shown.All(s => s.Row is { } row && string.Equals(row.Joined, joined, StringComparison.Ordinal) && ShowsState(s.Account, row));
+        return match ? new NamesPart(1, 1, null) : new NamesPart(0, 1, "accounts do not show the demo states");
+    }
+
+    /// <summary>A deactivated demo account shows "Deactivated" with its reason under the Tag; an active one "Active" and "Not taking part".</summary>
+    private static bool ShowsState(DemoAdministrationAccount account, AccountListRow row) =>
+        account.Deactivation is { } deactivation
+            ? string.Equals(row.Status, AdministrationTexts.DeactivatedState, StringComparison.Ordinal)
+                && row.StatusLine is { } line && line.EndsWith(deactivation.Reason, StringComparison.Ordinal)
+            : string.Equals(row.Status, AdministrationTexts.ActiveState, StringComparison.Ordinal)
+                && string.Equals(row.Community, AdministrationTexts.NotTakingPart, StringComparison.Ordinal);
+
+    /// <summary>Every demo feedback item of <see cref="DemoAdministration.Accounts"/> with its sender, in the data's order.</summary>
+    private static IEnumerable<DemoFeedbackItem> DemoFeedbackItems() =>
+        DemoAdministration.Accounts.SelectMany(account => account.Feedback.Select(f =>
+            new DemoFeedbackItem(account.Email, f.Topic, f.Message, f.SentDaysBefore, f.Resolved, f.InternalNote)));
+
+    /// <summary>The index of the first row that matches, or -1.</summary>
+    private static int IndexOf<T>(IReadOnlyList<T> rows, Func<T, bool> match)
+    {
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (match(rows[i]))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
     /// One goal page of check 9: the status of <c>GET /goals</c>, then the page through its link there, then whether it
     /// <paramref name="shows"/> its expected text. The page is named by its position in <see cref="DemoGoalChanges.GoalNames"/> only.
     /// </summary>
@@ -1208,20 +1402,34 @@ public sealed class SmokeCheckRunner(Func<HttpClient> createClient, SmokeCheckOp
     /// <summary>
     /// Signs in through the sign-in page as a browser does: <c>GET /sign-in</c>, its antiforgery token and the
     /// <c>sign-in</c> form handler, then <c>POST /sign-in</c>. True when the answer is a redirect that does not go back
-    /// to <c>/sign-in</c>; the client then holds the session cookie. Used by checks 4 to 11.
+    /// to <c>/sign-in</c>; the client then holds the session cookie. Used by checks 4 to 12.
     /// </summary>
     private static async Task<bool> SignInAsync(HttpClient client, string email, string password)
+    {
+        using var response = await PostSignInAsync(client, email, password).ConfigureAwait(false);
+        return response is not null
+            && RedirectStatuses.Contains(response.StatusCode)
+            && response.Headers.Location is { } location
+            && !IsSignInPage(location);
+    }
+
+    /// <summary>
+    /// The answer to the sign-in post as a browser sends it (<c>GET /sign-in</c>, its antiforgery token and the
+    /// <c>sign-in</c> form handler, then <c>POST /sign-in</c>); null when the page, its handler or its token is missing.
+    /// Check 12 reads the answer of the deactivated demo account's refused sign-in from it.
+    /// </summary>
+    private static async Task<HttpResponseMessage?> PostSignInAsync(HttpClient client, string email, string password)
     {
         using var page = await client.GetAsync(new Uri(SignInPath, UriKind.Relative)).ConfigureAwait(false);
         if (page.StatusCode != HttpStatusCode.OK)
         {
-            return false;
+            return null;
         }
 
         var html = await page.Content.ReadAsStringAsync().ConfigureAwait(false);
         if (!PageReader.ReadHandlers(html).Contains(SignInHandler, StringComparer.Ordinal))
         {
-            return false;
+            return null;
         }
 
         string token;
@@ -1231,7 +1439,7 @@ public sealed class SmokeCheckRunner(Func<HttpClient> createClient, SmokeCheckOp
         }
         catch (InvalidOperationException)
         {
-            return false;
+            return null;
         }
 
         using var form = new FormUrlEncodedContent(
@@ -1241,10 +1449,7 @@ public sealed class SmokeCheckRunner(Func<HttpClient> createClient, SmokeCheckOp
             new("__RequestVerificationToken", token),
             new("_handler", SignInHandler),
         ]);
-        using var response = await client.PostAsync(new Uri(SignInPath, UriKind.Relative), form).ConfigureAwait(false);
-        return RedirectStatuses.Contains(response.StatusCode)
-            && response.Headers.Location is { } location
-            && !IsSignInPage(location);
+        return await client.PostAsync(new Uri(SignInPath, UriKind.Relative), form).ConfigureAwait(false);
     }
 
     private static bool IsSignInPage(Uri location)
@@ -1258,6 +1463,9 @@ public sealed class SmokeCheckRunner(Func<HttpClient> createClient, SmokeCheckOp
 
     /// <summary>The <c>later</c> timing: its duration and how many requests it covers.</summary>
     private readonly record struct LaterTiming(long Milliseconds, int Requests);
+
+    /// <summary>One demo feedback item of check 12 with its sender (slice 11 FR-050).</summary>
+    private sealed record DemoFeedbackItem(string Sender, FeedbackTopic Topic, string Message, int SentDaysBefore, bool Resolved, string? Note);
 
     /// <summary>
     /// A goal page of check 6: the goal's index in <see cref="DemoHistory.GoalNames"/>, its History card's expected texts

@@ -1,3 +1,4 @@
+using HT.Application.Accounts;
 namespace HT.Application.Reports;
 
 /// <summary>The outcomes of reading a goal's attempts, in FR-014's check order (contracts/application-api.md "AttemptService").</summary>
@@ -7,6 +8,9 @@ public enum AttemptListOutcome
     NotForAdministrators,
     NotFound,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -33,6 +37,10 @@ public sealed class AttemptListResult
     internal static AttemptListResult Refused(AttemptListOutcome outcome, string message) => new(outcome, message, []);
 
     internal static AttemptListResult Found(IReadOnlyList<AttemptView> attempts) => new(AttemptListOutcome.Found, null, attempts);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static AttemptListResult Deactivated { get; } =
+        Refused(AttemptListOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of reading one attempt, in FR-014's check order (contracts/application-api.md "AttemptService").</summary>
@@ -43,6 +51,9 @@ public enum AttemptReadOutcome
     NotFound,
     AttemptNotFound,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -70,6 +81,10 @@ public sealed class AttemptReadResult
     internal static AttemptReadResult Refused(AttemptReadOutcome outcome, string message) => new(outcome, message, null);
 
     internal static AttemptReadResult Found(AttemptDetails details) => new(AttemptReadOutcome.Found, null, details);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static AttemptReadResult Deactivated { get; } =
+        Refused(AttemptReadOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of reading the goal history, in FR-023's check order (contracts/application-api.md "AttemptService").</summary>
@@ -78,6 +93,9 @@ public enum GoalHistoryListOutcome
     NotSignedIn,
     NotForAdministrators,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -105,4 +123,8 @@ public sealed class GoalHistoryListResult
 
     internal static GoalHistoryListResult Found(IReadOnlyList<EndedAttemptView> entries) =>
         new(GoalHistoryListOutcome.Found, null, entries);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static GoalHistoryListResult Deactivated { get; } =
+        Refused(GoalHistoryListOutcome.Deactivated, AccountTexts.Deactivated);
 }

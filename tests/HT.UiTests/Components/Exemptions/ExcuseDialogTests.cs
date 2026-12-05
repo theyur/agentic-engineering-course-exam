@@ -1,5 +1,6 @@
 using AngleSharp.Dom;
 using Bunit;
+using HT.Application.Accounts;
 using HT.Application.Goals;
 using HT.Application.Records;
 using HT.Domain.Accounts;
@@ -202,5 +203,18 @@ public sealed class ExcuseDialogTests : BunitContext
         Assert.Single(cut.FindAll("[role=dialog]"));
         Assert.Equal(0, _saved);
         Assert.Empty(_records.ExemptionsOfGoal(goal).Excusals);
+    }
+
+    [Fact]
+    public async Task R_17_a_Deactivated_acting_user_gets_the_forced_navigation_and_nothing_is_excused()
+    {
+        var (cut, goal) = await OpenAsync();
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateStored(_user.AccountId!.Value);
+
+        await ExcuseAsync(cut);
+
+        this.AssertSessionEnded();
+        Assert.Empty(_records.ExemptionsOfGoal(goal).Excusals);
+        Assert.Equal(0, _saved);
     }
 }

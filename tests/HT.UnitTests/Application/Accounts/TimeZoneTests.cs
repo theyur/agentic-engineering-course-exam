@@ -352,6 +352,29 @@ public sealed class TimeZoneTests
         Assert.Equal(0, _world.Goals.TimeZoneWriteCount);
     }
 
+    [Fact]
+    public async Task FR_031_a_deactivated_account_gets_the_deactivated_refusal_before_any_other_check_and_nothing_changes()
+    {
+        var user = Registered(_world, KyivId);
+        Started(user, PerDay());
+        _world.Accounts.Deactivate(user.AccountId!.Value, Utc(2026, 11, 17, 9), "Spam display name x7");
+        var ownerReadsBefore = _world.Goals.OwnerGoalReads;
+
+        var read = await _world.Profiles.GetTimeZoneAsync(user, None);
+        var refusedValue = await ChangeAsync(user, "Mars/Olympus");
+        var namedValue = await ChangeAsync(user, NewYorkId);
+
+        Assert.Equal((TimeZoneReadOutcome.Deactivated, "This account is deactivated.", (string?)null), (read.Outcome, read.Message, read.TimeZone));
+        foreach (var change in new[] { refusedValue, namedValue })
+        {
+            Assert.Equal((TimeZoneChangeOutcome.Deactivated, "This account is deactivated."), (change.Outcome, change.Message));
+        }
+
+        Assert.Equal(ownerReadsBefore, _world.Goals.OwnerGoalReads);
+        Assert.Equal(0, _world.Goals.TimeZoneWriteCount);
+        Assert.Equal(KyivId, StoredZoneOf(user));
+    }
+
     // ---- Conflicts (research R-08) -------------------------------------------------------------------------------
 
     [Fact]

@@ -2,8 +2,14 @@
 @inject AccountService AccountService
 @* design/pages/PageSignIn: the form card. A static SSR form (research R-08): a failure shows the single message
    under the password field with the email kept and the password emptied; on success it raises OnSucceeded with
-   the result and the "Keep me signed in" choice. There is no "Forgot password?" (ADR 0009). *@
+   the result and the "Keep me signed in" choice. There is no "Forgot password?" (ADR 0009). Slice 11 (HP-007): the
+   correct password of a deactivated account shows the result's text as a Notice (role="alert") at the top of the form
+   card instead, with no error under the password field and no session. *@
 <EditForm Model="Input" method="post" FormName="sign-in" OnSubmit="SubmitAsync" class="ht-card ht-stack" novalidate>
+    @if (_notice is { } notice)
+    {
+        <Notice Neutral="true" Role="alert">@notice</Notice>
+    }
     <TextField Id="sign-in-email"
                Label="Email"
                Type="email"
@@ -30,11 +36,14 @@
 
     private string? _error;
 
+    private string? _notice;
+
     protected override void OnInitialized() => Input ??= new SignInInput();
 
     private async Task SubmitAsync()
     {
         _error = null;
+        _notice = null;
         var result = await AccountService.SignInAsync(Input.Email, Input.Password, CancellationToken.None);
         if (result.Outcome == SignInOutcome.SignedIn)
         {
@@ -42,7 +51,15 @@
             return;
         }
 
-        _error = result.Message;
+        if (result.Outcome == SignInOutcome.Deactivated)
+        {
+            _notice = result.Message;
+        }
+        else
+        {
+            _error = result.Message;
+        }
+
         Input.Password = null;
     }
 

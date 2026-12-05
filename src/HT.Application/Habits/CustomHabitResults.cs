@@ -1,3 +1,4 @@
+using HT.Application.Accounts;
 using HT.Domain.Habits;
 
 namespace HT.Application.Habits;
@@ -25,6 +26,9 @@ public enum CustomHabitListOutcome
     NotSignedIn,
     NotForAdministrators,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>The acting user's own custom habits in name order.</summary>
@@ -47,6 +51,10 @@ public sealed class CustomHabitListResult
     internal static CustomHabitListResult Refused(CustomHabitListOutcome outcome, string message) => new(outcome, message, []);
 
     internal static CustomHabitListResult Found(IReadOnlyList<CustomHabitView> habits) => new(CustomHabitListOutcome.Found, null, habits);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static CustomHabitListResult Deactivated { get; } =
+        Refused(CustomHabitListOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of <see cref="CustomHabitService.GetAsync"/>, in FR-016's check order.</summary>
@@ -56,6 +64,9 @@ public enum CustomHabitOutcome
     NotForAdministrators,
     NotFound,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>One of the acting user's own custom habits.</summary>
@@ -78,6 +89,10 @@ public sealed class CustomHabitResult
     internal static CustomHabitResult Refused(CustomHabitOutcome outcome, string message) => new(outcome, message, null);
 
     internal static CustomHabitResult Found(CustomHabitView habit) => new(CustomHabitOutcome.Found, null, habit);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static CustomHabitResult Deactivated { get; } =
+        Refused(CustomHabitOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of <see cref="CustomHabitService.CreateAsync"/>, in FR-016's check order.</summary>
@@ -93,6 +108,9 @@ public enum CustomHabitCreateOutcome
     IconMissing,
     NameTaken,
     Created,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>The result of creating a custom habit.</summary>
@@ -115,6 +133,10 @@ public sealed class CustomHabitCreateResult
     internal static CustomHabitCreateResult Refused(CustomHabitCreateOutcome outcome, string message) => new(outcome, message, null);
 
     internal static CustomHabitCreateResult Created(HabitId id) => new(CustomHabitCreateOutcome.Created, null, id);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static CustomHabitCreateResult Deactivated { get; } =
+        Refused(CustomHabitCreateOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of <see cref="CustomHabitService.EditAsync"/>, in FR-016's check order.</summary>
@@ -131,6 +153,9 @@ public enum CustomHabitEditOutcome
     IconMissing,
     NameTaken,
     Saved,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>The result of editing a custom habit.</summary>
@@ -149,6 +174,10 @@ public sealed class CustomHabitEditResult
     internal static CustomHabitEditResult Refused(CustomHabitEditOutcome outcome, string message) => new(outcome, message);
 
     internal static CustomHabitEditResult Saved { get; } = new(CustomHabitEditOutcome.Saved, null);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static CustomHabitEditResult Deactivated { get; } =
+        Refused(CustomHabitEditOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of <see cref="CustomHabitService.DeleteAsync"/>, in FR-016's check order.</summary>
@@ -161,6 +190,9 @@ public enum CustomHabitDeleteOutcome
 
     /// <summary>At least one of the user's goals uses the habit, so it was not deleted (FR-035). Appended after slice 2's members.</summary>
     UsedByGoals,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>The result of deleting a custom habit for good.</summary>
@@ -179,4 +211,8 @@ public sealed class CustomHabitDeleteResult
     internal static CustomHabitDeleteResult Refused(CustomHabitDeleteOutcome outcome, string message) => new(outcome, message);
 
     internal static CustomHabitDeleteResult Deleted { get; } = new(CustomHabitDeleteOutcome.Deleted, null);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static CustomHabitDeleteResult Deactivated { get; } =
+        Refused(CustomHabitDeleteOutcome.Deactivated, AccountTexts.Deactivated);
 }

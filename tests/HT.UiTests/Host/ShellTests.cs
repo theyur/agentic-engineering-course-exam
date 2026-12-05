@@ -1,9 +1,13 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using HT.Domain.Accounts;
 
 namespace HT.UiTests.Host;
 
-/// <summary>US5-AS1, AS2, AS6, AS7, AS10, HP-010: every page has the shell; Home and Privacy need no sign-in.</summary>
+/// <summary>
+/// US5-AS1, AS2, AS6, AS7, AS10, HP-010: every page has the shell; Home and Privacy need no sign-in. Slice 11 HP-001: a
+/// registered user's prerendered footer has "Send feedback"; a visitor's and an administrator's do not.
+/// </summary>
 [Collection(HostCollection.Name)]
 public sealed partial class ShellTests(HostFixture host)
 {
@@ -57,6 +61,30 @@ public sealed partial class ShellTests(HostFixture host)
     }
 
     [Theory]
+    [InlineData("/privacy")]
+    [InlineData("/catalog")]
+    public async Task Slice_11_HP_001_a_registered_users_prerendered_footer_has_send_feedback_and_an_administrators_does_not(string path)
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        using var user = await host.SignedInBrowserAsync($"ui-sh-user-{suffix}@example.com", Role.RegisteredUser);
+        using var administrator = await host.SignedInBrowserAsync($"ui-sh-admin-{suffix}@example.com", Role.Administrator);
+
+        var userFooter = Footer((await user.GetPageAsync(path)).Html);
+        var administratorFooter = Footer((await administrator.GetPageAsync(path)).Html);
+
+        Assert.Contains("<button type=\"button\" class=\"ht-footer__link\" aria-haspopup=\"dialog\">Send feedback</button>", userFooter, StringComparison.Ordinal);
+        Assert.Contains("<a href=\"/privacy\">Privacy</a>", administratorFooter, StringComparison.Ordinal);
+        Assert.DoesNotContain("Send feedback", administratorFooter, StringComparison.Ordinal);
+    }
+
+    private static string Footer(string html)
+    {
+        var footer = FooterPattern().Match(html);
+        Assert.True(footer.Success, "The page has the footer.");
+        return footer.Value;
+    }
+
+    [Theory]
     [InlineData("/")]
     [InlineData("/register")]
     public async Task HP_016_App_loads_js_time_zone_js_once_after_blazor_web_js(string path)
@@ -100,6 +128,9 @@ public sealed partial class ShellTests(HostFixture host)
         Assert.DoesNotContain("href=\"/register\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain("Keep the habits you choose", html, StringComparison.Ordinal);
     }
+
+    [GeneratedRegex("<footer class=\"ht-footer\">.*?</footer>", RegexOptions.Singleline)]
+    private static partial Regex FooterPattern();
 
     [GeneratedRegex("""<script src="(?<src>[^"]*)"></script>""")]
     private static partial Regex ScriptSource();

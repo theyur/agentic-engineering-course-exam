@@ -1,7 +1,9 @@
 @using HT.Application.Accounts
 @using HT.Domain.Accounts
 @using HT.Domain.Time
+@using HT.Ui.Account
 @inject ProfileService Profiles
+@inject NavigationManager Navigation
 @* design/pages/PageProfile, slice 4 (HP-015): the "Time zone" form of the Account card, for every account. A static
    SSR form: a select of UTC, then the installation's named time zones in ordinal order, plus the current value when
    it is not among them, so the current value is always selected. Save calls the use case; a change shows the
@@ -68,6 +70,12 @@
     {
         Input ??= new TimeZoneInput();
         var result = await Profiles.GetTimeZoneAsync(ActingUser, CancellationToken.None);
+        if (result.Outcome == TimeZoneReadOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         _current = result.TimeZone;
     }
 
@@ -77,6 +85,12 @@
         _error = null;
 
         var result = await Profiles.ChangeTimeZoneAsync(ActingUser, Input.TimeZone, CancellationToken.None);
+        if (result.Outcome == TimeZoneChangeOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         switch (result.Outcome)
         {
             case TimeZoneChangeOutcome.Changed:

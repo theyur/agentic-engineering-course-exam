@@ -1,5 +1,6 @@
 @using HT.Application.Community
 @using HT.Domain.Accounts
+@using HT.Ui.Account
 @inject CommunityService Community
 @inject NavigationManager Navigation
 @* design/pages/PageProfile, "Slice 9 state" (HP-003, HP-007, research R-09): the left card of the Profile's Community
@@ -78,6 +79,12 @@
         _error = null;
 
         var result = await Community.SaveParticipationAsync(ActingUser, Input.TakesPart, Input.PublicDisplayName, CancellationToken.None);
+        if (result.Outcome == ParticipationSaveOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         switch (result.Outcome)
         {
             case ParticipationSaveOutcome.Saved:

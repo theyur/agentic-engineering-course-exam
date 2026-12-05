@@ -263,6 +263,134 @@ public sealed class SignInTests
         }
     }
 
+    [Fact]
+    public async Task US3_AS2_a_deactivated_account_with_the_correct_password_gets_the_notice_no_acting_user_and_a_reset_count()
+    {
+        // Slice 11 (FR-030, D-4): the notice only after the correct password, and the correct password resets the count.
+        var account = _store.Add("deact-right@example.com", Password, block: new SignInBlock(3, null));
+        _store.Deactivate(account.Id, At(8, 0, 0), "Spam display name x7");
+
+        var result = await SignInAsync("deact-right@example.com", Password);
+
+        Assert.Equal(SignInOutcome.Deactivated, result.Outcome);
+        Assert.Equal("This account is deactivated. Contact the administrators.", result.Message);
+        Assert.Null(result.ActingUser);
+        Assert.Null(result.PasswordVersion);
+        Assert.Equal(SignInBlock.None, _store.Find("deact-right@example.com")!.SignInBlock);
+        Assert.Equal(1, _store.SuccessfulSaveCount);
+    }
+
+    [Fact]
+    public async Task US3_AS3_a_deactivated_account_with_a_wrong_password_fails_and_counts_a_failure()
+    {
+        var account = _store.Add("deact-wrong@example.com", Password, block: new SignInBlock(1, null));
+        _store.Deactivate(account.Id, At(8, 0, 0), "Spam display name x7");
+
+        var result = await SignInAsync("deact-wrong@example.com", WrongPassword);
+
+        AssertFailed(result);
+        Assert.Null(result.PasswordVersion);
+        Assert.Equal(new SignInBlock(2, null), _store.Find("deact-wrong@example.com")!.SignInBlock);
+    }
+
+    [Fact]
+    public async Task US3_AS4_a_blocked_deactivated_account_with_the_correct_password_fails_without_a_password_check()
+    {
+        var account = _store.Add("deact-block@example.com", Password, block: new SignInBlock(5, At(9, 0, 0)));
+        _store.Deactivate(account.Id, At(8, 0, 0), "Spam display name x7");
+        _clock.SetUtcNow(At(9, 2, 0));
+
+        var result = await SignInAsync("deact-block@example.com", Password);
+
+        AssertFailed(result);
+        Assert.Equal(0, _store.PasswordCheckCount);
+        Assert.Equal(0, _store.SaveCount);
+        Assert.Equal(new SignInBlock(5, At(9, 0, 0)), _store.Find("deact-block@example.com")!.SignInBlock);
+    }
+
+    [Fact]
+    public async Task A_deactivation_between_the_check_and_the_save_gives_the_notice_for_the_correct_password()
+    {
+        // Research R-04: the deactivation renews the version, so the save loses; the re-read account is deactivated, the
+        // password is checked once more against the new version, and the count is reset with a save bound to it.
+        _store.Add("deact-race-right@example.com", Password, block: new SignInBlock(2, null));
+        _store.DeactivateAfterNextCheck(At(9, 0, 0), "Spam display name x7");
+
+        var result = await SignInAsync("deact-race-right@example.com", Password);
+
+        Assert.Equal(SignInOutcome.Deactivated, result.Outcome);
+        Assert.Equal(AccountTexts.SignInDeactivated, result.Message);
+        Assert.Null(result.ActingUser);
+        Assert.Null(result.PasswordVersion);
+        Assert.Equal(2, _store.PasswordCheckCount);
+        Assert.Equal(1, _store.SuccessfulSaveCount);
+        Assert.Equal(SignInBlock.None, _store.Find("deact-race-right@example.com")!.SignInBlock);
+    }
+
+    [Fact]
+    public async Task A_deactivation_between_the_lookup_and_the_check_gives_the_notice_and_no_session()
+    {
+        // PR #48 review: the deactivation renews the version before the check, so the save binds to the new version and
+        // wins while the account read by email is still active; the account is read once more before a session is issued.
+        _store.Add("deact-race-early@example.com", Password, block: new SignInBlock(2, null));
+        _store.DeactivateBeforeNextCheck(At(9, 0, 0), "Spam display name x7");
+
+        var result = await SignInAsync("deact-race-early@example.com", Password);
+
+        Assert.Equal(SignInOutcome.Deactivated, result.Outcome);
+        Assert.Equal(AccountTexts.SignInDeactivated, result.Message);
+        Assert.Null(result.ActingUser);
+        Assert.Null(result.PasswordVersion);
+        Assert.Equal(1, _store.PasswordCheckCount);
+        Assert.Equal(1, _store.SuccessfulSaveCount);
+        Assert.Equal(SignInBlock.None, _store.Find("deact-race-early@example.com")!.SignInBlock);
+    }
+
+    [Fact]
+    public async Task A_deactivated_account_whose_saves_keep_losing_has_its_password_checked_again_only_once()
+    {
+        // Research R-04: the second check happens once per attempt; later lost saves retry with its version.
+        _store.Add("deact-race-lost@example.com", Password, block: new SignInBlock(2, null));
+        _store.DeactivateAfterNextCheck(At(9, 0, 0), "Spam display name x7");
+        _store.LoseNextSaves(3);
+
+        var result = await SignInAsync("deact-race-lost@example.com", Password);
+
+        Assert.Equal(SignInOutcome.Deactivated, result.Outcome);
+        Assert.Equal(2, _store.PasswordCheckCount);
+        Assert.Equal(4, _store.SaveCount);
+        Assert.Equal(1, _store.SuccessfulSaveCount);
+    }
+
+    [Fact]
+    public async Task A_deactivation_between_the_check_and_the_save_fails_and_counts_a_wrong_password()
+    {
+        _store.Add("deact-race-wrong@example.com", Password, block: new SignInBlock(2, null));
+        _store.DeactivateAfterNextCheck(At(9, 0, 0), "Spam display name x7");
+
+        var result = await SignInAsync("deact-race-wrong@example.com", WrongPassword);
+
+        AssertFailed(result);
+        Assert.Equal(1, _store.PasswordCheckCount);
+        Assert.Equal(new SignInBlock(3, null), _store.Find("deact-race-wrong@example.com")!.SignInBlock);
+    }
+
+    [Fact]
+    public async Task A_password_version_change_on_an_active_account_still_fails_closed()
+    {
+        // Research R-04: only a re-read deactivated account is checked again; an active one keeps slice 1's rule (HP-007).
+        var account = _store.Add("active-race@example.com", Password, block: new SignInBlock(1, null));
+        _store.ChangePasswordAfterNextCheck("running34");
+
+        var result = await SignInAsync("active-race@example.com", Password);
+
+        AssertFailed(result);
+        Assert.Equal(1, _store.PasswordCheckCount);
+        Assert.Equal(0, _store.SuccessfulSaveCount);
+        Assert.Null(_store.Find("active-race@example.com")!.Deactivation);
+        Assert.Equal("running34", _store.PasswordOf(account.Id));
+    }
+
     private static DateTimeOffset At(int hour, int minute, int second) =>
         new(2026, 11, 11, hour, minute, second, TimeSpan.Zero);
 

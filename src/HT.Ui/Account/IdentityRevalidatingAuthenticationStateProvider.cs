@@ -9,7 +9,8 @@ namespace HT.Ui.Account;
 
 /// <summary>
 /// Revalidates the session of an open interactive circuit every 30 minutes against the account's security stamp,
-/// so a page left open in another browser loses access after a password change (HP-007, research R-09).
+/// so a page left open in another browser loses access after a password change (HP-007, research R-09)
+/// or a deactivation (slice 11 HP-006, research R-05).
 /// Requests are checked on every load by the cookie's security-stamp validator; this covers the circuit.
 /// </summary>
 internal sealed class IdentityRevalidatingAuthenticationStateProvider(
@@ -26,8 +27,8 @@ internal sealed class IdentityRevalidatingAuthenticationStateProvider(
 
     /// <summary>
     /// True when the principal's security-stamp claim equals the account's stored stamp; false for a principal
-    /// without a stamp or for an account that no longer exists. Reads in a new scope, as the circuit outlives
-    /// any one request.
+    /// without a stamp, for an account that no longer exists, and for a deactivated account (read from the same
+    /// loaded user, no extra read). Reads in a new scope, as the circuit outlives any one request.
     /// </summary>
     internal async Task<bool> IsSecurityStampCurrentAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
     {
@@ -36,7 +37,7 @@ internal sealed class IdentityRevalidatingAuthenticationStateProvider(
 
         await using var scope = scopeFactory.CreateAsyncScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<HtUser>>();
-        if (await users.GetUserAsync(principal) is not { } user)
+        if (await users.GetUserAsync(principal) is not { } user || user.DeactivatedAt is not null)
         {
             return false;
         }

@@ -423,6 +423,28 @@ public sealed class GoalCreateTests
     }
 
     [Fact]
+    public async Task FR_031_a_deactivation_found_by_the_reread_after_a_TimeZoneChanged_gives_the_refusal_and_no_goal()
+    {
+        // The zone change makes the first write lose; the deactivation in the same window is seen only by the reread.
+        var reading = _world.CatalogHabits.Add(HabitSamples.Reading());
+        _world.Clock.SetUtcNow(Instants.Utc("2026-11-18T22:30:00Z"));
+        var user = RegisteredUser(_world.Accounts, "UTC");
+        var service = _world.ServiceChangingBeforeFirstCreate(() =>
+        {
+            _world.Accounts.SetStoredTimeZone(user.AccountId!.Value, GoalInputs.Kyiv);
+            _world.Accounts.Deactivate(user.AccountId!.Value, new DateTimeOffset(2026, 11, 18, 22, 30, 0, TimeSpan.Zero), "Spam display name x7");
+            return Task.CompletedTask;
+        });
+
+        var result = await service.CreateAsync(user, Input(Catalog(reading), new DateOnly(2026, 11, 19)), CancellationToken.None);
+
+        Assert.Equal(GoalCreateOutcome.Deactivated, result.Outcome);
+        Assert.Equal("This account is deactivated.", result.Message);
+        Assert.Equal(1, _world.Goals.CreateCount);
+        Assert.Empty(_world.Goals.Goals);
+    }
+
+    [Fact]
     public async Task Nine_TimeZoneChanged_in_a_row_still_create_the_goal()
     {
         var reading = _world.CatalogHabits.Add(HabitSamples.Reading());

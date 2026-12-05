@@ -68,6 +68,11 @@ public sealed class RecordingService
         var access = await CheckAccessAsync(actingUser, goal, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return RecordWriteResult.Deactivated;
+            }
+
             return RecordWriteResult.Refused(WriteOutcomeOf(refusal), access.Message!);
         }
 
@@ -151,6 +156,11 @@ public sealed class RecordingService
         var access = await CheckAccessAsync(actingUser, goal, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return RecordWriteResult.Deactivated;
+            }
+
             return RecordWriteResult.Refused(WriteOutcomeOf(refusal), access.Message!);
         }
 
@@ -212,6 +222,11 @@ public sealed class RecordingService
         var access = await CheckAccessAsync(actingUser, goal, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return RecordWriteResult.Deactivated;
+            }
+
             return RecordWriteResult.Refused(WriteOutcomeOf(refusal), access.Message!);
         }
 
@@ -261,6 +276,11 @@ public sealed class RecordingService
         var access = await CheckAccessAsync(actingUser, goal, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return NoteSaveResult.Deactivated;
+            }
+
             return NoteSaveResult.Refused(NoteOutcomeOf(refusal), access.Message!);
         }
 
@@ -316,6 +336,11 @@ public sealed class RecordingService
         var access = await CheckAccessAsync(actingUser, goal, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return RecentNotesResult.Deactivated;
+            }
+
             return RecentNotesResult.Refused(RecentNotesOutcomeOf(refusal), access.Message!);
         }
 
@@ -377,6 +402,11 @@ public sealed class RecordingService
         var access = await CheckAccessAsync(actingUser, goal, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return HistoryResult.Deactivated;
+            }
+
             return HistoryResult.Refused(HistoryOutcomeOf(refusal), access.Message!);
         }
 
@@ -423,6 +453,11 @@ public sealed class RecordingService
         var access = await CheckAccessAsync(actingUser, goal, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return RecordableResult.Deactivated;
+            }
+
             return RecordableResult.Refused(RecordableOutcomeOf(refusal), access.Message!);
         }
 
@@ -475,12 +510,21 @@ public sealed class RecordingService
             return Access.Refused(AccessRefusal.NotSignedIn, AccountTexts.NotSignedIn);
         }
 
+        // Slice 11 (FR-031, research R-03): the one read of the acting account, right after "You are not signed in.";
+        // a deactivated account is refused before the role check. An acting user with no stored account keeps today's
+        // results (FR-042).
+        var acting = await ActingAccountCheck.CheckAsync(_accounts, actingUser, cancellationToken).ConfigureAwait(false);
+        if (acting.State == ActingAccountState.Deactivated)
+        {
+            return Access.Refused(AccessRefusal.Deactivated, AccountTexts.Deactivated);
+        }
+
         if (actingUser.Role != Role.RegisteredUser)
         {
             return Access.Refused(AccessRefusal.NotForAdministrators, GoalTexts.NotForAdministrators);
         }
 
-        if (await _accounts.FindByIdAsync(owner, cancellationToken).ConfigureAwait(false) is null)
+        if (acting.Account is null)
         {
             return Access.Refused(AccessRefusal.NotSignedIn, AccountTexts.NotSignedIn);
         }
@@ -599,6 +643,7 @@ public sealed class RecordingService
         NotSignedIn,
         NotForAdministrators,
         NotFound,
+        Deactivated,
     }
 
     /// <summary>The acting user's account and goal, or why the use case refuses before anything else is looked at.</summary>

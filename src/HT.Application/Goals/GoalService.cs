@@ -68,6 +68,11 @@ public sealed class GoalService
         var access = await AccessAsync(actingUser, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return GoalStartResult.Deactivated;
+            }
+
             return GoalStartResult.Refused(refusal == AccessRefusal.NotSignedIn ? GoalStartOutcome.NotSignedIn : GoalStartOutcome.NotForAdministrators, access.Message!);
         }
 
@@ -136,6 +141,11 @@ public sealed class GoalService
         var access = await AccessAsync(actingUser, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return GoalCreateResult.Deactivated;
+            }
+
             return GoalCreateResult.Refused(refusal == AccessRefusal.NotSignedIn ? GoalCreateOutcome.NotSignedIn : GoalCreateOutcome.NotForAdministrators, access.Message!, null);
         }
 
@@ -181,6 +191,12 @@ public sealed class GoalService
                 return GoalCreateResult.Refused(GoalCreateOutcome.NotSignedIn, AccountTexts.NotSignedIn, null);
             }
 
+            // Slice 11 (FR-031): a deactivation committed during this create is refused here, before another write.
+            if (reread.Deactivation is not null)
+            {
+                return GoalCreateResult.Deactivated;
+            }
+
             account = reread;
         }
     }
@@ -198,6 +214,11 @@ public sealed class GoalService
         var access = await AccessAsync(actingUser, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return GoalListResult.Deactivated;
+            }
+
             return GoalListResult.Refused(refusal == AccessRefusal.NotSignedIn ? GoalListOutcome.NotSignedIn : GoalListOutcome.NotForAdministrators, access.Message!);
         }
 
@@ -223,6 +244,11 @@ public sealed class GoalService
         var access = await AccessAsync(actingUser, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return GoalReadResult.Deactivated;
+            }
+
             return GoalReadResult.Refused(refusal == AccessRefusal.NotSignedIn ? GoalReadOutcome.NotSignedIn : GoalReadOutcome.NotForAdministrators, access.Message!);
         }
 
@@ -248,6 +274,11 @@ public sealed class GoalService
         var access = await AccessAsync(actingUser, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return GoalCalendarResult.Deactivated;
+            }
+
             return GoalCalendarResult.Refused(refusal == AccessRefusal.NotSignedIn ? GoalCalendarOutcome.NotSignedIn : GoalCalendarOutcome.NotForAdministrators, access.Message!);
         }
 
@@ -365,12 +396,21 @@ public sealed class GoalService
             return Access.Refused(AccessRefusal.NotSignedIn, AccountTexts.NotSignedIn);
         }
 
+        // Slice 11 (FR-031, research R-03): the one read of the acting account, right after "You are not signed in.";
+        // a deactivated account is refused before the role check. An acting user with no stored account keeps today's
+        // results (FR-042).
+        var acting = await ActingAccountCheck.CheckAsync(_accounts, actingUser, cancellationToken).ConfigureAwait(false);
+        if (acting.State == ActingAccountState.Deactivated)
+        {
+            return Access.Refused(AccessRefusal.Deactivated, AccountTexts.Deactivated);
+        }
+
         if (actingUser.Role != Role.RegisteredUser)
         {
             return Access.Refused(AccessRefusal.NotForAdministrators, GoalTexts.NotForAdministrators);
         }
 
-        var account = await _accounts.FindByIdAsync(owner, cancellationToken).ConfigureAwait(false);
+        var account = acting.Account;
         return account is null ? Access.Refused(AccessRefusal.NotSignedIn, AccountTexts.NotSignedIn) : new Access(owner, account, null, null);
     }
 
@@ -484,6 +524,7 @@ public sealed class GoalService
     {
         NotSignedIn,
         NotForAdministrators,
+        Deactivated,
     }
 
     /// <summary>The acting user's account, or why the use case refuses before any identifier is looked at.</summary>

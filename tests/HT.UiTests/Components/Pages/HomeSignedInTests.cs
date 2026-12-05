@@ -322,4 +322,16 @@ public sealed class HomeSignedInTests : BunitContext
         Assert.DoesNotContain("ana", cut.Markup, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Welcome", cut.Markup, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void R_17_a_Deactivated_registered_user_gets_the_forced_navigation()
+    {
+        var id = _authorization.SignIn("RegisteredUser");
+        this.DeactivateAccount(id);
+
+        var cut = Render<Home>();
+
+        this.AssertSessionEnded();
+        Assert.Empty(cut.FindAll(".ht-home__panel"));
+    }
 }

@@ -1,0 +1,23 @@
+@rendermode InteractiveServer
+@using HT.Application.Feedback
+@using HT.Domain.Accounts
+@using HT.Ui.Account
+@inject ActingUserAccessor ActingUsers
+@* design/components/Footer, slice 11 state (HP-001; contracts/host.md "Send feedback"; research R-13): the interactive
+   island of the static footer. "Send feedback" (button.ht-footer__link, aria-haspopup="dialog") opens the
+   FeedbackDialog with the signed-in acting user; when the dialog closes, focus returns to the button. The Footer shows
+   the island only for a signed-in registered user; the use case checks the acting user again. *@
+<button type="button" class="ht-footer__link" aria-haspopup="dialog" @ref="_button" @onclick="OpenAsync">@FeedbackTexts.SendFeedback</button>
+<FeedbackDialog Open="_open" OnClose="() => _open = false" ReturnFocus="_button" ActingUser="_actingUser" />
+
+@code {
+    private ElementReference _button;
+    private bool _open;
+    private ActingUser _actingUser = ActingUser.Anonymous;
+
+    private async Task OpenAsync()
+    {
+        _actingUser = await ActingUsers.GetAsync();
+        _open = true;
+    }
+}

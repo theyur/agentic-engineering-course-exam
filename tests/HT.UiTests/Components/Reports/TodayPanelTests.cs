@@ -1,5 +1,6 @@
 using Bunit;
 using Bunit.TestDoubles;
+using HT.Application.Accounts;
 using HT.Application.Goals;
 using HT.Application.Records;
 using HT.Domain.Accounts;
@@ -69,7 +70,7 @@ public sealed class TodayPanelTests : BunitContext
         ScheduleKind = ScheduleKind.FixedDays, Days = days.ToHashSet(),
     };
 
-    private async Task ArrangeAsync()
+    private async Task<ActingUser> ArrangeAsync()
     {
         var user = SignInUser();
         var reading = await CreateAsync(user, "Reading", MinutesOn(Enum.GetValues<DayOfWeek>()), Mon9);
@@ -83,6 +84,7 @@ public sealed class TodayPanelTests : BunitContext
         Assert.True(NoteText.TryCreate("Away.", out var note, out _));
         _records.SeedNote(reading, new DateOnly(2026, 11, 13), note!);
         _clock.SetUtcNow(Tue17TenOClock);
+        return user;
     }
 
     private static string Text(AngleSharp.Dom.IElement element) =>
@@ -461,5 +463,47 @@ public sealed class TodayPanelTests : BunitContext
         Assert.DoesNotContain(Rows(cut), r => r.Name == Walking + " Attempt 1");
         Assert.Equal("3", Tile(cut, "Pending · still can record").QuerySelector(".ht-tile__value")!.TextContent);
         Assert.Equal("2", Tile(cut, "Active goals").QuerySelector(".ht-tile__value")!.TextContent);
+    }
+
+    [Fact]
+    public async Task R_17_a_Deactivated_registered_user_gets_the_forced_navigation()
+    {
+        var user = SignInUser();
+        await CreateAsync(user, "Reading", MinutesOn(Enum.GetValues<DayOfWeek>()), Mon9);
+        this.DeactivateAccount(user.AccountId!.Value.Value);
+
+        var cut = Render<TodayPanel>();
+
+        this.AssertSessionEnded();
+        Assert.DoesNotContain("Reading", cut.Markup, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The account is deactivated after a save or an excusal from the dialog (read 1), before the dashboard is read again
+    /// (read 2): the session ends and the panel leaves the dialog as it was.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task R_17_a_Deactivated_registered_user_gets_the_forced_navigation_when_the_dashboard_is_read_after_a_dialog(bool excuse)
+    {
+        var user = await ArrangeAsync();
+        var cut = Render<TodayPanel>();
+        if (excuse)
+        {
+            await ActionOf(cut, $"Excuse {Reading}, Sun 15 Nov").ClickAsync(new MouseEventArgs());
+        }
+        else
+        {
+            await ActionOf(cut, $"Record for {Reading}, Tue 17 Nov").ClickAsync(new MouseEventArgs());
+            cut.Find(".ht-stepper input").Change("20");
+        }
+
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateBeforeFind(user.AccountId!.Value, 2);
+
+        await cut.Find(".ht-dialog__foot .ht-btn--primary").ClickAsync(new MouseEventArgs());
+
+        this.AssertSessionEnded();
+        Assert.Single(cut.FindAll("[role=dialog]"));
     }
 }

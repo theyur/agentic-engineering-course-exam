@@ -24,6 +24,49 @@ namespace HT.Persistence.Migrations
 
             modelBuilder.HasSequence("HabitSuggestionOrder");
 
+            modelBuilder.Entity("HT.Persistence.Feedback.FeedbackRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("InternalNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsResolved")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid>("SenderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<byte>("Topic")
+                        .HasColumnType("tinyint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SenderId")
+                        .HasDatabaseName("IX_Feedback_SenderId");
+
+                    b.HasIndex("IsResolved", "SentAt", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("IX_Feedback_IsResolved_SentAt_Id");
+
+                    b.ToTable("Feedback", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Feedback_Topic", "[Topic] BETWEEN 0 AND 3");
+                        });
+                });
+
             modelBuilder.Entity("HT.Persistence.Goals.GoalAttemptRow", b =>
                 {
                     b.Property<Guid>("GoalId")
@@ -278,6 +321,13 @@ namespace HT.Persistence.Migrations
                     b.Property<DateTimeOffset?>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<DateTimeOffset?>("DeactivatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DeactivationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("Email")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
@@ -375,7 +425,10 @@ namespace HT.Persistence.Migrations
                         .HasDatabaseName("IX_AspNetUsers_PublicDisplayNameKey")
                         .HasFilter("[PublicDisplayNameKey] IS NOT NULL");
 
-                    b.ToTable("AspNetUsers", (string)null);
+                    b.ToTable("AspNetUsers", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AspNetUsers_Deactivation", "([DeactivatedAt] IS NULL AND [DeactivationReason] IS NULL) OR ([DeactivatedAt] IS NOT NULL AND [DeactivationReason] IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("HT.Persistence.Records.GoalExcusalRow", b =>
@@ -616,6 +669,15 @@ namespace HT.Persistence.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("HT.Persistence.Feedback.FeedbackRow", b =>
+                {
+                    b.HasOne("HT.Persistence.Identity.HtUser", null)
+                        .WithMany()
+                        .HasForeignKey("SenderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("HT.Persistence.Goals.GoalAttemptRow", b =>

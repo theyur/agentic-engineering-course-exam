@@ -125,8 +125,19 @@
         _actingUser = await ActingUsers.GetAsync();
         var goal = await UseCases.RunAsync<GoalService, GoalReadResult>(
             (service, token) => service.GetAsync(_actingUser, GoalId, token), CancellationToken.None);
+        if (goal.Outcome == GoalReadOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (goal.Goal is not { } details || !await ReadAttemptAsync())
         {
+            if (_sessionEnded)
+            {
+                return;
+            }
+
             _details = null;
             Navigation.NotFound();
             return;
@@ -135,16 +146,26 @@
         _goalName = details.Name;
     }
 
+    // Set when a read found the acting account deactivated and the session ended (research R-17).
+    private bool _sessionEnded;
+
     /// <summary>
     /// The attempt with its recent results and History at the time of the read (FR-014); false when the acting user has no
     /// such goal or attempt, or when it is the goal's latest attempt (the goal page shows that one). A failed read after a
-    /// write keeps the last attempt read.
+    /// write keeps the last attempt read. A deactivated acting account ends the session and gives false (research R-17).
     /// </summary>
     private async Task<bool> ReadAttemptAsync()
     {
         var number = Number;
         var read = await UseCases.RunAsync<AttemptService, AttemptReadResult>(
             (service, token) => service.GetAttemptAsync(_actingUser, GoalId, number, token), CancellationToken.None);
+        if (read.Outcome == AttemptReadOutcome.Deactivated)
+        {
+            _sessionEnded = true;
+            await DeactivatedSession.EndAsync(Navigation);
+            return false;
+        }
+
         if (read.Details is not { Attempt.IsLatest: false } details)
         {
             return false;
@@ -167,6 +188,11 @@
     private async Task SavedAsync(HistoryEntry entry)
     {
         await ReadAttemptAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         _removeRefusal = null;
         _recordOpen = false;
     }
@@ -192,6 +218,11 @@
     private async Task ExcusedAsync()
     {
         await ReadAttemptAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         _removeRefusal = null;
         _excuseOpen = false;
     }
@@ -215,7 +246,18 @@
         var date = row.FirstDate;
         var result = await UseCases.RunAsync<ExcusalService, RemoveExcusalResult>(
             (service, token) => service.RemoveExcusalAsync(_actingUser, GoalId, date, token), CancellationToken.None);
+        if (result.Outcome == RemoveExcusalOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         await ReadAttemptAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         _removeRefusal = result.Outcome == RemoveExcusalOutcome.Removed ? null : result.Message;
         _focusRowAfterRender = date;
     }
@@ -244,6 +286,11 @@
     private async Task NoteSavedAsync(HistoryEntry entry)
     {
         await ReadAttemptAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         _removeRefusal = null;
         _noteOpen = false;
     }

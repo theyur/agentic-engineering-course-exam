@@ -1,6 +1,8 @@
 @using HT.Application.Accounts
 @using HT.Domain.Accounts
+@using HT.Ui.Account
 @inject ProfileService Profiles
+@inject NavigationManager Navigation
 @* design/pages/PageProfile, slice 4 (HP-017): the "Name" form of the Account card, for every account, before the
    "Time zone" form. A static SSR form: Save calls the use case; a change shows the Notice above the field and raises
    OnChanged, so the page reads the header again and refreshes the session cookie for the avatar letter; a refusal
@@ -65,6 +67,12 @@
         _error = null;
 
         var result = await Profiles.ChangeNameAsync(ActingUser, Input.Name, CancellationToken.None);
+        if (result.Outcome == NameChangeOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (result.Outcome == NameChangeOutcome.Changed)
         {
             _changed = true;

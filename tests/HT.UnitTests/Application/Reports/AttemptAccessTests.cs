@@ -151,6 +151,15 @@ public sealed class AttemptAccessTests
     }
 
     [Fact]
+    public async Task FR_031_a_deactivated_account_gets_This_account_is_deactivated_from_every_attempt_read_and_the_goal_history_before_any_lookup()
+    {
+        var (a, _) = await ArrangeAsync();
+        _world.Accounts.Deactivate(_world.User.AccountId!.Value, Thu12At10, "Spam display name x7");
+
+        await AssertRefusedBeforeTheGoalAsync(_world.User, a, "Deactivated", "This account is deactivated.");
+    }
+
+    [Fact]
     public async Task US5_AS1_B_reading_As_attempts_or_one_of_them_gets_This_goal_does_not_exist_the_same_as_for_an_unknown_goal()
     {
         var (a, _) = await ArrangeAsync();

@@ -68,6 +68,11 @@ public sealed class ReportService
         var access = await CheckAccountAsync(actingUser, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return GoalReportResult.Deactivated;
+            }
+
             return GoalReportResult.Refused(GoalReportOutcomeOf(refusal), access.Message!);
         }
 
@@ -95,6 +100,11 @@ public sealed class ReportService
         var access = await CheckAccountAsync(actingUser, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return GoalsOverviewResult.Deactivated;
+            }
+
             return GoalsOverviewResult.Refused(
                 refusal == AccessRefusal.NotSignedIn ? GoalsOverviewOutcome.NotSignedIn : GoalsOverviewOutcome.NotForAdministrators,
                 access.Message!);
@@ -130,6 +140,11 @@ public sealed class ReportService
         var access = await CheckAccountAsync(actingUser, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
+            if (refusal == AccessRefusal.Deactivated)
+            {
+                return DashboardResult.Deactivated;
+            }
+
             return DashboardResult.Refused(
                 refusal == AccessRefusal.NotSignedIn ? DashboardOutcome.NotSignedIn : DashboardOutcome.NotForAdministrators,
                 access.Message!);
@@ -356,12 +371,21 @@ public sealed class ReportService
             return Access.Refused(AccessRefusal.NotSignedIn, AccountTexts.NotSignedIn);
         }
 
+        // Slice 11 (FR-031, research R-03): the one read of the acting account, right after "You are not signed in.";
+        // a deactivated account is refused before the role check. An acting user with no stored account keeps today's
+        // results (FR-042).
+        var acting = await ActingAccountCheck.CheckAsync(_accounts, actingUser, cancellationToken).ConfigureAwait(false);
+        if (acting.State == ActingAccountState.Deactivated)
+        {
+            return Access.Refused(AccessRefusal.Deactivated, AccountTexts.Deactivated);
+        }
+
         if (actingUser.Role != Role.RegisteredUser)
         {
             return Access.Refused(AccessRefusal.NotForAdministrators, GoalTexts.NotForAdministrators);
         }
 
-        return await _accounts.FindByIdAsync(owner, cancellationToken).ConfigureAwait(false) is { } account
+        return acting.Account is { } account
             ? new Access(owner, account, null, null)
             : Access.Refused(AccessRefusal.NotSignedIn, AccountTexts.NotSignedIn);
     }
@@ -380,6 +404,7 @@ public sealed class ReportService
     {
         NotSignedIn,
         NotForAdministrators,
+        Deactivated,
     }
 
     /// <summary>The acting user's stored account, or why the use case refuses before anything else is looked at.</summary>
