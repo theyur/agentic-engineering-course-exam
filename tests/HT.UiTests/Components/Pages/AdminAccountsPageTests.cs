@@ -40,7 +40,7 @@ public sealed class AdminAccountsPageTests : BunitContext
     {
         _administrator = this.SignInStored(_authorization, role, "admin@example.com");
         var catalog = this.AddCatalog();
-        catalog.Add(Catalog("Reading", CatalogHabitState.Published, Category.Mind));
+        catalog.Add(Catalog("Reading"));
         catalog.Add(Catalog("Sugar", CatalogHabitState.Draft, Category.Health));
         _administration = this.AddAccountAdministration();
         _accounts = _administration.Accounts;

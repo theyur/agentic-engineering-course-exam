@@ -33,7 +33,7 @@ public sealed class PageServicesSignInTests : BunitContext
     {
         var authorization = AddAuthorization();
 
-        var id = this.SignInStored(authorization, "RegisteredUser", "ana@example.com");
+        var id = this.SignInStored(authorization, "RegisteredUser");
 
         var accounts = (FakeAccountStore)Services.GetRequiredService<IAccountStore>();
         var stored = await accounts.FindByIdAsync(new AccountId(id), CancellationToken.None);

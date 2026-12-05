@@ -110,12 +110,12 @@ public sealed class DemoAdministrationLoadingTests(SeedDatabaseFixture database)
             var user = await Sql.ReadUserAsync(database.ConnectionString, email);
             Assert.NotNull(user);
             Assert.Equal(
-                ((object?)null, (object?)"Europe/Kyiv", (object?)At(2026, 11, 25), (object?)false, (object?)null),
+                (null, "Europe/Kyiv", At(2026, 11, 25), false, null),
                 (user["Name"], user["TimeZone"], user["CreatedAt"], user["TakesPartInCommunity"], user["PublicDisplayName"]));
         }
 
         var demo19 = await Sql.ReadUserAsync(database.ConnectionString, "demo19@example.com");
-        Assert.Equal(((object?)At(2026, 12, 4), (object?)Reason), (demo19!["DeactivatedAt"], demo19["DeactivationReason"]));
+        Assert.Equal((At(2026, 12, 4), Reason), (demo19!["DeactivatedAt"], demo19["DeactivationReason"]));
         Assert.Equal(0, await CountAsync("SELECT COUNT(*) FROM [Goals] g JOIN [AspNetUsers] u ON u.[Id] = g.[OwnerId] WHERE u.[UserName] LIKE 'demo19%' OR u.[UserName] LIKE 'demo2_@example.com'"));
         Assert.Equal(0, await CountAsync("SELECT COUNT(*) FROM [CustomHabits] c JOIN [AspNetUsers] u ON u.[Id] = c.[OwnerId] WHERE u.[UserName] LIKE 'demo19%' OR u.[UserName] LIKE 'demo2_@example.com'"));
     }

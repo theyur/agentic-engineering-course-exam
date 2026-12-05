@@ -1,4 +1,3 @@
-using HT.Application.Accounts;
 using HT.Application.Administration;
 using HT.IntegrationTests.Habits;
 using HT.IntegrationTests.Suggestions;

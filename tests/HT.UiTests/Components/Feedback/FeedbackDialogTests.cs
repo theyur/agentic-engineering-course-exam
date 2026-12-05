@@ -1,7 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
-using HT.Application.Feedback;
+using HT.Application.Accounts;
 using HT.Domain.Accounts;
 using HT.Domain.Feedback;
 using HT.Ui.Components.Feedback;
@@ -32,7 +32,7 @@ public sealed class FeedbackDialogTests : BunitContext
     public FeedbackDialogTests()
     {
         _feedback = this.AddFeedback();
-        _accounts = (FakeAccountStore)Services.GetRequiredService<HT.Application.Accounts.IAccountStore>();
+        _accounts = (FakeAccountStore)Services.GetRequiredService<IAccountStore>();
         var id = new AccountId(Guid.NewGuid());
         _accounts.AddAt(id, "anna.k@example.com", Role.RegisteredUser);
         _user = ActingUser.ForAccount(id, Role.RegisteredUser);

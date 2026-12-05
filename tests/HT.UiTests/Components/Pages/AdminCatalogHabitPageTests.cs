@@ -46,7 +46,7 @@ public sealed class AdminCatalogHabitPageTests : BunitContext
     [Fact]
     public void R_17_a_Deactivated_acting_administrator_gets_the_forced_navigation_when_the_habit_is_read()
     {
-        var reading = _store.Add(Catalog("Reading", CatalogHabitState.Published));
+        var reading = _store.Add(Catalog("Reading"));
         this.DeactivateAccount(_administrator, Role.Administrator, "admin@example.com");
 
         var cut = Render<AdminCatalogHabit>(p => p.Add(x => x.Id, reading.Id.Value));

@@ -12,6 +12,7 @@ using HT.Domain.Accounts;
 using HT.Domain.Goals;
 using HT.Domain.Habits;
 using HT.Domain.Records;
+using HT.Domain.Suggestions;
 using HT.IntegrationTests.Habits;
 using HT.IntegrationTests.Suggestions;
 using HT.Persistence.Identity;
@@ -262,7 +263,7 @@ public sealed class AccountAdministrationWorkflowTests(DatabaseFixture database)
         Assert.Equal(AccountReactivateOutcome.Reactivated, (await AdministrationAsync(s => s.ReactivateAsync(admin, user.AccountId!.Value, None))).Outcome);
 
         var history = await WithAsync<SuggestionReviewService, SuggestionHistoryResult>(s => s.ListHistoryAsync(admin, None));
-        Assert.Contains(history.Entries, e => e.Name == name && e.Decision == HT.Domain.Suggestions.HabitSuggestionDecision.Published);
+        Assert.Contains(history.Entries, e => e.Name == name && e.Decision == HabitSuggestionDecision.Published);
     }
 
     [Fact]

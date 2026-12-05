@@ -4,6 +4,7 @@ using HT.Application;
 using HT.Application.Accounts;
 using HT.Application.Administration;
 using HT.Application.Community;
+using HT.Application.Exemptions;
 using HT.Application.Feedback;
 using HT.Application.Goals;
 using HT.Application.Habits;
@@ -47,7 +48,7 @@ public sealed class DeactivatedActingUserTests(DatabaseFixture database)
     private static CancellationToken None => CancellationToken.None;
 
     /// <summary>The use-case types <c>AddHtApplication</c> registers: every registered service type of HT.Application.</summary>
-    private static IReadOnlyList<Type> RegisteredUseCaseTypes() =>
+    private static List<Type> RegisteredUseCaseTypes() =>
         new ServiceCollection().AddHtApplication()
             .Select(descriptor => descriptor.ServiceType)
             .Where(type => type.Assembly == typeof(AccountService).Assembly)
@@ -117,13 +118,12 @@ public sealed class DeactivatedActingUserTests(DatabaseFixture database)
         return await call(scope.ServiceProvider.GetRequiredService<TService>());
     }
 
-    /// <summary>A registered user with this email, deactivated through <see cref="AccountAdministrationService"/>.</summary>
-    private async Task<ActingUser> DeactivatedAsync(ActingUser user, string adminEmail)
+    /// <summary>Deactivates this registered user through <see cref="AccountAdministrationService"/>.</summary>
+    private async Task DeactivateAsync(ActingUser user, string adminEmail)
     {
         var admin = await SuggestionAccounts.AdministratorAsync(database.Services, database.ConnectionString, adminEmail);
         var deactivated = await WithAsync<AccountAdministrationService, AccountDeactivateResult>(s => s.DeactivateAsync(admin, user.AccountId!.Value, Reason, None));
         Assert.Equal(AccountDeactivateOutcome.AccountDeactivated, deactivated.Outcome);
-        return user;
     }
 
     /// <summary>
@@ -162,7 +162,7 @@ public sealed class DeactivatedActingUserTests(DatabaseFixture database)
     public async Task FR_031_every_use_case_with_an_acting_user_refuses_a_deactivated_account()
     {
         var user = await HabitAccounts.RegisteredUserAsync(database.Services, database.ConnectionString, "it-dau-every@example.com");
-        await DeactivatedAsync(user, "it-dau-admin1@example.com");
+        await DeactivateAsync(user, "it-dau-admin1@example.com");
 
         var results = await CallEveryUseCaseAsync(Samples(user, new HabitId(Guid.NewGuid()), new GoalId(Guid.NewGuid()), new RecordId(Guid.NewGuid())));
 
@@ -196,7 +196,7 @@ public sealed class DeactivatedActingUserTests(DatabaseFixture database)
 
         var before = await OwnerReadsAsync(user, habit, goal);
         var rowBefore = await Sql.ReadUserAsync(database.ConnectionString, "it-dau-kept@example.com");
-        await DeactivatedAsync(user, "it-dau-admin2@example.com");
+        await DeactivateAsync(user, "it-dau-admin2@example.com");
 
         var results = await CallEveryUseCaseAsync(Samples(user, habit, goal, recorded.RecordId!.Value));
 
@@ -232,7 +232,7 @@ public sealed class DeactivatedActingUserTests(DatabaseFixture database)
             await WithAsync<GoalService, GoalReadResult>(s => s.GetAsync(user, goal, None)),
             await WithAsync<RecordingService, HistoryResult>(s => s.GetHistoryAsync(user, goal, Wed11, Fri13, None)),
             await WithAsync<RecordingService, RecentNotesResult>(s => s.GetRecentNotesAsync(user, goal, None)),
-            await WithAsync<HT.Application.Exemptions.PauseService, HT.Application.Exemptions.PausesResult>(s => s.GetPausesAsync(user, goal, None)),
+            await WithAsync<PauseService, PausesResult>(s => s.GetPausesAsync(user, goal, None)),
             await WithAsync<HT.Application.Reports.AttemptService, HT.Application.Reports.AttemptListResult>(s => s.GetAttemptsAsync(user, goal, None)),
         };
         return [.. results.Select(result => JsonSerializer.Serialize(result, result.GetType()))];

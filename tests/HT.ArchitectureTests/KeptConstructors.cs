@@ -1,5 +1,4 @@
 using ArchUnitNET.Domain;
-using ArchUnitNET.Fluent;
 using HT.Application.Accounts;
 using HT.Application.Habits;
 using HT.Application.Suggestions;

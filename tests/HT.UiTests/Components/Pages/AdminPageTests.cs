@@ -1,5 +1,6 @@
 using Bunit;
 using Bunit.TestDoubles;
+using HT.Application.Accounts;
 using HT.Application.Goals;
 using HT.Domain.Accounts;
 using HT.Domain.Feedback;
@@ -287,7 +288,7 @@ public sealed class AdminPageTests : BunitContext
     public void R_17_a_Deactivated_acting_administrator_gets_the_forced_navigation_on_Publish()
     {
         var cut = Render<Admin>();
-        var accounts = (FakeAccountStore)Services.GetRequiredService<HT.Application.Accounts.IAccountStore>();
+        var accounts = (FakeAccountStore)Services.GetRequiredService<IAccountStore>();
         accounts.DeactivateStored(new AccountId(_administrator), Role.Administrator, "admin@example.com");
 
         cut.FindAll("tbody tr")[0].QuerySelector("button")!.Click();

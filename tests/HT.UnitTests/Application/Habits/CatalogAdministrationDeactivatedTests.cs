@@ -26,7 +26,7 @@ public sealed class CatalogAdministrationDeactivatedTests
     public CatalogAdministrationDeactivatedTests()
     {
         _goals = FakeGoalStore.Over(_store);
-        _habit = _store.Add(Catalog("S11 Stretching", CatalogHabitState.Published));
+        _habit = _store.Add(Catalog("S11 Stretching"));
     }
 
     private CatalogAdministrationService Service => new(_store, _goals, _accounts);

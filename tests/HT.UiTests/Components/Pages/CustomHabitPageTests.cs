@@ -1,5 +1,6 @@
 using Bunit;
 using Bunit.TestDoubles;
+using HT.Application.Accounts;
 using HT.Application.Goals;
 using HT.Domain.Accounts;
 using HT.Domain.Goals;
@@ -645,7 +646,7 @@ public sealed class CustomHabitPageTests : BunitContext
         var habit = _store.Add(owner, Definition("Cold shower", Category.Body));
         var cut = RenderEdit(habit.Id);
         Button(cut, "Delete").Click();
-        ((FakeAccountStore)Services.GetRequiredService<HT.Application.Accounts.IAccountStore>()).DeactivateStored(owner);
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateStored(owner);
 
         cut.Find(".ht-dialog__foot .ht-btn--danger").Click();
 

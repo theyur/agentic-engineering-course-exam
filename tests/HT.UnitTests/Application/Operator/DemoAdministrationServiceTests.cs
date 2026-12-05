@@ -102,15 +102,15 @@ public sealed class DemoAdministrationServiceTests
         Assert.All([demo20, demo21, demo22], created => Assert.Null(created.Deactivation));
         Assert.Equal(
             [
-                (FeedbackTopic.SomethingDoesNotWork, "The Record button on Today does nothing on my phone.", new DateTimeOffset(2026, 12, 4, 8, 0, 0, TimeSpan.Zero), false, (string?)null),
+                (FeedbackTopic.SomethingDoesNotWork, "The Record button on Today does nothing on my phone.", new DateTimeOffset(2026, 12, 4, 8, 0, 0, TimeSpan.Zero), false, null),
                 (FeedbackTopic.Other, "Thanks, a calm and clear app.", new DateTimeOffset(2026, 11, 27, 8, 0, 0, TimeSpan.Zero), true, "No action needed."),
             ],
             Fields(demo20.Feedback));
         Assert.Equal(
-            [(FeedbackTopic.IdeaForTheApp, "Could the week start on Sunday for me?", new DateTimeOffset(2026, 12, 3, 8, 0, 0, TimeSpan.Zero), false, (string?)null)],
+            [(FeedbackTopic.IdeaForTheApp, "Could the week start on Sunday for me?", new DateTimeOffset(2026, 12, 3, 8, 0, 0, TimeSpan.Zero), false, null)],
             Fields(demo21.Feedback));
         Assert.Equal(
-            [(FeedbackTopic.CatalogContent, "Please add Stretching to the catalog.", new DateTimeOffset(2026, 12, 2, 8, 0, 0, TimeSpan.Zero), false, (string?)null)],
+            [(FeedbackTopic.CatalogContent, "Please add Stretching to the catalog.", new DateTimeOffset(2026, 12, 2, 8, 0, 0, TimeSpan.Zero), false, null)],
             Fields(demo22.Feedback));
     }
 
@@ -234,10 +234,10 @@ public sealed class DemoAdministrationServiceTests
         Assert.All(DemoAdministration.Accounts.Skip(1), a => Assert.Null(a.Deactivation));
         Assert.Equal(
             [
-                ("demo20@example.com", FeedbackTopic.SomethingDoesNotWork, "The Record button on Today does nothing on my phone.", 1, false, (string?)null),
+                ("demo20@example.com", FeedbackTopic.SomethingDoesNotWork, "The Record button on Today does nothing on my phone.", 1, false, null),
                 ("demo20@example.com", FeedbackTopic.Other, "Thanks, a calm and clear app.", 8, true, "No action needed."),
-                ("demo21@example.com", FeedbackTopic.IdeaForTheApp, "Could the week start on Sunday for me?", 2, false, (string?)null),
-                ("demo22@example.com", FeedbackTopic.CatalogContent, "Please add Stretching to the catalog.", 3, false, (string?)null),
+                ("demo21@example.com", FeedbackTopic.IdeaForTheApp, "Could the week start on Sunday for me?", 2, false, null),
+                ("demo22@example.com", FeedbackTopic.CatalogContent, "Please add Stretching to the catalog.", 3, false, null),
             ],
             DemoAdministration.Accounts.SelectMany(a => a.Feedback.Select(f => (a.Email, f.Topic, f.Message, f.SentDaysBefore, f.Resolved, f.InternalNote))));
     }

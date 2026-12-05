@@ -1,4 +1,3 @@
-using HT.Application.Accounts;
 using HT.Application.Reports;
 using HT.Domain.Accounts;
 using HT.Domain.Goals;

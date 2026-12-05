@@ -301,7 +301,7 @@ public sealed class SiteNavTests : BunitContext
     [Fact]
     public void HP_001_the_dialog_from_the_mobile_menu_sends_with_the_signed_in_user()
     {
-        _authorization.SignIn("RegisteredUser", Email);
+        _authorization.SignIn("RegisteredUser");
         var cut = Render<SiteNav>();
         cut.Find(MobileButton).Click();
         FeedbackButton(cut).Click();
