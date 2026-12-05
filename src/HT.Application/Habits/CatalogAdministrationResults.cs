@@ -1,3 +1,4 @@
+using HT.Application.Accounts;
 using HT.Domain.Habits;
 
 namespace HT.Application.Habits;
@@ -23,6 +24,9 @@ public enum CatalogHabitListOutcome
     NotSignedIn,
     NotAdministrator,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>The administrator's list: every catalog habit that matches the search, in name order, and the total.</summary>
@@ -50,6 +54,10 @@ public sealed class CatalogHabitListResult
 
     internal static CatalogHabitListResult Found(IReadOnlyList<CatalogHabitListItem> habits, int total) =>
         new(CatalogHabitListOutcome.Found, null, habits, total);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static CatalogHabitListResult Deactivated { get; } =
+        Refused(CatalogHabitListOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of <see cref="CatalogAdministrationService.GetAsync"/>, in FR-016's check order.</summary>
@@ -59,6 +67,9 @@ public enum CatalogHabitAdminOutcome
     NotAdministrator,
     NotFound,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>The result of the administrator's read of one catalog habit in any state.</summary>
@@ -81,6 +92,10 @@ public sealed class CatalogHabitAdminResult
     internal static CatalogHabitAdminResult Refused(CatalogHabitAdminOutcome outcome, string message) => new(outcome, message, null);
 
     internal static CatalogHabitAdminResult Found(CatalogHabitAdminDetails habit) => new(CatalogHabitAdminOutcome.Found, null, habit);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static CatalogHabitAdminResult Deactivated { get; } =
+        Refused(CatalogHabitAdminOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of <see cref="CatalogAdministrationService.CreateAsync"/>, in FR-016's check order.</summary>
@@ -110,6 +125,9 @@ public enum CatalogHabitCreateOutcome
     PeriodMissing,
     NameTaken,
     Created,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>The result of creating a catalog habit; a created habit is a Draft.</summary>
@@ -137,6 +155,10 @@ public sealed class CatalogHabitCreateResult
         new(outcome, message, position, null);
 
     internal static CatalogHabitCreateResult Created(HabitId id) => new(CatalogHabitCreateOutcome.Created, null, null, id);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static CatalogHabitCreateResult Deactivated { get; } =
+        Refused(CatalogHabitCreateOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of <see cref="CatalogAdministrationService.EditAsync"/>, in FR-016's check order.</summary>
@@ -167,6 +189,9 @@ public enum CatalogHabitEditOutcome
     PeriodMissing,
     NameTaken,
     Saved,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>The result of editing a catalog habit; an edit never changes the state (FR-012).</summary>
@@ -190,6 +215,10 @@ public sealed class CatalogHabitEditResult
         new(outcome, message, position);
 
     internal static CatalogHabitEditResult Saved { get; } = new(CatalogHabitEditOutcome.Saved, null, null);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static CatalogHabitEditResult Deactivated { get; } =
+        Refused(CatalogHabitEditOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of <see cref="CatalogAdministrationService.PublishAsync"/>, in FR-016's check order.</summary>
@@ -199,6 +228,9 @@ public enum CatalogHabitPublishOutcome
     NotAdministrator,
     NotFound,
     Published,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>The result of publishing; a Published habit stays Published with this success (FR-011).</summary>
@@ -217,6 +249,10 @@ public sealed class CatalogHabitPublishResult
     internal static CatalogHabitPublishResult Refused(CatalogHabitPublishOutcome outcome, string message) => new(outcome, message);
 
     internal static CatalogHabitPublishResult Published { get; } = new(CatalogHabitPublishOutcome.Published, null);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static CatalogHabitPublishResult Deactivated { get; } =
+        Refused(CatalogHabitPublishOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>
@@ -233,6 +269,9 @@ public enum CatalogHabitUnpublishOutcome
 
     /// <summary>The Published habit is used by goals and the call was not confirmed, so it stays Published (FR-033).</summary>
     ConfirmationNeeded,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -261,4 +300,8 @@ public sealed class CatalogHabitUnpublishResult
         new(CatalogHabitUnpublishOutcome.ConfirmationNeeded, CatalogTexts.GoalsUseThisHabit(goalCount)) { GoalCount = goalCount };
 
     internal static CatalogHabitUnpublishResult Unpublished { get; } = new(CatalogHabitUnpublishOutcome.Unpublished, null);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static CatalogHabitUnpublishResult Deactivated { get; } =
+        Refused(CatalogHabitUnpublishOutcome.Deactivated, AccountTexts.Deactivated);
 }

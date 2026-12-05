@@ -22,11 +22,14 @@ public sealed class CatalogService
     private readonly ICatalogHabitStore _store;
     private readonly IGoalStore _goals;
     private readonly TimeProvider? _clock;
+    private readonly IAccountStore? _accounts;
 
     /// <summary>
     /// The slice 2 and slice 4 constructor, kept (slice 8 FR-024). A service built with it reads no clock and names each
-    /// goal on a habit with <see cref="GoalText.Name(Goal, string)"/>, as slice 4 does. The host uses the
-    /// <see cref="CatalogService(ICatalogHabitStore, IGoalStore, TimeProvider)"/> constructor.
+    /// goal on a habit with <see cref="GoalText.Name(Goal, string)"/>, as slice 4 does. It also skips slice 11's
+    /// deactivated check (FR-031; ADR 0034, plan Complexity Tracking): it has no account store, so a deactivated account
+    /// is served as an active one. The host uses the
+    /// <see cref="CatalogService(ICatalogHabitStore, IGoalStore, TimeProvider, IAccountStore)"/> constructor.
     /// </summary>
     public CatalogService(ICatalogHabitStore store, IGoalStore goals)
     {
@@ -37,14 +40,29 @@ public sealed class CatalogService
     }
 
     /// <summary>
-    /// Slice 8 (FR-004, FR-020, research R-08): the constructor the host registers. <see cref="GetDetailsAsync(ActingUser, HabitId, CancellationToken)"/>
+    /// Slice 8 (FR-004, FR-020, research R-08): <see cref="GetDetailsAsync(ActingUser, HabitId, CancellationToken)"/>
     /// reads the time once per call and names each goal on the habit at it (<see cref="GoalText.Name(Goal, string, DateTimeOffset)"/>).
+    /// Kept for compatibility (slice 11): a service built with it skips the deactivated check (FR-031; ADR 0034, plan
+    /// Complexity Tracking). The host uses the
+    /// <see cref="CatalogService(ICatalogHabitStore, IGoalStore, TimeProvider, IAccountStore)"/> constructor.
     /// </summary>
     public CatalogService(ICatalogHabitStore store, IGoalStore goals, TimeProvider clock)
         : this(store, goals)
     {
         ArgumentNullException.ThrowIfNull(clock);
         _clock = clock;
+    }
+
+    /// <summary>
+    /// Slice 11 (FR-031, research R-03): the constructor the host registers. As the clock constructor, and the overloads
+    /// with an acting user refuse a deactivated signed-in account with "This account is deactivated." before any other
+    /// read (plan "Spec discrepancies" 3).
+    /// </summary>
+    public CatalogService(ICatalogHabitStore store, IGoalStore goals, TimeProvider clock, IAccountStore accounts)
+        : this(store, goals, clock)
+    {
+        ArgumentNullException.ThrowIfNull(accounts);
+        _accounts = accounts;
     }
 
     /// <summary>
@@ -60,6 +78,7 @@ public sealed class CatalogService
     /// <summary>
     /// Browsing as <paramref name="actingUser"/> (FR-031, FR-032; research R-09), checking in FR-023's order:
     /// <list type="number">
+    ///   <item>slice 11 (FR-031): a deactivated signed-in account gets "This account is deactivated.";</item>
     ///   <item>with <paramref name="onlyTracked"/>, an anonymous visitor gets "You are not signed in." and an administrator "Goals are for registered users.";</item>
     ///   <item>slice 2's filters and order, as <see cref="BrowseAsync(CatalogFilter, CancellationToken)"/> applies them;</item>
     ///   <item>for a registered user, each habit's goal count of the user's own goals, only the habits with at least one
@@ -72,6 +91,11 @@ public sealed class CatalogService
     {
         ArgumentNullException.ThrowIfNull(actingUser);
         ArgumentNullException.ThrowIfNull(filter);
+        if (await IsDeactivatedAsync(actingUser, cancellationToken).ConfigureAwait(false))
+        {
+            return CatalogBrowseResult.Deactivated;
+        }
+
         var owner = RegisteredOwner(actingUser);
         if (onlyTracked && owner is null)
         {
@@ -126,6 +150,11 @@ public sealed class CatalogService
     public async Task<CatalogHabitDetailsResult> GetDetailsAsync(ActingUser actingUser, HabitId id, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actingUser);
+        if (await IsDeactivatedAsync(actingUser, cancellationToken).ConfigureAwait(false))
+        {
+            return CatalogHabitDetailsResult.Deactivated;
+        }
+
         var result = await GetDetailsAsync(id, cancellationToken).ConfigureAwait(false);
         if (result.Details is not { } details || RegisteredOwner(actingUser) is not { } owner)
         {
@@ -165,6 +194,16 @@ public sealed class CatalogService
             .Select(CatalogViews.Summary)
             .ToList();
     }
+
+    /// <summary>
+    /// Slice 11 (FR-031): true only for a signed-in acting user whose stored account is deactivated, checked with the
+    /// account store of the slice 11 constructor. An anonymous visitor is not read; an acting user with no stored account
+    /// is served as today (FR-042); a service built with a kept constructor checks nothing.
+    /// </summary>
+    private async Task<bool> IsDeactivatedAsync(ActingUser actingUser, CancellationToken cancellationToken) =>
+        _accounts is not null
+        && (await ActingAccountCheck.CheckAsync(_accounts, actingUser, cancellationToken).ConfigureAwait(false)).State
+            == ActingAccountState.Deactivated;
 
     /// <summary>The account of a registered user, whose own goals the catalog shows; null for every other audience (FR-032).</summary>
     private static AccountId? RegisteredOwner(ActingUser actingUser) =>

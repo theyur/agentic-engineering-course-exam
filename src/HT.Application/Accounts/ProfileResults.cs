@@ -5,6 +5,9 @@ public enum TimeZoneReadOutcome
 {
     NotSignedIn,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>The result of reading the acting user's own time zone (FR-024, FR-026). No refusal is an exception (ADR 0005).</summary>
@@ -31,6 +34,10 @@ public sealed class TimeZoneReadResult
     internal static TimeZoneReadResult NotSignedIn { get; } = new(TimeZoneReadOutcome.NotSignedIn, AccountTexts.NotSignedIn, null);
 
     internal static TimeZoneReadResult Found(string timeZone) => new(TimeZoneReadOutcome.Found, null, timeZone);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static TimeZoneReadResult Deactivated { get; } =
+        new(TimeZoneReadOutcome.Deactivated, AccountTexts.Deactivated, null);
 }
 
 /// <summary>The outcomes of <see cref="ProfileService.ChangeTimeZoneAsync"/>, in FR-023's check order.</summary>
@@ -42,6 +49,9 @@ public enum TimeZoneChangeOutcome
     /// <summary>The account already has this time zone: a success that changes nothing (FR-026).</summary>
     Unchanged,
     Changed,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -69,6 +79,10 @@ public sealed class TimeZoneChangeResult
     internal static TimeZoneChangeResult Unchanged { get; } = new(TimeZoneChangeOutcome.Unchanged, null);
 
     internal static TimeZoneChangeResult Changed { get; } = new(TimeZoneChangeOutcome.Changed, null);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static TimeZoneChangeResult Deactivated { get; } =
+        new(TimeZoneChangeOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of <see cref="ProfileService.ChangeNameAsync"/>, in FR-023's check order.</summary>
@@ -79,6 +93,9 @@ public enum NameChangeOutcome
 
     /// <summary>The name is set, or removed when it was empty after trimming (FR-028).</summary>
     Changed,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -103,6 +120,10 @@ public sealed class NameChangeResult
     internal static NameChangeResult NameTooLong { get; } = new(NameChangeOutcome.NameTooLong, AccountTexts.NameTooLong);
 
     internal static NameChangeResult Changed { get; } = new(NameChangeOutcome.Changed, null);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static NameChangeResult Deactivated { get; } =
+        new(NameChangeOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The acting user's own profile (FR-028, FR-030). Private account data, given only to its own account.</summary>
@@ -116,6 +137,9 @@ public enum ProfileReadOutcome
 {
     NotSignedIn,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>The result of reading the acting user's own profile (FR-028, FR-030). No refusal is an exception (ADR 0005).</summary>
@@ -139,6 +163,10 @@ public sealed class ProfileReadResult
     internal static ProfileReadResult NotSignedIn { get; } = new(ProfileReadOutcome.NotSignedIn, AccountTexts.NotSignedIn, null);
 
     internal static ProfileReadResult Found(ProfileView profile) => new(ProfileReadOutcome.Found, null, profile);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static ProfileReadResult Deactivated { get; } =
+        new(ProfileReadOutcome.Deactivated, AccountTexts.Deactivated, null);
 }
 
 /// <summary>The Home heading (FR-029).</summary>
@@ -151,6 +179,9 @@ public enum HomeHeadingOutcome
 {
     NotSignedIn,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>The result of reading the acting user's Home heading (FR-029). No refusal is an exception (ADR 0005).</summary>
@@ -174,4 +205,8 @@ public sealed class HomeHeadingResult
     internal static HomeHeadingResult NotSignedIn { get; } = new(HomeHeadingOutcome.NotSignedIn, AccountTexts.NotSignedIn, null);
 
     internal static HomeHeadingResult Found(HomeHeading heading) => new(HomeHeadingOutcome.Found, null, heading);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static HomeHeadingResult Deactivated { get; } =
+        new(HomeHeadingOutcome.Deactivated, AccountTexts.Deactivated, null);
 }

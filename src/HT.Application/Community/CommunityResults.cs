@@ -9,6 +9,9 @@ public enum ParticipationReadOutcome
     NotSignedIn,
     NotForAdministrators,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -43,6 +46,10 @@ public sealed class ParticipationReadResult
         ArgumentNullException.ThrowIfNull(participation);
         return new(ParticipationReadOutcome.Found, null, participation);
     }
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static ParticipationReadResult Deactivated { get; } =
+        new(ParticipationReadOutcome.Deactivated, AccountTexts.Deactivated, null);
 }
 
 /// <summary>The outcomes of <c>CommunityService.SaveParticipationAsync</c>, in check order (FR-002).</summary>
@@ -55,6 +62,9 @@ public enum ParticipationSaveOutcome
     NameContainsAt,
     NameTaken,
     Saved,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -95,6 +105,10 @@ public sealed class ParticipationSaveResult
     /// <summary>The success: "You take part in community comparison." on, "You no longer take part. …" off.</summary>
     internal static ParticipationSaveResult Saved(bool takesPart) =>
         new(ParticipationSaveOutcome.Saved, takesPart ? CommunityTexts.TakingPart : CommunityTexts.NoLongerTakingPart);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static ParticipationSaveResult Deactivated { get; } =
+        new(ParticipationSaveOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of <c>CommunityService.GetCatalogHabitPerformanceAsync</c>.</summary>

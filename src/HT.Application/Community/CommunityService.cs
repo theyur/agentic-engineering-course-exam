@@ -8,9 +8,9 @@ namespace HT.Application.Community;
 
 /// <summary>
 /// Community comparison (slice 9 FR-001 to FR-017; research R-04, R-05; ADR 0030). The participation members take the
-/// acting user first and check, in this order, before any name check or store call: signed in, a registered user, the
-/// acting user's stored account (<see cref="IAccountStore.FindByIdAsync"/>, the only <see cref="IAccountStore"/> call
-/// here). They pass only the acting user's account to <see cref="ICommunityStore"/>, and no member takes an
+/// acting user first and check, in this order, before any name check or store call: signed in, not deactivated (slice 11,
+/// FR-031), a registered user, the acting user's stored account, all from one <see cref="IAccountStore.FindByIdAsync"/>
+/// (the only <see cref="IAccountStore"/> call here). They pass only the acting user's account to <see cref="ICommunityStore"/>, and no member takes an
 /// <c>AccountId</c> (FR-005). The clock is read once per call. Nothing is logged, and no result names an input value
 /// (HP-011).
 /// </summary>
@@ -45,9 +45,12 @@ public sealed class CommunityService
         var access = await AccessAsync(actingUser, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
-            return refusal == AccessRefusal.NotSignedIn
-                ? ParticipationReadResult.NotSignedIn
-                : ParticipationReadResult.NotForAdministrators;
+            return refusal switch
+            {
+                AccessRefusal.NotSignedIn => ParticipationReadResult.NotSignedIn,
+                AccessRefusal.Deactivated => ParticipationReadResult.Deactivated,
+                _ => ParticipationReadResult.NotForAdministrators,
+            };
         }
 
         var owner = access.Owner;
@@ -95,9 +98,12 @@ public sealed class CommunityService
         var access = await AccessAsync(actingUser, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is { } refusal)
         {
-            return refusal == AccessRefusal.NotSignedIn
-                ? ParticipationSaveResult.NotSignedIn
-                : ParticipationSaveResult.NotForAdministrators;
+            return refusal switch
+            {
+                AccessRefusal.NotSignedIn => ParticipationSaveResult.NotSignedIn,
+                AccessRefusal.Deactivated => ParticipationSaveResult.Deactivated,
+                _ => ParticipationSaveResult.NotForAdministrators,
+            };
         }
 
         PublicDisplayName? name = null;
@@ -272,9 +278,18 @@ public sealed class CommunityService
     /// <summary>The access checks of FR-002 steps 1 and 2 and FR-005, in order (as <c>GoalService</c> checks them).</summary>
     private async Task<Access> AccessAsync(ActingUser actingUser, CancellationToken cancellationToken)
     {
-        if (actingUser.AccountId is not { } owner)
+        // Slice 11 (FR-031): the one read of the acting account comes right after "You are not signed in." and gives the
+        // deactivated refusal before the role check. An acting user with no stored account keeps today's results: an
+        // administrator "not for administrators", a registered user "You are not signed in.".
+        var acting = await ActingAccountCheck.CheckAsync(_accounts, actingUser, cancellationToken).ConfigureAwait(false);
+        if (acting.State == ActingAccountState.Anonymous)
         {
             return new Access(default, AccessRefusal.NotSignedIn);
+        }
+
+        if (acting.State == ActingAccountState.Deactivated)
+        {
+            return new Access(default, AccessRefusal.Deactivated);
         }
 
         if (actingUser.Role != Role.RegisteredUser)
@@ -282,14 +297,14 @@ public sealed class CommunityService
             return new Access(default, AccessRefusal.NotForAdministrators);
         }
 
-        var account = await _accounts.FindByIdAsync(owner, cancellationToken).ConfigureAwait(false);
-        return account is null ? new Access(default, AccessRefusal.NotSignedIn) : new Access(owner, null);
+        return acting.Account is { } account ? new Access(account.Id, null) : new Access(default, AccessRefusal.NotSignedIn);
     }
 
     private enum AccessRefusal
     {
         NotSignedIn,
         NotForAdministrators,
+        Deactivated,
     }
 
     private readonly record struct Access(AccountId Owner, AccessRefusal? Refusal);

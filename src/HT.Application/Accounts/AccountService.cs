@@ -140,12 +140,18 @@ public sealed class AccountService
     /// <summary>
     /// Reads the acting user's own email and role (FR-009 to FR-012, FR-015). It reads only the account of
     /// <paramref name="actingUser"/>, whatever its role. An anonymous visitor, or an account that no longer
-    /// exists, is not signed in.
+    /// exists, is not signed in; a deactivated account is refused (slice 11, FR-031).
     /// </summary>
     public async Task<AccountDetailsResult> GetAccountDetailsAsync(ActingUser actingUser, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actingUser);
-        if (await FindActingAccountAsync(actingUser, cancellationToken) is not { } account)
+        var acting = await ActingAccountCheck.CheckAsync(_store, actingUser, cancellationToken);
+        if (acting.State == ActingAccountState.Deactivated)
+        {
+            return AccountDetailsResult.Deactivated;
+        }
+
+        if (acting.Account is not { } account)
         {
             return AccountDetailsResult.NotSignedIn;
         }
@@ -155,14 +161,21 @@ public sealed class AccountService
 
     /// <summary>
     /// Changes the acting user's own password (FR-010, FR-011, FR-013). Checks, in order: a signed-in account
-    /// that still exists, the current password, the password rule. Only the account of
-    /// <paramref name="actingUser"/> is changed; the store renews its security stamp, so its other sessions end.
+    /// that still exists, an account that is not deactivated (slice 11, FR-031), the current password, the password
+    /// rule. Only the account of <paramref name="actingUser"/> is changed; the store renews its security stamp, so its
+    /// other sessions end.
     /// </summary>
     public async Task<PasswordChangeResult> ChangePasswordAsync(
         ActingUser actingUser, string? currentPassword, string? newPassword, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actingUser);
-        if (await FindActingAccountAsync(actingUser, cancellationToken) is not { } account)
+        var acting = await ActingAccountCheck.CheckAsync(_store, actingUser, cancellationToken);
+        if (acting.State == ActingAccountState.Deactivated)
+        {
+            return PasswordChangeResult.Deactivated;
+        }
+
+        if (acting.Account is not { } account)
         {
             return PasswordChangeResult.NotSignedIn;
         }
@@ -191,8 +204,4 @@ public sealed class AccountService
             ? PasswordChangeResult.Deactivated
             : PasswordChangeResult.CurrentPasswordWrong;
     }
-
-    /// <summary>The acting user's own account, or null for the anonymous visitor or an account that is gone.</summary>
-    private async Task<Account?> FindActingAccountAsync(ActingUser actingUser, CancellationToken cancellationToken) =>
-        actingUser.AccountId is { } id ? await _store.FindByIdAsync(id, cancellationToken) : null;
 }

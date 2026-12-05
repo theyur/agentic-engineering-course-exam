@@ -217,4 +217,38 @@ public sealed class ProfileNameTests
         Assert.Equal(nameof(ProfileReadOutcome.NotSignedIn), read.Outcome.ToString());
         Assert.Equal(0, _world.Accounts.NameWriteCount);
     }
+
+    [Fact]
+    public async Task FR_031_a_deactivated_account_gets_the_deactivated_refusal_before_any_other_check_and_nothing_changes()
+    {
+        var user = Stored(name: "Ana", createdAt: new DateTimeOffset(2026, 11, 17, 10, 0, 0, TimeSpan.Zero));
+        _world.Accounts.Deactivate(user.AccountId!.Value, new DateTimeOffset(2026, 11, 18, 9, 0, 0, TimeSpan.Zero), "Spam display name x7");
+
+        var tooLong = await Profiles.ChangeNameAsync(user, new string('n', 61), None);
+        var valid = await Profiles.ChangeNameAsync(user, "Yuri", None);
+        var read = await Profiles.GetProfileAsync(user, None);
+
+        foreach (var change in new[] { tooLong, valid })
+        {
+            Assert.Equal((NameChangeOutcome.Deactivated, "This account is deactivated."), (change.Outcome, change.Message));
+        }
+
+        Assert.Equal((ProfileReadOutcome.Deactivated, "This account is deactivated."), (read.Outcome, read.Message));
+        Assert.Null(read.Profile);
+        Assert.Equal(0, _world.Accounts.NameWriteCount);
+        Assert.Equal("Ana", StoredNameOf(user));
+    }
+
+    [Fact]
+    public async Task FR_042_a_reactivated_account_changes_and_reads_its_name_again()
+    {
+        var user = Stored(name: "Ana");
+        _world.Accounts.Deactivate(user.AccountId!.Value, new DateTimeOffset(2026, 11, 18, 9, 0, 0, TimeSpan.Zero), "Spam display name x7");
+        _world.Accounts.Reactivate(user.AccountId!.Value);
+
+        var change = await Profiles.ChangeNameAsync(user, "Yuri", None);
+
+        Assert.Equal(NameChangeOutcome.Changed, change.Outcome);
+        Assert.Equal("Yuri", (await ReadAsync(user)).Name);
+    }
 }

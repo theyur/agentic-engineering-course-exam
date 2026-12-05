@@ -141,4 +141,17 @@ public sealed class HomeHeadingTests
         Assert.Null(result.Heading);
         Assert.Equal(nameof(HomeHeadingOutcome.NotSignedIn), result.Outcome.ToString());
     }
+
+    [Fact]
+    public async Task FR_031_a_deactivated_account_gets_the_deactivated_refusal_and_no_heading()
+    {
+        var world = new GoalWorld();
+        var account = world.Accounts.Add($"home.{Guid.NewGuid():N}@example.com", "walking42", timeZone: Kyiv, name: "Yuri");
+        world.Accounts.Deactivate(account.Id, Utc(11, 17, 9, 0), "Spam display name x7");
+
+        var result = await world.Profiles.GetHomeHeadingAsync(ActingUser.ForAccount(account.Id, account.Role), None);
+
+        Assert.Equal((HomeHeadingOutcome.Deactivated, "This account is deactivated."), (result.Outcome, result.Message));
+        Assert.Null(result.Heading);
+    }
 }

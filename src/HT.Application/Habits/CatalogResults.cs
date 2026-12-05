@@ -1,3 +1,5 @@
+using HT.Application.Accounts;
+
 namespace HT.Application.Habits;
 
 /// <summary>The outcomes of both <c>BrowseAsync</c> overloads of <see cref="CatalogService"/>.</summary>
@@ -10,6 +12,9 @@ public enum CatalogBrowseOutcome
 
     /// <summary>"Only habits I track" asked by an administrator (FR-021, FR-032); only the acting-user overload gives it.</summary>
     NotForAdministrators,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated; only the acting-user overload gives it.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -49,6 +54,9 @@ public sealed class CatalogBrowseResult
         new(CatalogBrowseOutcome.Found, null, habits) { TrackedCount = habits.Count(h => h.GoalCount >= 1) };
 
     internal static CatalogBrowseResult Refused(CatalogBrowseOutcome outcome, string message) => new(outcome, message, []);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.", with no habit.</summary>
+    internal static CatalogBrowseResult Deactivated { get; } = Refused(CatalogBrowseOutcome.Deactivated, AccountTexts.Deactivated);
 }
 
 /// <summary>The outcomes of <see cref="CatalogService.GetHomePreviewAsync"/>.</summary>
@@ -91,6 +99,9 @@ public enum CatalogHabitDetailsOutcome
 {
     NotInCatalog,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>
@@ -119,6 +130,10 @@ public sealed class CatalogHabitDetailsResult
 
     internal static CatalogHabitDetailsResult Found(CatalogHabitDetails details) =>
         new(CatalogHabitDetailsOutcome.Found, null, details);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static CatalogHabitDetailsResult Deactivated { get; } =
+        new(CatalogHabitDetailsOutcome.Deactivated, AccountTexts.Deactivated, null);
 }
 
 /// <summary>The outcomes of <see cref="CatalogService.GetCategoryFilterAsync"/>.</summary>

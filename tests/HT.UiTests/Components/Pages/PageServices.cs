@@ -32,8 +32,16 @@ public static class PageServices
         ArgumentNullException.ThrowIfNull(context);
         store ??= new FakeCatalogHabitStore();
         context.Services.AddSingleton<ICatalogHabitStore>(store);
-        context.Services.AddScoped<CatalogService>();
-        context.Services.AddScoped<CatalogAdministrationService>();
+        // Slice 11 (FR-031): the constructors that take the account store, as AddHtApplication registers them.
+        context.Services.AddScoped(provider => new CatalogService(
+            provider.GetRequiredService<ICatalogHabitStore>(),
+            provider.GetRequiredService<IGoalStore>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<IAccountStore>()));
+        context.Services.AddScoped(provider => new CatalogAdministrationService(
+            provider.GetRequiredService<ICatalogHabitStore>(),
+            provider.GetRequiredService<IGoalStore>(),
+            provider.GetRequiredService<IAccountStore>()));
         context.Services.AddSingleton<UseCaseScope>();
         context.Services.AddScoped<ActingUserAccessor>();
         context.AddGoals();

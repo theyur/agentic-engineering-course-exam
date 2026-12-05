@@ -83,6 +83,31 @@ public sealed class AccountDetailsTests
     }
 
     [Fact]
+    public async Task FR_031_a_deactivated_account_gets_the_deactivated_refusal_and_no_details()
+    {
+        var account = _store.Add("deactivated.details@example.com", "walking42");
+        _store.Deactivate(account.Id, new DateTimeOffset(2026, 11, 10, 9, 0, 0, TimeSpan.Zero), "Spam display name x7");
+
+        var result = await DetailsOf(account);
+
+        Assert.Equal(AccountDetailsOutcome.Deactivated, result.Outcome);
+        Assert.Equal("This account is deactivated.", result.Message);
+        Assert.Null(result.AccountDetails);
+    }
+
+    [Fact]
+    public async Task FR_042_a_reactivated_account_gets_its_details_again()
+    {
+        var account = _store.Add("reactivated.details@example.com", "walking42");
+        _store.Deactivate(account.Id, new DateTimeOffset(2026, 11, 10, 9, 0, 0, TimeSpan.Zero), "Spam display name x7");
+        _store.Reactivate(account.Id);
+
+        var result = await DetailsOf(account);
+
+        Assert.Equal(new AccountDetails("reactivated.details@example.com", Role.RegisteredUser), result.AccountDetails);
+    }
+
+    [Fact]
     public void SC_005_no_public_method_of_AccountService_takes_an_account_identifier()
     {
         Type[] identifiers = [typeof(AccountId), typeof(AccountId?), typeof(Guid), typeof(Guid?)];

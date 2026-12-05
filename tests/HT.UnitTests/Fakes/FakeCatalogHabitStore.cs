@@ -26,6 +26,21 @@ public sealed class FakeCatalogHabitStore : ICatalogHabitStore
     /// <summary>Calls of <see cref="ListPublishedAsync"/>.</summary>
     public int PublishedListReads { get; private set; }
 
+    /// <summary>Slice 11: calls of <see cref="ListAllAsync"/>.</summary>
+    public int AllListReads { get; private set; }
+
+    /// <summary>Slice 11: calls of <see cref="FindAsync"/>.</summary>
+    public int FindReads { get; private set; }
+
+    /// <summary>Slice 11: calls of <see cref="FindPublishedAsync"/>.</summary>
+    public int PublishedFindReads { get; private set; }
+
+    /// <summary>Slice 11: calls of <see cref="NameKeyExistsAsync"/>.</summary>
+    public int NameKeyReads { get; private set; }
+
+    /// <summary>Slice 11: every read call of the port, so a test can prove that no catalog read came before a refusal.</summary>
+    public int Reads => PublishedListReads + AllListReads + FindReads + PublishedFindReads + NameKeyReads;
+
     public IReadOnlyList<CatalogHabit> Habits
     {
         get
@@ -100,14 +115,30 @@ public sealed class FakeCatalogHabitStore : ICatalogHabitStore
     {
         lock (_gate)
         {
+            AllListReads++;
             return Task.FromResult<IReadOnlyList<CatalogHabit>>([.. _habits]);
         }
     }
 
-    public Task<CatalogHabit?> FindAsync(HabitId id, CancellationToken cancellationToken) => Task.FromResult(Get(id));
+    public Task<CatalogHabit?> FindAsync(HabitId id, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            FindReads++;
+        }
 
-    public Task<CatalogHabit?> FindPublishedAsync(HabitId id, CancellationToken cancellationToken) =>
-        Task.FromResult(Get(id) is { State: CatalogHabitState.Published } habit ? habit : null);
+        return Task.FromResult(Get(id));
+    }
+
+    public Task<CatalogHabit?> FindPublishedAsync(HabitId id, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            PublishedFindReads++;
+        }
+
+        return Task.FromResult(Get(id) is { State: CatalogHabitState.Published } habit ? habit : null);
+    }
 
     public Task<CreateCatalogHabitOutcome> CreateAsync(
         HabitDefinition definition, SuggestedStartingGoals suggestedStartingGoals, CancellationToken cancellationToken)
@@ -187,6 +218,7 @@ public sealed class FakeCatalogHabitStore : ICatalogHabitStore
     {
         lock (_gate)
         {
+            NameKeyReads++;
             return Task.FromResult(KeyTaken(key, except));
         }
     }

@@ -5,6 +5,9 @@ public enum AccountDetailsOutcome
 {
     NotSignedIn,
     Found,
+
+    /// <summary>Slice 11 (FR-031): the acting account is deactivated.</summary>
+    Deactivated,
 }
 
 /// <summary>The result of reading the acting user's own account details. No refusal is an exception (ADR 0005).</summary>
@@ -27,6 +30,10 @@ public sealed class AccountDetailsResult
 
     internal static AccountDetailsResult NotSignedIn { get; } =
         new(AccountDetailsOutcome.NotSignedIn, AccountTexts.NotSignedIn, null);
+
+    /// <summary>Slice 11 (FR-031): "This account is deactivated.".</summary>
+    internal static AccountDetailsResult Deactivated { get; } =
+        new(AccountDetailsOutcome.Deactivated, AccountTexts.Deactivated, null);
 
     internal static AccountDetailsResult Found(AccountDetails accountDetails) =>
         new(AccountDetailsOutcome.Found, null, accountDetails);

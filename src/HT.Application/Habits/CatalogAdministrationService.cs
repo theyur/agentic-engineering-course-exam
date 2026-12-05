@@ -7,7 +7,7 @@ namespace HT.Application.Habits;
 
 /// <summary>
 /// Catalog administration for administrators (FR-011 to FR-016). Every use case takes the acting user first and
-/// checks in FR-016's order: signed in, administrator, the identifier, the fields or the state rule, then name
+/// checks in FR-016's order: signed in, not deactivated (slice 11, FR-031), administrator, the identifier, the fields or the state rule, then name
 /// uniqueness. Every refusal changes nothing (ADR 0005). Slice 4 adds the unpublish confirmation (FR-033): the only
 /// goal information an administrator gets is the number of goals that use a habit (ADR 0012).
 /// </summary>
@@ -18,7 +18,14 @@ public sealed class CatalogAdministrationService
 
     private readonly ICatalogHabitStore _store;
     private readonly IGoalStore _goals;
+    private readonly IAccountStore? _accounts;
 
+    /// <summary>
+    /// The slice 2 constructor, kept for compatibility (slice 11). A service built with it skips the deactivated check
+    /// (FR-031; ADR 0034, plan Complexity Tracking): it has no account store, so a deactivated administrator would be
+    /// served as an active one. The host uses the
+    /// <see cref="CatalogAdministrationService(ICatalogHabitStore, IGoalStore, IAccountStore)"/> constructor.
+    /// </summary>
     /// <param name="store">The catalog habit store.</param>
     /// <param name="goals">The goal store, used only for the count across owners of the unpublish confirmation (ADR 0012).</param>
     public CatalogAdministrationService(ICatalogHabitStore store, IGoalStore goals)
@@ -29,13 +36,28 @@ public sealed class CatalogAdministrationService
         _goals = goals;
     }
 
+    /// <summary>
+    /// Slice 11 (FR-031, research R-03): the constructor the host registers. Every use case refuses a deactivated acting
+    /// account with "This account is deactivated." right after "You are not signed in.", before the role check and any
+    /// store call.
+    /// </summary>
+    /// <param name="store">The catalog habit store.</param>
+    /// <param name="goals">The goal store, used only for the count across owners of the unpublish confirmation (ADR 0012).</param>
+    /// <param name="accounts">The account store, read only for the acting user's own account.</param>
+    public CatalogAdministrationService(ICatalogHabitStore store, IGoalStore goals, IAccountStore accounts)
+        : this(store, goals)
+    {
+        ArgumentNullException.ThrowIfNull(accounts);
+        _accounts = accounts;
+    }
+
     /// <summary>Every catalog habit in any state that matches the search, in name order, with the total (FR-012).</summary>
     public async Task<CatalogHabitListResult> ListAsync(ActingUser actingUser, string? search, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actingUser);
-        if (Refusal(actingUser) is { } refusal)
+        if (await RefusalAsync(actingUser, cancellationToken).ConfigureAwait(false) is { } refusal)
         {
-            return CatalogHabitListResult.Refused(refusal.As<CatalogHabitListOutcome>(), refusal.Message);
+            return refusal.IsDeactivated ? CatalogHabitListResult.Deactivated : CatalogHabitListResult.Refused(refusal.As<CatalogHabitListOutcome>(), refusal.Message);
         }
 
         var habits = await _store.ListAllAsync(cancellationToken).ConfigureAwait(false);
@@ -51,9 +73,9 @@ public sealed class CatalogAdministrationService
     public async Task<CatalogHabitAdminResult> GetAsync(ActingUser actingUser, HabitId id, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actingUser);
-        if (Refusal(actingUser) is { } refusal)
+        if (await RefusalAsync(actingUser, cancellationToken).ConfigureAwait(false) is { } refusal)
         {
-            return CatalogHabitAdminResult.Refused(refusal.As<CatalogHabitAdminOutcome>(), refusal.Message);
+            return refusal.IsDeactivated ? CatalogHabitAdminResult.Deactivated : CatalogHabitAdminResult.Refused(refusal.As<CatalogHabitAdminOutcome>(), refusal.Message);
         }
 
         if (await _store.FindAsync(id, cancellationToken).ConfigureAwait(false) is not { } habit)
@@ -72,9 +94,9 @@ public sealed class CatalogAdministrationService
     {
         ArgumentNullException.ThrowIfNull(actingUser);
         ArgumentNullException.ThrowIfNull(input);
-        if (Refusal(actingUser) is { } refusal)
+        if (await RefusalAsync(actingUser, cancellationToken).ConfigureAwait(false) is { } refusal)
         {
-            return CatalogHabitCreateResult.Refused(refusal.As<CatalogHabitCreateOutcome>(), refusal.Message);
+            return refusal.IsDeactivated ? CatalogHabitCreateResult.Deactivated : CatalogHabitCreateResult.Refused(refusal.As<CatalogHabitCreateOutcome>(), refusal.Message);
         }
 
         if (!CatalogHabitInputCheck.TryCheck(input, out var definition, out var goals, out var problem))
@@ -98,9 +120,9 @@ public sealed class CatalogAdministrationService
     {
         ArgumentNullException.ThrowIfNull(actingUser);
         ArgumentNullException.ThrowIfNull(input);
-        if (Refusal(actingUser) is { } refusal)
+        if (await RefusalAsync(actingUser, cancellationToken).ConfigureAwait(false) is { } refusal)
         {
-            return CatalogHabitEditResult.Refused(refusal.As<CatalogHabitEditOutcome>(), refusal.Message);
+            return refusal.IsDeactivated ? CatalogHabitEditResult.Deactivated : CatalogHabitEditResult.Refused(refusal.As<CatalogHabitEditOutcome>(), refusal.Message);
         }
 
         if (await _store.FindAsync(id, cancellationToken).ConfigureAwait(false) is null)
@@ -130,9 +152,9 @@ public sealed class CatalogAdministrationService
     public async Task<CatalogHabitPublishResult> PublishAsync(ActingUser actingUser, HabitId id, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actingUser);
-        if (Refusal(actingUser) is { } refusal)
+        if (await RefusalAsync(actingUser, cancellationToken).ConfigureAwait(false) is { } refusal)
         {
-            return CatalogHabitPublishResult.Refused(refusal.As<CatalogHabitPublishOutcome>(), refusal.Message);
+            return refusal.IsDeactivated ? CatalogHabitPublishResult.Deactivated : CatalogHabitPublishResult.Refused(refusal.As<CatalogHabitPublishOutcome>(), refusal.Message);
         }
 
         var outcome = await ChangeStateAsync(id, CatalogHabitStates.Publish, cancellationToken).ConfigureAwait(false);
@@ -161,9 +183,9 @@ public sealed class CatalogAdministrationService
         ActingUser actingUser, HabitId id, bool confirmed, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actingUser);
-        if (Refusal(actingUser) is { } refusal)
+        if (await RefusalAsync(actingUser, cancellationToken).ConfigureAwait(false) is { } refusal)
         {
-            return CatalogHabitUnpublishResult.Refused(refusal.As<CatalogHabitUnpublishOutcome>(), refusal.Message);
+            return refusal.IsDeactivated ? CatalogHabitUnpublishResult.Deactivated : CatalogHabitUnpublishResult.Refused(refusal.As<CatalogHabitUnpublishOutcome>(), refusal.Message);
         }
 
         if (!confirmed && await GoalsToConfirmAsync(id, cancellationToken).ConfigureAwait(false) is { } goalCount)
@@ -227,12 +249,23 @@ public sealed class CatalogAdministrationService
         return count > 0 ? count : null;
     }
 
-    /// <summary>FR-016 steps 1 and 2: signed in, then an administrator; null when both hold.</summary>
-    private static AccessRefusal? Refusal(ActingUser actingUser)
+    /// <summary>
+    /// FR-016 steps 1 and 2: signed in, then an administrator; null when both hold. Slice 11 (FR-031): with the account
+    /// store, a deactivated stored account is refused between the two; an acting user with no stored account is checked
+    /// as today (FR-042).
+    /// </summary>
+    private async Task<AccessRefusal?> RefusalAsync(ActingUser actingUser, CancellationToken cancellationToken)
     {
         if (actingUser.IsAnonymous)
         {
             return new AccessRefusal("NotSignedIn", AccountTexts.NotSignedIn);
+        }
+
+        if (_accounts is not null
+            && (await ActingAccountCheck.CheckAsync(_accounts, actingUser, cancellationToken).ConfigureAwait(false)).State
+                == ActingAccountState.Deactivated)
+        {
+            return new AccessRefusal("Deactivated", AccountTexts.Deactivated);
         }
 
         return actingUser.Role == Role.Administrator ? null : new AccessRefusal("NotAdministrator", CatalogTexts.NotAdministrator);
@@ -247,6 +280,8 @@ public sealed class CatalogAdministrationService
 
     private sealed record AccessRefusal(string Outcome, string Message)
     {
+        public bool IsDeactivated => Outcome == "Deactivated";
+
         public TOutcome As<TOutcome>()
             where TOutcome : struct, Enum => Enum.Parse<TOutcome>(Outcome);
     }
