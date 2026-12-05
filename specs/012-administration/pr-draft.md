@@ -83,8 +83,10 @@ Verdict: **compatible**. The locked F001 to F011 AC code compiles unchanged.
   paragraph says what remains.
 - Acceptance tests: `/speckit-ac-tests-write` and `/speckit-ac-tests-analyze` are still to run (the owner starts
   them). The roadmap keeps slice 11 at `implementing` until then.
-- quickstart.md section 3 (the manual walk against a fresh local database, T082) is done in the main session; section
-  4 waits for the hosted demo.
+- quickstart.md section 3 (the manual walk against a fresh local database, T082) is not done yet: it needs the owner,
+  because it signs in with the demo and administrator passwords from User Secrets and resets the local database. The
+  routes, sign-in notice, session end and smoke check 12 are covered by host tests against a real host. Section 4
+  waits for the hosted demo.
 
 ## Notes for the owner
 
