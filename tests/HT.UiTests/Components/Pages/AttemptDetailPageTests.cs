@@ -327,6 +327,24 @@ public sealed class AttemptDetailPageTests : BunitContext
         Assert.Empty(cut.FindAll("h1"));
     }
 
+    /// <summary>
+    /// The account is deactivated after the page shell's and the body's goal reads (1, 2), before the attempt read (3):
+    /// that read ends the session, and the page gives no Not found.
+    /// </summary>
+    [Fact]
+    public async Task R_17_AttemptDetailBody_a_Deactivated_acting_user_gets_the_forced_navigation_when_the_attempt_is_read()
+    {
+        var user = SignIn();
+        var goal = await RestartedAsync(this, user, Utc(23, 12));
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateBeforeFind(user.AccountId!.Value, 3);
+
+        var cut = RenderAttempt(goal, 1);
+
+        this.AssertSessionEnded();
+        Assert.Equal(0, _notFound);
+        Assert.Empty(cut.FindAll("table"));
+    }
+
     [Fact]
     public async Task R_17_AttemptDetailBody_a_Deactivated_acting_user_gets_the_forced_navigation_on_Remove_excusal()
     {

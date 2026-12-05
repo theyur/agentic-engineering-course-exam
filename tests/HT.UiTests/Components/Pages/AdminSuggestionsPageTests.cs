@@ -525,6 +525,29 @@ public sealed class AdminSuggestionsPageTests : BunitContext
         Assert.Empty(cut.FindAll(".ht-select-row"));
     }
 
+    /// <summary>
+    /// The account is deactivated after the queue read, before the catalog count (2), the history (3), the open feedback
+    /// count (4) or the current suggestion (5) is read: each of those reads ends the session too.
+    /// </summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void R_17_a_Deactivated_acting_administrator_gets_the_forced_navigation_on_a_later_read(int find)
+    {
+        SeedQueue();
+        var id = this.SignInStored(_authorization, "Administrator", "admin@example.com");
+        Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/admin/suggestions");
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateBeforeFind(new AccountId(id), find, Role.Administrator, "admin@example.com");
+
+        var cut = Render<AdminSuggestions>();
+
+        this.AssertSessionEnded("http://localhost/admin/suggestions");
+        Assert.Equal(0, _notFound);
+        Assert.Empty(cut.FindAll(".ht-select-row"));
+    }
+
     [Fact]
     public async Task R_17_a_Deactivated_acting_administrator_gets_the_forced_navigation_on_Approve_and_publish()
     {

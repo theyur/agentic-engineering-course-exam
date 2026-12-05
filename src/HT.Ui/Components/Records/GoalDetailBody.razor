@@ -283,8 +283,7 @@
             (service, token) => service.GetAsync(_actingUser, new GoalId(Id), token), CancellationToken.None);
         if (read.Outcome == GoalReadOutcome.Deactivated)
         {
-            _sessionEnded = true;
-            await DeactivatedSession.EndAsync(Navigation);
+            await EndSessionAsync();
             return false;
         }
 
@@ -309,7 +308,17 @@
     private async Task EndedAsync()
     {
         await ReadGoalAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         await ReadRecordsAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         _removeRefusal = null;
         _endOpen = false;
     }
@@ -324,21 +333,40 @@
     /// <summary>
     /// What can be recorded now, then, with its current date D, the history of D − 365 to D (366 days; research R-12),
     /// then the goal's report (slice 6 FR-007), then the recent notes (FR-008). A goal with no current date has no
-    /// history, no report and no notes to show.
+    /// history, no report and no notes to show. The first read that finds the acting account deactivated ends the
+    /// session and stops the reads (research R-17); callers then check <see cref="_sessionEnded"/>.
     /// </summary>
     private async Task ReadRecordsAsync()
     {
         var pauses = await UseCases.RunAsync<PauseService, PausesResult>(
             (service, token) => service.GetPausesAsync(_actingUser, new GoalId(Id), token), CancellationToken.None);
+        if (pauses.Outcome == PausesOutcome.Deactivated)
+        {
+            await EndSessionAsync();
+            return;
+        }
+
         _pauses = pauses.Pauses;
         _pauseDate = pauses.PauseDate;
         _resumeRefusal = null;
         _pausesRefusal = null;
         var attempts = await UseCases.RunAsync<AttemptService, AttemptListResult>(
             (service, token) => service.GetAttemptsAsync(_actingUser, new GoalId(Id), token), CancellationToken.None);
+        if (attempts.Outcome == AttemptListOutcome.Deactivated)
+        {
+            await EndSessionAsync();
+            return;
+        }
+
         _attempts = attempts.Attempts;
         var recordable = await UseCases.RunAsync<RecordingService, RecordableResult>(
             (service, token) => service.GetRecordableAsync(_actingUser, new GoalId(Id), token), CancellationToken.None);
+        if (recordable.Outcome == RecordableOutcome.Deactivated)
+        {
+            await EndSessionAsync();
+            return;
+        }
+
         _recordable = recordable.History;
         if (_recordable?.CurrentDate is not { } current)
         {
@@ -351,13 +379,38 @@
         var history = await UseCases.RunAsync<RecordingService, HistoryResult>(
             (service, token) => service.GetHistoryAsync(_actingUser, new GoalId(Id), current.AddDays(-HistoryDays + 1), current, token),
             CancellationToken.None);
+        if (history.Outcome == HistoryOutcome.Deactivated)
+        {
+            await EndSessionAsync();
+            return;
+        }
+
         _history = history.History;
         var report = await UseCases.RunAsync<ReportService, GoalReportResult>(
             (service, token) => service.GetGoalReportAsync(_actingUser, new GoalId(Id), token), CancellationToken.None);
+        if (report.Outcome == GoalReportOutcome.Deactivated)
+        {
+            await EndSessionAsync();
+            return;
+        }
+
         _report = report.Report;
         var notes = await UseCases.RunAsync<RecordingService, RecentNotesResult>(
             (service, token) => service.GetRecentNotesAsync(_actingUser, new GoalId(Id), token), CancellationToken.None);
+        if (notes.Outcome == RecentNotesOutcome.Deactivated)
+        {
+            await EndSessionAsync();
+            return;
+        }
+
         _recentNotes = notes.Notes;
+    }
+
+    /// <summary>Ends the session of a deactivated acting account (research R-17) and marks it ended.</summary>
+    private async Task EndSessionAsync()
+    {
+        _sessionEnded = true;
+        await DeactivatedSession.EndAsync(Navigation);
     }
 
     /// <summary>
@@ -386,6 +439,11 @@
     private async Task SavedAsync(HistoryEntry entry)
     {
         await ReadRecordsAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         _removeRefusal = null;
         _recordOpen = false;
     }
@@ -411,6 +469,11 @@
     private async Task ExcusedAsync()
     {
         await ReadRecordsAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         _removeRefusal = null;
         _excuseOpen = false;
     }
@@ -449,6 +512,11 @@
         }
 
         await ReadRecordsAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         _removeRefusal = result.Outcome == RemoveExcusalOutcome.Removed ? null : result.Message;
         _focusRowAfterRender = date;
     }
@@ -482,6 +550,11 @@
     private async Task PausedAsync()
     {
         await ReadRecordsAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         _removeRefusal = null;
         _pauseOpen = false;
     }
@@ -529,6 +602,11 @@
         }
 
         await ReadRecordsAsync();
+        if (_sessionEnded)
+        {
+            return null;
+        }
+
         _removeRefusal = null;
         _focusPauseAfterRender = true;
         return result.Outcome == ResumeOutcome.Resumed ? null : result.Message;
@@ -550,6 +628,11 @@
         }
 
         await ReadRecordsAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         _removeRefusal = null;
         _pausesRefusal = result.Outcome == CancelPauseOutcome.Cancelled ? null : result.Message;
         _focusPauseAfterRender = true;
@@ -567,6 +650,11 @@
     private async Task NoteSavedAsync(HistoryEntry entry)
     {
         await ReadRecordsAsync();
+        if (_sessionEnded)
+        {
+            return;
+        }
+
         _removeRefusal = null;
         _noteOpen = false;
     }

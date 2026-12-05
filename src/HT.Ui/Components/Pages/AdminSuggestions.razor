@@ -206,10 +206,27 @@
 
         var catalog = await UseCases.RunAsync<CatalogAdministrationService, CatalogHabitListResult>(
             (service, token) => service.ListAsync(_actingUser, string.Empty, token), CancellationToken.None);
+        if (catalog.Outcome == CatalogHabitListOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         var history = await UseCases.RunAsync<SuggestionReviewService, SuggestionHistoryResult>(
             (service, token) => service.ListHistoryAsync(_actingUser, token), CancellationToken.None);
+        if (history.Outcome == SuggestionHistoryOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         var open = await UseCases.RunAsync<FeedbackReviewService, FeedbackCountResult>(
             (service, token) => service.CountOpenAsync(_actingUser, token), CancellationToken.None);
+        if (open.Outcome == FeedbackCountOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
 
         var asked = Guid.TryParse(SuggestionValue, CultureInfo.InvariantCulture, out var parsed) ? new HabitSuggestionId(parsed) : (HabitSuggestionId?)null;
         var current = queue.Entries.FirstOrDefault(e => e.Id == asked) ?? queue.Entries.FirstOrDefault();
@@ -218,6 +235,12 @@
         {
             var waiting = await UseCases.RunAsync<SuggestionReviewService, WaitingSuggestionResult>(
                 (service, token) => service.GetWaitingAsync(_actingUser, current.Id, token), CancellationToken.None);
+            if (waiting.Outcome == WaitingSuggestionOutcome.Deactivated)
+            {
+                await DeactivatedSession.EndAsync(Navigation);
+                return;
+            }
+
             if (waiting.Outcome == WaitingSuggestionOutcome.NotWaiting && rereadAfterNotWaiting)
             {
                 _alert = waiting.Message;

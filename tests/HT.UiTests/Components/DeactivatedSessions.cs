@@ -46,6 +46,33 @@ public static class DeactivatedSessions
         accounts.Deactivate(id, At, "Deactivated in a page test.");
     }
 
+    /// <summary>
+    /// Deactivates the account right before the <paramref name="find"/>-th account read from now (1 is the next), so
+    /// the use cases before it pass and the account is deactivated between two reads of a page. Every use case reads
+    /// the acting account once.
+    /// </summary>
+    public static void DeactivateBeforeFind(
+        this FakeAccountStore accounts, AccountId id, int find, Role role = Role.RegisteredUser, string email = "ana@example.com")
+    {
+        ArgumentNullException.ThrowIfNull(accounts);
+        ArgumentOutOfRangeException.ThrowIfLessThan(find, 1);
+        var remaining = find;
+        Arm();
+
+        void Arm() => accounts.BeforeNextFindById(() =>
+        {
+            remaining--;
+            if (remaining == 0)
+            {
+                accounts.DeactivateStored(id, role, email);
+            }
+            else
+            {
+                Arm();
+            }
+        });
+    }
+
     /// <summary>Asserts that the last navigation is a forced reload of <paramref name="address"/>, the current address by default.</summary>
     public static void AssertSessionEnded(this BunitContext context, string? address = null)
     {
