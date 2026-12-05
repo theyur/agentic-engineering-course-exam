@@ -1,8 +1,10 @@
 @using HT.Application.Suggestions
 @using HT.Domain.Accounts
 @using HT.Domain.Habits
+@using HT.Ui.Account
 @using HT.Ui.Habits
 @inject UseCaseScope UseCases
+@inject NavigationManager Navigation
 @* design/components/SuggestDialog, slice 10 state (HP-002; contracts/host.md "Custom-habit surfaces"): sends one of the
    acting user's custom habits as a habit suggestion. The title "Suggest for catalog", the sub line "Custom habit ·
    {name}", the privacy text, "Why is it useful for others? (optional)" (no placeholder, no maxlength, empty on open),
@@ -106,6 +108,12 @@
             var message = _message;
             var result = await UseCases.RunAsync<HabitSuggestionService, SuggestResult>(
                 (service, token) => service.SuggestAsync(actingUser, habit, message, token), CancellationToken.None);
+            if (result.Outcome == SuggestOutcome.Deactivated)
+            {
+                await DeactivatedSession.EndAsync(Navigation);
+                return;
+            }
+
             if (result.Outcome == SuggestOutcome.Sent)
             {
                 _error = null;

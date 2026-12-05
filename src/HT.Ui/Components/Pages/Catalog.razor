@@ -130,6 +130,12 @@
         var actingUser = _actingUser;
         var custom = await UseCases.RunAsync<CustomHabitService, CustomHabitListResult>(
             (service, token) => service.ListAsync(actingUser, token), CancellationToken.None);
+        if (custom.Outcome == CustomHabitListOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (custom.Outcome != CustomHabitListOutcome.Found)
         {
             return;
@@ -138,6 +144,12 @@
         // Browsing as the acting user says whether this user gets goal information (HP-005, FR-032).
         var published = await UseCases.RunAsync<CatalogService, CatalogBrowseResult>(
             (service, token) => service.BrowseAsync(actingUser, new CatalogFilter(), false, token), CancellationToken.None);
+        if (published.Outcome == CatalogBrowseOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         _publicCount = published.Count;
         _customCount = custom.Habits.Count;
         _tracksGoals = published.TrackedCount is not null;
@@ -183,6 +195,12 @@
                 (service, token) => service.BrowseAsync(actingUser, filter, onlyTracked, token), CancellationToken.None)
             : await UseCases.RunAsync<CatalogService, CatalogBrowseResult>(
                 (service, token) => service.BrowseAsync(filter, token), CancellationToken.None);
+        if (result.Outcome == CatalogBrowseOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (request != _request)
         {
             return;

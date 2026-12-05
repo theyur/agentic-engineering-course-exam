@@ -320,4 +320,18 @@ public sealed class GoalsPageTests : BunitContext
         Assert.Empty(cut.FindAll("h1"));
         Assert.DoesNotContain("No goals yet", cut.Markup, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void R_17_a_Deactivated_registered_user_gets_the_forced_navigation()
+    {
+        var user = SignInUser();
+        this.DeactivateAccount(user.AccountId!.Value.Value);
+        Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/goals");
+
+        var cut = Render<Goals>();
+
+        this.AssertSessionEnded("http://localhost/goals");
+        Assert.Equal(0, _notFound);
+        Assert.Empty(cut.FindAll(".ht-goalitem"));
+    }
 }

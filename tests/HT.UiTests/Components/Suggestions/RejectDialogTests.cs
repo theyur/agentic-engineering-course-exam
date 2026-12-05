@@ -1,5 +1,6 @@
 using AngleSharp.Dom;
 using Bunit;
+using HT.Application.Accounts;
 using HT.Application.Suggestions;
 using HT.Domain.Accounts;
 using HT.Domain.Habits;
@@ -9,6 +10,7 @@ using HT.UiTests.Components.Pages;
 using HT.UnitTests.Fakes;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
 using static HT.UnitTests.Fakes.HabitSamples;
 
 namespace HT.UiTests.Components.Suggestions;
@@ -205,5 +207,19 @@ public sealed class RejectDialogTests : BunitContext
         var result = Assert.Single(_results);
         Assert.Equal((SuggestionRejectOutcome.NotWaiting, "This suggestion is not waiting for review."), (result.Outcome, result.Message));
         Assert.Empty(cut.FindAll(".ht-field__error"));
+    }
+
+    [Fact]
+    public async Task R_17_a_Deactivated_acting_administrator_gets_the_forced_navigation_and_nothing_is_decided()
+    {
+        var suggestion = ColdShower();
+        var cut = Open(suggestion);
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateStored(_administrator.AccountId!.Value, Role.Administrator, "admin@example.com");
+
+        await RejectAsync(cut);
+
+        this.AssertSessionEnded();
+        Assert.Empty(_results);
+        Assert.Equal(0, _suggestions.DecideCalls);
     }
 }

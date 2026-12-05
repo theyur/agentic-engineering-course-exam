@@ -1,8 +1,10 @@
 @using HT.Application.Suggestions
 @using HT.Domain.Accounts
 @using HT.Domain.Suggestions
+@using HT.Ui.Account
 @using HT.Ui.Habits
 @inject UseCaseScope UseCases
+@inject NavigationManager Navigation
 @* design/pages/PageAdminSuggestions, slice 10 state (HP-005; contracts/host.md "Suggestions page"): rejects the waiting
    habit suggestion under review. The title "Reject this suggestion?", the sub line "{name} · from {sender} · {d MMM}",
    the optional TextArea "Reason (optional)" with its help (empty on open, no maxlength), danger "Reject" and secondary
@@ -104,6 +106,12 @@
             var reason = _reason;
             var result = await UseCases.RunAsync<SuggestionReviewService, SuggestionRejectResult>(
                 (service, token) => service.RejectAsync(actingUser, suggestion, reason, token), CancellationToken.None);
+            if (result.Outcome == SuggestionRejectOutcome.Deactivated)
+            {
+                await DeactivatedSession.EndAsync(Navigation);
+                return;
+            }
+
             if (result.Outcome == SuggestionRejectOutcome.ReasonTooLong)
             {
                 _error = result.Message;

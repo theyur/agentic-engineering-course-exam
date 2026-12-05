@@ -237,4 +237,16 @@ public sealed class ProfilePageCommunityTests : BunitContext
         Assert.DoesNotContain("Take part in community comparison", cut.Markup, StringComparison.Ordinal);
         Assert.Equal(0, _community.ParticipationReads);
     }
+
+    [Fact]
+    public void R_17_a_Deactivated_registered_user_gets_the_forced_navigation()
+    {
+        var id = SignInUser();
+        this.DeactivateAccount(id.Value);
+
+        var cut = RenderAt("/profile?tab=community");
+
+        this.AssertSessionEnded("http://localhost/profile?tab=community");
+        Assert.Empty(cut.FindAll("form"));
+    }
 }

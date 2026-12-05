@@ -277,4 +277,15 @@ public sealed class CommunityPageTests : BunitContext
         var end = containerMarkup.IndexOf("</div>", start, StringComparison.Ordinal) + "</div>".Length;
         return containerMarkup[start..end];
     }
+
+    [Fact]
+    public void R_17_a_Deactivated_registered_user_gets_the_forced_navigation()
+    {
+        var id = _authorization.SignIn("RegisteredUser");
+        this.DeactivateAccount(id);
+
+        RenderPage();
+
+        this.AssertSessionEnded();
+    }
 }

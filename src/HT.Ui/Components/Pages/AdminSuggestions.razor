@@ -187,6 +187,12 @@
     {
         var queue = await UseCases.RunAsync<SuggestionReviewService, SuggestionQueueResult>(
             (service, token) => service.ListQueueAsync(_actingUser, token), CancellationToken.None);
+        if (queue.Outcome == SuggestionQueueOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (queue.Outcome != SuggestionQueueOutcome.Found)
         {
             Navigation.NotFound();
@@ -269,6 +275,11 @@
                     ? service.ApproveAsync(actingUser, suggestion, input, token)
                     : service.SaveAsDraftAsync(actingUser, suggestion, input, token),
                 CancellationToken.None);
+            if (result.Outcome == SuggestionDecisionOutcome.Deactivated)
+            {
+                await DeactivatedSession.EndAsync(Navigation);
+                return;
+            }
 
             _alert = null;
             _decided = null;

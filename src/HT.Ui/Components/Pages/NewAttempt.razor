@@ -58,6 +58,12 @@
         _actingUser = await ActingUsers.GetAsync();
         var read = await UseCases.RunAsync<GoalService, GoalReadResult>(
             (service, token) => service.GetAsync(_actingUser, new GoalId(Id), token), CancellationToken.None);
+        if (read.Outcome == GoalReadOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (read.Goal is not { } goal)
         {
             Navigation.NotFound();
@@ -72,6 +78,12 @@
 
         var starting = await UseCases.RunAsync<GoalChangeService, NewAttemptValuesResult>(
             (service, token) => service.GetNewAttemptValuesAsync(_actingUser, new GoalId(Id), token), CancellationToken.None);
+        if (starting.Outcome == NewAttemptValuesOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         switch (starting.Outcome)
         {
             case NewAttemptValuesOutcome.Found:
@@ -100,6 +112,12 @@
         var input = model.ToAttemptInput();
         var result = await UseCases.RunAsync<GoalChangeService, AttemptStartResult>(
             (service, token) => service.StartAttemptAsync(_actingUser, new GoalId(Id), input, token), CancellationToken.None);
+        if (result.Outcome == AttemptStartOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         switch (result.Outcome)
         {
             case AttemptStartOutcome.Started:

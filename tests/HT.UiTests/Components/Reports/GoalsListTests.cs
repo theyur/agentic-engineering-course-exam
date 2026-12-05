@@ -498,4 +498,18 @@ public sealed class GoalsListTests : BunitContext
             TabsOf(cut));
         Assert.Equal([ReadingName], Names(cut));
     }
+
+    [Fact]
+    public async Task R_17_a_Deactivated_registered_user_gets_the_forced_navigation()
+    {
+        var user = SignInUser();
+        await CreateAsync(user, "Reading", EveryDay, Tue17);
+        _clock.SetUtcNow(Tue17TenOClock);
+        this.DeactivateAccount(user.AccountId!.Value.Value);
+
+        var cut = Render<GoalsList>();
+
+        this.AssertSessionEnded();
+        Assert.Empty(cut.FindAll(".ht-goalitem"));
+    }
 }

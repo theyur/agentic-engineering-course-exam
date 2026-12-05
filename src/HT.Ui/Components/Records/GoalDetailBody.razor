@@ -261,6 +261,11 @@
         _actingUser = await ActingUsers.GetAsync();
         if (!await ReadGoalAsync())
         {
+            if (_sessionEnded)
+            {
+                return;
+            }
+
             Navigation.NotFound();
             return;
         }
@@ -268,11 +273,21 @@
         await ReadRecordsAsync();
     }
 
+    // Set when a read found the acting account deactivated and the session ended (research R-17).
+    private bool _sessionEnded;
+
     /// <summary>The goal's details (slice 4 FR-020, slice 8 FR-017); false when the acting user has no such goal.</summary>
     private async Task<bool> ReadGoalAsync()
     {
         var read = await UseCases.RunAsync<GoalService, GoalReadResult>(
             (service, token) => service.GetAsync(_actingUser, new GoalId(Id), token), CancellationToken.None);
+        if (read.Outcome == GoalReadOutcome.Deactivated)
+        {
+            _sessionEnded = true;
+            await DeactivatedSession.EndAsync(Navigation);
+            return false;
+        }
+
         if (read.Goal is not { } goal)
         {
             return false;
@@ -427,6 +442,12 @@
         var date = row.FirstDate;
         var result = await UseCases.RunAsync<ExcusalService, RemoveExcusalResult>(
             (service, token) => service.RemoveExcusalAsync(_actingUser, new GoalId(Id), date, token), CancellationToken.None);
+        if (result.Outcome == RemoveExcusalOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         await ReadRecordsAsync();
         _removeRefusal = result.Outcome == RemoveExcusalOutcome.Removed ? null : result.Message;
         _focusRowAfterRender = date;
@@ -501,6 +522,12 @@
     {
         var result = await UseCases.RunAsync<PauseService, ResumeResult>(
             (service, token) => service.ResumeAsync(_actingUser, new GoalId(Id), token), CancellationToken.None);
+        if (result.Outcome == ResumeOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return null;
+        }
+
         await ReadRecordsAsync();
         _removeRefusal = null;
         _focusPauseAfterRender = true;
@@ -516,6 +543,12 @@
         var id = pause.Id;
         var result = await UseCases.RunAsync<PauseService, CancelPauseResult>(
             (service, token) => service.CancelPauseAsync(_actingUser, new GoalId(Id), id, token), CancellationToken.None);
+        if (result.Outcome == CancelPauseOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         await ReadRecordsAsync();
         _removeRefusal = null;
         _pausesRefusal = result.Outcome == CancelPauseOutcome.Cancelled ? null : result.Message;

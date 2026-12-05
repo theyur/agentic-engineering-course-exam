@@ -75,6 +75,12 @@
         _backHref = GoalsAddress;
         _backText = "Goals";
         var started = await StartAsync(AddressHabit(), AddressPosition());
+        if (started.Outcome == GoalStartOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (started.StartingValues is { } values)
         {
             _model = GoalFormModel.From(values);
@@ -150,6 +156,12 @@
     private async Task StartFromHabitAsync(GoalHabit habit)
     {
         var started = await StartAsync(habit, null);
+        if (started.Outcome == GoalStartOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (started.StartingValues is { } values)
         {
             _model = GoalFormModel.From(values);
@@ -177,6 +189,12 @@
         var input = model.ToInput();
         var result = await UseCases.RunAsync<GoalService, GoalCreateResult>(
             (service, token) => service.CreateAsync(_actingUser, input, token), CancellationToken.None);
+        if (result.Outcome == GoalCreateOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (result.GoalId is { } id)
         {
             Navigation.NavigateTo($"/goals/{id.Value}");

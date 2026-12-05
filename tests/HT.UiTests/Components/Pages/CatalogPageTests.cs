@@ -336,4 +336,15 @@ public sealed class CatalogPageTests : BunitContext
         Assert.DoesNotContain("Create custom habit", cut.Markup, StringComparison.Ordinal);
         Assert.Equal(role is null ? 1 : 0, cut.FindAll(".ht-notice").Count);
     }
+
+    [Fact]
+    public void R_17_a_Deactivated_acting_user_gets_the_forced_navigation()
+    {
+        var id = _authorization.SignIn("RegisteredUser");
+        this.DeactivateAccount(id);
+
+        RenderAt("/catalog?q=read");
+
+        this.AssertSessionEnded("http://localhost/catalog?q=read");
+    }
 }

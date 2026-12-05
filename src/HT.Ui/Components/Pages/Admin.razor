@@ -135,6 +135,12 @@
         var search = _search;
         var result = await UseCases.RunAsync<CatalogAdministrationService, CatalogHabitListResult>(
             (service, token) => service.ListAsync(_actingUser, search, token), CancellationToken.None);
+        if (result.Outcome == CatalogHabitListOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (result.Outcome != CatalogHabitListOutcome.Found)
         {
             Navigation.NotFound();
@@ -145,6 +151,12 @@
         {
             var queue = await UseCases.RunAsync<SuggestionReviewService, SuggestionQueueResult>(
                 (service, token) => service.ListQueueAsync(_actingUser, token), CancellationToken.None);
+            if (queue.Outcome == SuggestionQueueOutcome.Deactivated)
+            {
+                await DeactivatedSession.EndAsync(Navigation);
+                return;
+            }
+
             if (queue.Outcome != SuggestionQueueOutcome.Found)
             {
                 Navigation.NotFound();
@@ -167,8 +179,14 @@
 
     private async Task PublishAsync(HabitId id)
     {
-        await UseCases.RunAsync<CatalogAdministrationService, CatalogHabitPublishResult>(
+        var result = await UseCases.RunAsync<CatalogAdministrationService, CatalogHabitPublishResult>(
             (service, token) => service.PublishAsync(_actingUser, id, token), CancellationToken.None);
+        if (result.Outcome == CatalogHabitPublishOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         await LoadAsync();
     }
 
@@ -176,6 +194,12 @@
     private async Task UnpublishAsync(CatalogHabitListItem habit)
     {
         var result = await UnpublishAsync(habit.Id, confirmed: false);
+        if (result.Outcome == CatalogHabitUnpublishOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (result.Outcome == CatalogHabitUnpublishOutcome.ConfirmationNeeded)
         {
             _focusAfterDialog = habit.Id;
@@ -193,8 +217,14 @@
             return;
         }
 
-        await UnpublishAsync(confirmation.Id, confirmed: true);
+        var result = await UnpublishAsync(confirmation.Id, confirmed: true);
         _confirmation = null;
+        if (result.Outcome == CatalogHabitUnpublishOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         await LoadAsync();
     }
 

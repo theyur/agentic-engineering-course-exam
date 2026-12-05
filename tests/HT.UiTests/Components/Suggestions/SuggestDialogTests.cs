@@ -1,5 +1,6 @@
 using AngleSharp.Dom;
 using Bunit;
+using HT.Application.Accounts;
 using HT.Domain.Accounts;
 using HT.Domain.Habits;
 using HT.Ui.Components.Suggestions;
@@ -7,6 +8,7 @@ using HT.UiTests.Components.Pages;
 using HT.UnitTests.Fakes;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
 using static HT.UnitTests.Fakes.HabitSamples;
 
 namespace HT.UiTests.Components.Suggestions;
@@ -229,5 +231,19 @@ public sealed class SuggestDialogTests : BunitContext
 
         Assert.Empty(cut.FindAll(".ht-field__error"));
         Assert.True(string.IsNullOrEmpty(cut.Find("textarea").GetAttribute("value")));
+    }
+
+    [Fact]
+    public async Task R_17_a_Deactivated_owner_gets_the_forced_navigation_and_nothing_is_sent()
+    {
+        var habit = ColdShower();
+        var cut = Open(habit);
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateStored(_owner);
+
+        await SendAsync(cut);
+
+        this.AssertSessionEnded();
+        Assert.Equal(0, _sent);
+        Assert.Empty(_suggestions.Suggestions);
     }
 }

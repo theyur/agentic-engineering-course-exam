@@ -1,6 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
+using HT.Application.Accounts;
 using HT.Application.Goals;
 using HT.Domain.Accounts;
 using HT.Domain.Goals;
@@ -218,5 +219,33 @@ public sealed class EditGoalSettingsPageTests : BunitContext
             Assert.Empty(cut.FindAll("form"));
             Assert.DoesNotContain("Reading", cut.Markup, StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public async Task R_17_a_Deactivated_owner_gets_the_forced_navigation_on_open()
+    {
+        var user = SignIn();
+        var goal = await CreateAsync(user, Today);
+        this.DeactivateAccount(user.AccountId!.Value.Value);
+
+        var cut = RenderPage(goal);
+
+        this.AssertSessionEnded();
+        Assert.Equal(0, _notFound);
+        Assert.Empty(cut.FindAll("form"));
+    }
+
+    [Fact]
+    public async Task R_17_a_Deactivated_owner_gets_the_forced_navigation_on_Save_changes()
+    {
+        var user = SignIn();
+        var goal = await CreateAsync(user, Today);
+        var cut = RenderPage(goal);
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateStored(user.AccountId!.Value);
+
+        Button(cut, "Save changes").Click();
+
+        this.AssertSessionEnded();
+        Assert.Equal(0, _notFound);
     }
 }

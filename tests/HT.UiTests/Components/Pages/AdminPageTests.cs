@@ -24,11 +24,12 @@ public sealed class AdminPageTests : BunitContext
 
     private readonly FakeCatalogHabitStore _store;
     private readonly FakeGoalStore _goals;
+    private readonly Guid _administrator;
 
     public AdminPageTests()
     {
         var authorization = AddAuthorization();
-        authorization.SignIn("Administrator", "admin@example.com");
+        _administrator = authorization.SignIn("Administrator", "admin@example.com");
         _store = this.AddCatalog();
         _goals = this.AddGoals();
         _store.Add(Catalog("Cold shower", CatalogHabitState.Draft, Category.Body, icon: "droplet"));
@@ -263,5 +264,29 @@ public sealed class AdminPageTests : BunitContext
         Assert.Equal(["Habit", "Category", "Intent", "Status", ""], cut.FindAll("th").Select(th => th.TextContent));
         Assert.DoesNotContain("Updated", cut.Markup, StringComparison.Ordinal);
         Assert.All(cut.FindAll("tbody tr"), r => Assert.Equal(5, r.QuerySelectorAll("td").Length));
+    }
+
+    [Fact]
+    public void R_17_a_Deactivated_acting_administrator_gets_the_forced_navigation_on_open()
+    {
+        this.DeactivateAccount(_administrator, Role.Administrator, "admin@example.com");
+
+        var cut = Render<Admin>();
+
+        this.AssertSessionEnded();
+        Assert.Empty(cut.FindAll("table"));
+    }
+
+    [Fact]
+    public void R_17_a_Deactivated_acting_administrator_gets_the_forced_navigation_on_Publish()
+    {
+        var cut = Render<Admin>();
+        var accounts = (FakeAccountStore)Services.GetRequiredService<HT.Application.Accounts.IAccountStore>();
+        accounts.DeactivateStored(new AccountId(_administrator), Role.Administrator, "admin@example.com");
+
+        cut.FindAll("tbody tr")[0].QuerySelector("button")!.Click();
+
+        this.AssertSessionEnded();
+        Assert.Equal(CatalogHabitState.Draft, Habit("Cold shower").State);
     }
 }

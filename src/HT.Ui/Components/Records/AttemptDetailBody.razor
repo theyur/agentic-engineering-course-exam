@@ -125,6 +125,12 @@
         _actingUser = await ActingUsers.GetAsync();
         var goal = await UseCases.RunAsync<GoalService, GoalReadResult>(
             (service, token) => service.GetAsync(_actingUser, GoalId, token), CancellationToken.None);
+        if (goal.Outcome == GoalReadOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (goal.Goal is not { } details || !await ReadAttemptAsync())
         {
             _details = null;
@@ -215,6 +221,12 @@
         var date = row.FirstDate;
         var result = await UseCases.RunAsync<ExcusalService, RemoveExcusalResult>(
             (service, token) => service.RemoveExcusalAsync(_actingUser, GoalId, date, token), CancellationToken.None);
+        if (result.Outcome == RemoveExcusalOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         await ReadAttemptAsync();
         _removeRefusal = result.Outcome == RemoveExcusalOutcome.Removed ? null : result.Message;
         _focusRowAfterRender = date;

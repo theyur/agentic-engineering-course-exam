@@ -6,8 +6,10 @@
 @using HT.Domain.Goals
 @using HT.Domain.Records
 @using EntryProgress = HT.Domain.Evaluation.Progress
+@using HT.Ui.Account
 @using HT.Ui.Habits
 @inject UseCaseScope UseCases
+@inject NavigationManager Navigation
 @* design/components/RecordDialog and RecordForms, slice 5 state (HP-002, contracts/host.md "Dialogs"). The title
    "Record · {goal name}" and the target in the sub line; then "For", in one of three modes:
    - opened from the goal page's "Record": a select of what can be recorded now (FR-011), newest first, and for a week a
@@ -376,6 +378,12 @@
         try
         {
             var result = await UseCases.RunAsync(write, CancellationToken.None);
+            if (result.Outcome == RecordWriteOutcome.Deactivated)
+            {
+                await DeactivatedSession.EndAsync(Navigation);
+                return;
+            }
+
             if (result.Entry is { } saved)
             {
                 _error = null;

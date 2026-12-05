@@ -163,6 +163,12 @@
             // Nothing to read yet: the list's outcome says whether this user may have custom habits at all.
             var list = await UseCases.RunAsync<CustomHabitService, CustomHabitListResult>(
                 (service, token) => service.ListAsync(_actingUser, token), CancellationToken.None);
+            if (list.Outcome == CustomHabitListOutcome.Deactivated)
+            {
+                await DeactivatedSession.EndAsync(Navigation);
+                return;
+            }
+
             if (list.Outcome != CustomHabitListOutcome.Found)
             {
                 Navigation.NotFound();
@@ -175,6 +181,12 @@
 
         var result = await UseCases.RunAsync<CustomHabitService, CustomHabitResult>(
             (service, token) => service.GetAsync(_actingUser, new HabitId(id), token), CancellationToken.None);
+        if (result.Outcome == CustomHabitOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (result.Habit is not { } habit)
         {
             Navigation.NotFound();
@@ -211,6 +223,12 @@
         var actingUser = _actingUser;
         var result = await UseCases.RunAsync<CustomHabitService, CustomHabitResult>(
             (service, token) => service.GetAsync(actingUser, new HabitId(id), token), CancellationToken.None);
+        if (result.Outcome == CustomHabitOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (result.Habit is { } habit)
         {
             _suggestion = habit.Suggestion;
@@ -246,6 +264,12 @@
         {
             var created = await UseCases.RunAsync<CustomHabitService, CustomHabitCreateResult>(
                 (service, token) => service.CreateAsync(_actingUser, input, token), CancellationToken.None);
+            if (created.Outcome == CustomHabitCreateOutcome.Deactivated)
+            {
+                await DeactivatedSession.EndAsync(Navigation);
+                return;
+            }
+
             var next = created.HabitId is { } newId ? AfterSave(newId, createGoal) : null;
             Finish(next, notFound: false, created.Outcome.ToString(), created.Message);
             return;
@@ -253,6 +277,12 @@
 
         var edited = await UseCases.RunAsync<CustomHabitService, CustomHabitEditResult>(
             (service, token) => service.EditAsync(_actingUser, new HabitId(id), input, token), CancellationToken.None);
+        if (edited.Outcome == CustomHabitEditOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         Finish(
             edited.Outcome == CustomHabitEditOutcome.Saved ? AfterSave(new HabitId(id), createGoal) : null,
             edited.Outcome == CustomHabitEditOutcome.NotFound,
@@ -282,6 +312,12 @@
 
         var deleted = await UseCases.RunAsync<CustomHabitService, CustomHabitDeleteResult>(
             (service, token) => service.DeleteAsync(_actingUser, new HabitId(id), token), CancellationToken.None);
+        if (deleted.Outcome == CustomHabitDeleteOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (deleted.Outcome == CustomHabitDeleteOutcome.Deleted)
         {
             // The page leaves, so the Dialog stays as it is: focus has nowhere to return to.

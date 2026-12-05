@@ -462,4 +462,17 @@ public sealed class TodayPanelTests : BunitContext
         Assert.Equal("3", Tile(cut, "Pending · still can record").QuerySelector(".ht-tile__value")!.TextContent);
         Assert.Equal("2", Tile(cut, "Active goals").QuerySelector(".ht-tile__value")!.TextContent);
     }
+
+    [Fact]
+    public async Task R_17_a_Deactivated_registered_user_gets_the_forced_navigation()
+    {
+        var user = SignInUser();
+        await CreateAsync(user, "Reading", MinutesOn(Enum.GetValues<DayOfWeek>()), Mon9);
+        this.DeactivateAccount(user.AccountId!.Value.Value);
+
+        var cut = Render<TodayPanel>();
+
+        this.AssertSessionEnded();
+        Assert.DoesNotContain("Reading", cut.Markup, StringComparison.Ordinal);
+    }
 }

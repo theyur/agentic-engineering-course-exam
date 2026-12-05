@@ -137,4 +137,18 @@ public sealed class ChangePasswordFormTests : BunitContext
             Assert.True(string.IsNullOrEmpty(cut.Find($"#{id}").GetAttribute("value")), id);
         }
     }
+
+    [Fact]
+    public void R_17_a_Deactivated_account_gets_the_forced_navigation_and_its_password_is_unchanged()
+    {
+        var account = _store.Add("deactivated@example.com", "walking42");
+        var cut = RenderForm(account);
+        _store.Deactivate(account.Id, DeactivatedSessions.At, "Deactivated in a page test.");
+
+        Submit(cut, "walking42", "running42", "running42");
+
+        this.AssertSessionEnded();
+        Assert.Equal("walking42", _store.PasswordOf(account.Id));
+        Assert.Empty(_succeeded);
+    }
 }

@@ -1,8 +1,10 @@
 @using HT.Application.Exemptions
 @using HT.Domain.Accounts
 @using HT.Domain.Goals
+@using HT.Ui.Account
 @using HT.Ui.Habits
 @inject UseCaseScope UseCases
+@inject NavigationManager Navigation
 @* design/components/ExcuseDialog, slice 7 state (HP-003, HP-007, D-2, D-3; contracts/host.md "Excuse dialog"): excuses
    one Due or Pending commitment with no record. The title "Excuse · {goal name}"; the sub line the opener gives, the
    commitment's date and state as RecordingText writes the RecordDialog's "For" entry ("Wed 11 Nov · Pending, 22 h left",
@@ -130,6 +132,12 @@
             var reason = _reason;
             var result = await UseCases.RunAsync<ExcusalService, ExcuseResult>(
                 (service, token) => service.ExcuseAsync(ActingUser, goal, date, reason, token), CancellationToken.None);
+            if (result.Outcome == ExcuseOutcome.Deactivated)
+            {
+                await DeactivatedSession.EndAsync(Navigation);
+                return;
+            }
+
             if (result.Outcome == ExcuseOutcome.Excused)
             {
                 _error = null;

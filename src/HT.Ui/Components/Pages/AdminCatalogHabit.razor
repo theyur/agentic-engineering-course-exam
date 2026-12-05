@@ -83,6 +83,12 @@
 
         var result = await UseCases.RunAsync<CatalogAdministrationService, CatalogHabitAdminResult>(
             (service, token) => service.GetAsync(_actingUser, new HabitId(id), token), CancellationToken.None);
+        if (result.Outcome == CatalogHabitAdminOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (result.Habit is not { } habit)
         {
             Navigation.NotFound();
@@ -111,12 +117,24 @@
         {
             var created = await UseCases.RunAsync<CatalogAdministrationService, CatalogHabitCreateResult>(
                 (service, token) => service.CreateAsync(_actingUser, input, token), CancellationToken.None);
+            if (created.Outcome == CatalogHabitCreateOutcome.Deactivated)
+            {
+                await DeactivatedSession.EndAsync(Navigation);
+                return;
+            }
+
             Finish(created.Outcome == CatalogHabitCreateOutcome.Created, created.Outcome.ToString(), created.Message, created.Position);
             return;
         }
 
         var edited = await UseCases.RunAsync<CatalogAdministrationService, CatalogHabitEditResult>(
             (service, token) => service.EditAsync(_actingUser, new HabitId(id), input, token), CancellationToken.None);
+        if (edited.Outcome == CatalogHabitEditOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         Finish(edited.Outcome == CatalogHabitEditOutcome.Saved, edited.Outcome.ToString(), edited.Message, edited.Position);
     }
 

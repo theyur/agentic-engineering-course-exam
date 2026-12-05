@@ -174,4 +174,17 @@ public sealed class ParticipationFormTests : BunitContext
         Assert.Equal(0, _community.ParticipationWrites);
         Assert.Equal(0, _saved);
     }
+
+    [Fact]
+    public void R_17_a_Deactivated_account_gets_the_forced_navigation_on_Save()
+    {
+        var user = Add("s11-form-deactivated@example.com");
+        var cut = RenderForm(user, new ParticipationView(false, null, null, null));
+        _accounts.Deactivate(user.AccountId!.Value, DeactivatedSessions.At, "Deactivated in a page test.");
+
+        Submit(cut, true, "Anna K.");
+
+        this.AssertSessionEnded();
+        Assert.Equal(0, _saved);
+    }
 }

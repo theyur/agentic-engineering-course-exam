@@ -105,6 +105,12 @@
         var actingUser = await ActingUsers.GetAsync();
         var habitId = new HabitId(Id);
         var result = await CatalogService.GetDetailsAsync(actingUser, habitId, CancellationToken.None);
+        if (result.Outcome == CatalogHabitDetailsOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (result.Outcome != CatalogHabitDetailsOutcome.Found)
         {
             Navigation.NotFound();

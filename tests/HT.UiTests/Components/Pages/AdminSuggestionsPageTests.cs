@@ -1,6 +1,7 @@
 using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
+using HT.Application.Accounts;
 using HT.Application.Suggestions;
 using HT.Domain.Accounts;
 using HT.Domain.Habits;
@@ -504,5 +505,35 @@ public sealed class AdminSuggestionsPageTests : BunitContext
         Assert.Equal("No suggestions waiting", cut.Find(".ht-empty h3").TextContent);
         Assert.Empty(cut.FindAll(".ht-grid-2"));
         Assert.Equal(["Too close to Swimming."], cut.FindAll("table.ht-table tbody tr td:last-child").Select(td => td.TextContent));
+    }
+
+    [Fact]
+    public void R_17_a_Deactivated_acting_administrator_gets_the_forced_navigation_on_open()
+    {
+        SeedQueue();
+        var id = _authorization.SignIn("Administrator", "admin@example.com");
+        this.DeactivateAccount(id, Role.Administrator, "admin@example.com");
+        Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/admin/suggestions");
+
+        var cut = Render<AdminSuggestions>();
+
+        this.AssertSessionEnded("http://localhost/admin/suggestions");
+        Assert.Equal(0, _notFound);
+        Assert.Empty(cut.FindAll(".ht-select-row"));
+    }
+
+    [Fact]
+    public async Task R_17_a_Deactivated_acting_administrator_gets_the_forced_navigation_on_Approve_and_publish()
+    {
+        SeedQueue();
+        var id = _authorization.SignIn("Administrator", "admin@example.com");
+        Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/admin/suggestions");
+        var cut = Render<AdminSuggestions>();
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateStored(new AccountId(id), Role.Administrator, "admin@example.com");
+
+        await Action(cut, "Approve & publish").ClickAsync(new MouseEventArgs());
+
+        this.AssertSessionEnded("http://localhost/admin/suggestions");
+        Assert.Empty(_suggestions.Decisions);
     }
 }

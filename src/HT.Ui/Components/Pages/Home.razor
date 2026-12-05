@@ -15,6 +15,7 @@
 @inject ProfileService Profiles
 @inject CommunityService CommunityService
 @inject ActingUserAccessor ActingUsers
+@inject NavigationManager Navigation
 @* One address for both Homes (HP-009). Static: the services are injected directly. The visitor Home: the hero,
    "How it works" and "Popular in the catalog" with the wording of design/pages/PageHomeVisitor, slice 2 state
    (HP-012, ADR 0008), and in the hero slice 6's ExampleGoalCard, with or without Published habits (HP-004, D-3).
@@ -141,10 +142,20 @@
         {
             var actingUser = await ActingUsers.GetAsync();
             _heading = await Profiles.GetHomeHeadingAsync(actingUser, CancellationToken.None);
+            if (_heading.Outcome == HomeHeadingOutcome.Deactivated)
+            {
+                await DeactivatedSession.EndAsync(Navigation);
+                return;
+            }
+
             if (!user.IsInRole(nameof(Role.Administrator)))
             {
                 // Whether the registered user has goals is the use case's answer; a refusal shows nothing more.
                 _dashboard = await Reports.GetDashboardAsync(actingUser, CancellationToken.None);
+                if (_dashboard.Outcome == DashboardOutcome.Deactivated)
+                {
+                    await DeactivatedSession.EndAsync(Navigation);
+                }
             }
         }
     }

@@ -1,5 +1,6 @@
 using Bunit;
 using Bunit.TestDoubles;
+using HT.Application.Accounts;
 using HT.Domain.Accounts;
 using HT.Domain.Habits;
 using HT.Ui.Components.Pages;
@@ -486,5 +487,31 @@ public sealed class NewGoalPageTests : BunitContext
         Assert.Equal(1, _notFound);
         Assert.Empty(cut.FindAll("form"));
         Assert.DoesNotContain("Reading", cut.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void R_17_a_Deactivated_registered_user_gets_the_forced_navigation_on_open()
+    {
+        var owner = SignInUser();
+        this.DeactivateAccount(owner.Value);
+
+        var cut = RenderReading();
+
+        this.AssertSessionEnded();
+        Assert.Equal(0, _notFound);
+        Assert.Empty(cut.FindAll("form"));
+    }
+
+    [Fact]
+    public void R_17_HabitChooser_a_Deactivated_registered_user_gets_the_forced_navigation_when_the_chooser_opens()
+    {
+        var owner = SignInUser();
+        var cut = RenderReading();
+        ((FakeAccountStore)Services.GetRequiredService<IAccountStore>()).DeactivateStored(owner);
+
+        cut.Find(".ht-form-section .ht-inline button").Click();
+
+        this.AssertSessionEnded();
+        Assert.Equal(0, _notFound);
     }
 }

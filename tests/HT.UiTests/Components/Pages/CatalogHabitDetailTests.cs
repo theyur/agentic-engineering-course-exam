@@ -304,4 +304,21 @@ public sealed class CatalogHabitDetailTests : BunitContext
             Assert.DoesNotContain(absent, cut.Markup, StringComparison.Ordinal);
         }
     }
+
+    [Fact]
+    public void R_17_a_Deactivated_acting_user_gets_the_forced_navigation()
+    {
+        var reading = Reading();
+        var id = _authorization.SignIn("RegisteredUser");
+        this.DeactivateAccount(id);
+        var navigation = Services.GetRequiredService<BunitNavigationManager>();
+        var notFound = 0;
+        navigation.OnNotFound += (_, _) => notFound++;
+
+        var cut = RenderHabit(reading);
+
+        this.AssertSessionEnded();
+        Assert.Equal(0, notFound);
+        Assert.DoesNotContain("Books and articles.", cut.Markup, StringComparison.Ordinal);
+    }
 }

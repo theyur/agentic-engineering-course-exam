@@ -219,6 +219,12 @@
     {
         _actingUser = await ActingUsers.GetAsync();
         var result = await Profiles.GetProfileAsync(_actingUser, CancellationToken.None);
+        if (result.Outcome == ProfileReadOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
         if (result.Outcome != ProfileReadOutcome.Found)
         {
             Navigation.NavigateTo("/sign-in?returnUrl=%2Fprofile");
