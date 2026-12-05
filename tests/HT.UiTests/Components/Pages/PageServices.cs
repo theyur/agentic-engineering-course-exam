@@ -103,12 +103,15 @@ public static class PageServices
 
     /// <summary>
     /// Slice 11: the feedback fake that <see cref="AddGoals"/> registered over the page services' <see cref="FakeAccountStore"/>
-    /// (registering the goal fakes first if needed), so a test can seed feedback and see what was sent.
+    /// (registering the goal fakes first if needed), so a test can seed feedback and see what was sent, with the
+    /// <see cref="UseCaseScope"/> and <see cref="ActingUserAccessor"/> the FeedbackDialog and its launcher resolve.
     /// </summary>
     public static FakeFeedbackStore AddFeedback(this BunitContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         context.AddGoals();
+        context.Services.TryAddSingleton<UseCaseScope>();
+        context.Services.TryAddScoped<ActingUserAccessor>();
         return Registered<IFeedbackStore, FakeFeedbackStore>(context.Services);
     }
 

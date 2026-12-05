@@ -1,0 +1,157 @@
+@using HT.Application.Feedback
+@using HT.Domain.Accounts
+@using HT.Domain.Feedback
+@using HT.Ui.Account
+@using HT.Ui.Habits
+@inject UseCaseScope UseCases
+@inject NavigationManager Navigation
+@* design/components/FeedbackDialog, slice 11 state (HP-001; contracts/host.md "Send feedback"; research R-13): opened
+   from the Footer's FeedbackLauncher and from the mobile menu, for a signed-in registered user only. The title and sub
+   line; "Topic", a select whose first option is the empty, disabled "Choose a topic", then the four topics in FR-001's
+   order, none preselected; "Message", a TextArea with its placeholder and help (no maxlength); primary "Send" and
+   secondary "Cancel". TopicMissing shows under Topic, MessageMissing and MessageTooLong under Message (aria-invalid,
+   aria-describedby after the help), and what was entered is kept; the acting user's own Deactivated ends the session
+   (DeactivatedSession, research R-17); every other refusal is a Notice (role="alert"). Sent: the dialog stays open, shows
+   the thank-you Notice (role="status") and clears the form. Focus moves to Topic at open; Esc, × and Cancel close the
+   dialog, Esc goes no further (StopKeyPropagation), and focus returns to the opener (ReturnFocus or FocusOnClose). Every
+   text comes from FeedbackTexts and the result; the dialog builds, checks and logs none. *@
+<HtDialog Open="Open" OnClose="OnClose" ReturnFocus="ReturnFocus" FocusOnOpen="() => _topicSelect.FocusAsync()" FocusOnClose="FocusOnClose"
+          StopKeyPropagation="true">
+    <Title>@FeedbackTexts.SendFeedback</Title>
+    <Subtitle>@FeedbackTexts.DialogSubtitle</Subtitle>
+    <ChildContent>
+        @if (_notice is { } notice)
+        {
+            <Notice Role="alert">@notice</Notice>
+        }
+        @if (_sent is { } sent)
+        {
+            <Notice Neutral="true" Role="status">@sent</Notice>
+        }
+        <label class="ht-field">
+            <span class="ht-field__label">@FeedbackTexts.TopicLabel</span>
+            <select id="@TopicId" class="ht-input" aria-invalid="@(_topicError is null ? null : "true")"
+                    aria-describedby="@(_topicError is null ? null : TopicErrorId)" @ref="_topicSelect" @bind="_topic">
+                <option value="" disabled>@FeedbackTexts.ChooseTopic</option>
+                @foreach (var topic in Enum.GetValues<FeedbackTopic>())
+                {
+                    <option value="@topic">@FeedbackTexts.TopicText(topic)</option>
+                }
+            </select>
+            @if (_topicError is not null)
+            {
+                <span class="ht-field__error" id="@TopicErrorId">@_topicError</span>
+            }
+        </label>
+        <TextArea Id="@MessageId" Label="@FeedbackTexts.MessageLabel" Placeholder="@FeedbackTexts.MessagePlaceholder"
+                  Help="@FeedbackTexts.MessageHelp" KeepHelp="true" Error="@_messageError" Value="@_message" ValueChanged="value => _message = value" />
+    </ChildContent>
+    <Footer>
+        <HtButton Variant="HtButton.ButtonVariant.Primary" @onclick="SendAsync" disabled="@_busy">@FeedbackTexts.Send</HtButton>
+        <HtButton Variant="HtButton.ButtonVariant.Secondary" @onclick="() => OnClose.InvokeAsync()">@FeedbackTexts.Cancel</HtButton>
+    </Footer>
+</HtDialog>
+
+@code {
+    private readonly string _id = $"feedback-dialog-{Guid.NewGuid():N}";
+    private ElementReference _topicSelect;
+    private string _topic = string.Empty;
+    private string? _message;
+    private string? _topicError;
+    private string? _messageError;
+    private string? _notice;
+    private string? _sent;
+    private bool _busy;
+    private bool _wasOpen;
+
+    /// <summary>Whether the dialog is shown; the opener owns this value.</summary>
+    [Parameter]
+    public bool Open { get; set; }
+
+    /// <summary>Esc, × or Cancel: the opener should close the dialog.</summary>
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>The control that opened the dialog; it gets the focus back when the dialog closes.</summary>
+    [Parameter]
+    public ElementReference? ReturnFocus { get; set; }
+
+    /// <summary>Gives the focus back when the dialog closes, in place of <see cref="ReturnFocus"/> (the mobile menu button).</summary>
+    [Parameter]
+    public Func<ValueTask>? FocusOnClose { get; set; }
+
+    /// <summary>The signed-in acting user the opener read.</summary>
+    [Parameter, EditorRequired]
+    public ActingUser ActingUser { get; set; } = ActingUser.Anonymous;
+
+    private string TopicId => _id + "-topic";
+
+    private string TopicErrorId => TopicId + "-error";
+
+    private string MessageId => _id + "-message";
+
+    protected override void OnParametersSet()
+    {
+        if (Open && !_wasOpen)
+        {
+            _topic = string.Empty;
+            _message = null;
+            _topicError = null;
+            _messageError = null;
+            _notice = null;
+            _sent = null;
+            _busy = false;
+        }
+
+        _wasOpen = Open;
+    }
+
+    private async Task SendAsync()
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var actingUser = ActingUser;
+            FeedbackTopic? topic = Enum.TryParse<FeedbackTopic>(_topic, out var chosen) ? chosen : null;
+            var message = _message;
+            var result = await UseCases.RunAsync<FeedbackService, FeedbackSendResult>(
+                (service, token) => service.SendAsync(actingUser, topic, message, token), CancellationToken.None);
+            if (result.Outcome == FeedbackSendOutcome.Deactivated)
+            {
+                await DeactivatedSession.EndAsync(Navigation);
+                return;
+            }
+
+            _topicError = null;
+            _messageError = null;
+            _notice = null;
+            _sent = null;
+            switch (result.Outcome)
+            {
+                case FeedbackSendOutcome.TopicMissing:
+                    _topicError = result.Message;
+                    break;
+                case FeedbackSendOutcome.MessageMissing or FeedbackSendOutcome.MessageTooLong:
+                    _messageError = result.Message;
+                    break;
+                case FeedbackSendOutcome.Sent:
+                    _sent = result.Message;
+                    _topic = string.Empty;
+                    _message = null;
+                    break;
+                default:
+                    _notice = result.Message;
+                    break;
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

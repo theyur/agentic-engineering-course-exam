@@ -30,8 +30,9 @@ Hiding a control is never the protection: every page calls its use case with the
   happened, or what would help you?" and the help "Do not paste private notes. Admins see your account email with the
   message."; primary "Send", secondary "Cancel". Focus on Topic at open; Esc and × close; focus returns as above.
 - `SendAsync` refusals: `TopicMissing` under Topic, `MessageMissing` and `MessageTooLong` under Message
-  (`aria-invalid`, `aria-describedby`); `Deactivated` and `NotSignedIn` as a Notice in the dialog. `Sent`: the dialog
-  shows the Notice "Thank you, your feedback was sent." and clears the form.
+  (`aria-invalid`, `aria-describedby`); `Deactivated` ends the session through `DeactivatedSession.EndAsync` ("Sessions"
+  below, research R-17; corrected in T057, critic-tasks-pass-1 MINOR-8); `NotSignedIn` and `NotRegisteredUser` as a
+  Notice in the dialog. `Sent`: the dialog shows the Notice "Thank you, your feedback was sent." and clears the form.
 
 ## Admin Tabs (HP-002)
 

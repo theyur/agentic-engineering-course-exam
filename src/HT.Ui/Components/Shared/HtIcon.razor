@@ -123,6 +123,9 @@
         case "tv":
             <rect width="20" height="15" x="2" y="7" rx="2" ry="2" /><polyline points="17 2 12 7 7 2" />
             break;
+        case "message-square-text":
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /><path d="M13 8H7" /><path d="M17 12H7" />
+            break;
         default:
             throw new ArgumentOutOfRangeException(nameof(Name), Name, "Unknown icon.");
     }
@@ -138,7 +141,7 @@
         "candy", "coffee", "moon", "dumbbell", "droplet", "bike",
         "brain", "pen-line", "languages", "music", "salad", "utensils",
         "cigarette-off", "wine-off", "wallet", "receipt", "sprout", "sparkles",
-        "tv", "flag", "users", "chevron-right",
+        "tv", "flag", "users", "chevron-right", "message-square-text",
     ];
 
     /// <summary>The Lucide icon name.</summary>

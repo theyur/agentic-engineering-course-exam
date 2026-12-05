@@ -4,6 +4,7 @@ using HT.UiTests.Components.Account;
 using HT.UiTests.Components.Administration;
 using HT.UiTests.Components.Community;
 using HT.UiTests.Components.Exemptions;
+using HT.UiTests.Components.Feedback;
 using HT.UiTests.Components.GoalForms;
 using HT.UiTests.Components.Pages;
 using HT.UiTests.Components.Records;
@@ -39,6 +40,10 @@ public sealed partial class DeactivatedHandlingGuardTests
         ["Community/ParticipationForm.razor"] = typeof(ParticipationFormTests),
         ["Exemptions/ExcuseDialog.razor"] = typeof(ExcuseDialogTests),
         ["Exemptions/PauseDialog.razor"] = typeof(PauseDialogTests),
+        ["Feedback/FeedbackDialog.razor"] = typeof(FeedbackDialogTests),
+
+        // The launcher reads the acting user and opens the dialog; its test covers the dialog opened from it.
+        ["Feedback/FeedbackLauncher.razor"] = typeof(FeedbackLauncherTests),
         ["Goals/EndGoalDialog.razor"] = typeof(EndGoalDialogTests),
 
         // The habit chooser opens from the New goal page; its test is there.

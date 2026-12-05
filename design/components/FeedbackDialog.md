@@ -24,7 +24,8 @@ The preview shows the dialog as slice 11 builds it (HP-001, contracts/host.md "S
   | `TopicMissing` | "Choose a topic." | under Topic (`ht-field__error`); the select gets `aria-invalid="true"` and `aria-describedby` the error's id |
   | `MessageMissing` | "Enter a message." | under Message; the textarea gets `aria-invalid="true"`, the error's id added to `aria-describedby` after the help |
   | `MessageTooLong` | "The message can have at most 1000 characters." | as `MessageMissing` |
-  | `Deactivated`, `NotSignedIn`, `NotRegisteredUser` | its message | a Notice (`ht-notice`, `role="alert"`) at the top of the body |
+  | `NotSignedIn`, `NotRegisteredUser` | its message | a Notice (`ht-notice`, `role="alert"`) at the top of the body |
+  | `Deactivated` | none | the session ends: the page's address is loaded again (`DeactivatedSession`, research R-17), as on every page and dialog; corrected 2026-12-05 in T057 |
 
   What was entered is kept. A refusal sends nothing.
 - After `Sent`, the dialog stays open, shows the Notice (`role="status"`) "Thank you, your feedback was sent." at the top of the body and clears the form (no topic, empty message).
