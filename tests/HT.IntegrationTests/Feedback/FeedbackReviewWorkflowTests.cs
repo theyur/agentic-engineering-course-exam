@@ -231,7 +231,7 @@ public sealed class FeedbackReviewWorkflowTests(DatabaseFixture database) : IAsy
         var message = $"It-Frw own feedback {suffix}";
         await SendAsync(sender, FeedbackTopic.Other, message, At10);
         var id = Find(await ListAsync(admin, FeedbackFilter.Open), message).Id;
-        const string Refusal = "Only administrators can review feedback.";
+        const string refusal = "Only administrators can review feedback.";
 
         var listed = await ReviewAsync(s => s.ListAsync(sender, FeedbackFilter.All, null, None));
         var read = await ReviewAsync(s => s.GetAsync(sender, id, None));
@@ -240,14 +240,14 @@ public sealed class FeedbackReviewWorkflowTests(DatabaseFixture database) : IAsy
         var noted = await ReviewAsync(s => s.SaveNoteAsync(sender, id, "Mine", None));
         var counted = await ReviewAsync(s => s.CountOpenAsync(sender, None));
 
-        Assert.Equal((FeedbackListOutcome.NotAdministrator, Refusal), (listed.Outcome, listed.Message));
+        Assert.Equal((FeedbackListOutcome.NotAdministrator, refusal), (listed.Outcome, listed.Message));
         Assert.Empty(listed.Items);
-        Assert.Equal((FeedbackReadOutcome.NotAdministrator, Refusal), (read.Outcome, read.Message));
+        Assert.Equal((FeedbackReadOutcome.NotAdministrator, refusal), (read.Outcome, read.Message));
         Assert.Null(read.Feedback);
-        Assert.Equal((FeedbackStateOutcome.NotAdministrator, Refusal), (resolved.Outcome, resolved.Message));
-        Assert.Equal((FeedbackStateOutcome.NotAdministrator, Refusal), (reopened.Outcome, reopened.Message));
-        Assert.Equal((FeedbackNoteOutcome.NotAdministrator, Refusal), (noted.Outcome, noted.Message));
-        Assert.Equal((FeedbackCountOutcome.NotAdministrator, Refusal), (counted.Outcome, counted.Message));
+        Assert.Equal((FeedbackStateOutcome.NotAdministrator, refusal), (resolved.Outcome, resolved.Message));
+        Assert.Equal((FeedbackStateOutcome.NotAdministrator, refusal), (reopened.Outcome, reopened.Message));
+        Assert.Equal((FeedbackNoteOutcome.NotAdministrator, refusal), (noted.Outcome, noted.Message));
+        Assert.Equal((FeedbackCountOutcome.NotAdministrator, refusal), (counted.Outcome, counted.Message));
         Assert.Equal(0, counted.Count);
         var details = (await ReviewAsync(s => s.GetAsync(admin, id, None))).Feedback!;
         Assert.Equal((FeedbackState.Open, (string?)null), (details.State, details.InternalNote));

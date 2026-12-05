@@ -3,6 +3,7 @@
 @rendermode InteractiveServer
 @using System.Globalization
 @using HT.Application.Accounts
+@using HT.Application.Feedback
 @using HT.Application.Habits
 @using HT.Application.Suggestions
 @using HT.Domain.Accounts
@@ -30,7 +31,8 @@
    everything is read again, so the next oldest becomes current. After the dialog's "Reject" everything is read again
    with no Notice. Below, "Decided" (ListHistoryAsync) as a read-only table, the decision a neutral Tag with its word.
    Nothing waiting or nothing decided shows its EmptyState. The Tabs' catalog count is one ListAsync call with no
-   search (its Total). A registered user gets the Not found page (ListQueueAsync's NotAdministrator); the use case's
+   search (its Total); slice 11 (HP-002, T068) adds the Feedback tab's Open count, one CountOpenAsync call at every
+   load. A registered user gets the Not found page (ListQueueAsync's NotAdministrator); the use case's
    text is not shown. Every text comes from SuggestionTexts, the views and the results; the page orders, filters,
    checks and counts nothing itself. Every use case runs in its own scope. *@
 <PageTitle>Suggestions · Administration · Habit Tracker</PageTitle>
@@ -43,7 +45,7 @@
         </div>
         <div class="ht-stack">
             <Notice Neutral="true"><b>Privacy:</b> admins manage public content and accounts. Private goals, records, notes and personal reports are not available here.</Notice>
-            <AdminTabs Current="AdminTabs.AdminSection.Suggestions" CatalogCount="_catalogCount" SuggestionCount="_queue.Count" />
+            <AdminTabs Current="AdminTabs.AdminSection.Suggestions" CatalogCount="_catalogCount" SuggestionCount="_queue.Count" FeedbackCount="_openCount" />
             @if (_alert is { } alert)
             {
                 <Notice Role="alert">@alert</Notice>
@@ -138,6 +140,9 @@
     private WaitingSuggestion? _review;
     private HabitSuggestionId? _current;
     private int _catalogCount;
+
+    // The Feedback tab's Open count (slice 11, HP-002), read at every load.
+    private int _openCount;
     private bool _loaded;
 
     // The review form: its values start from the suggestion under review (_formFor) and stay while it is refused.
@@ -203,6 +208,8 @@
             (service, token) => service.ListAsync(_actingUser, string.Empty, token), CancellationToken.None);
         var history = await UseCases.RunAsync<SuggestionReviewService, SuggestionHistoryResult>(
             (service, token) => service.ListHistoryAsync(_actingUser, token), CancellationToken.None);
+        var open = await UseCases.RunAsync<FeedbackReviewService, FeedbackCountResult>(
+            (service, token) => service.CountOpenAsync(_actingUser, token), CancellationToken.None);
 
         var asked = Guid.TryParse(SuggestionValue, CultureInfo.InvariantCulture, out var parsed) ? new HabitSuggestionId(parsed) : (HabitSuggestionId?)null;
         var current = queue.Entries.FirstOrDefault(e => e.Id == asked) ?? queue.Entries.FirstOrDefault();
@@ -223,6 +230,7 @@
 
         _queue = queue.Entries;
         _catalogCount = catalog.Total;
+        _openCount = open.Count;
         _history = history.Entries;
         _current = current?.Id;
         _review = review;

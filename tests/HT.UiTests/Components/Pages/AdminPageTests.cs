@@ -2,6 +2,7 @@ using Bunit;
 using Bunit.TestDoubles;
 using HT.Application.Goals;
 using HT.Domain.Accounts;
+using HT.Domain.Feedback;
 using HT.Domain.Goals;
 using HT.Domain.Habits;
 using HT.Domain.Time;
@@ -16,7 +17,8 @@ namespace HT.UiTests.Components.Pages;
 
 /// <summary>
 /// US3-AS20, HP-009: the Admin page over the real service and the fake stores; slice 4 HP-008: the unpublish
-/// confirmation Dialog for a habit that goals use (US7-AS1 to AS4).
+/// confirmation Dialog for a habit that goals use (US7-AS1 to AS4). The administrator signs in with
+/// <see cref="PageServices.SignInStored"/> (slice 11, T069), so the Open count the Feedback tab reads finds a stored administrator.
 /// </summary>
 public sealed class AdminPageTests : BunitContext
 {
@@ -29,7 +31,7 @@ public sealed class AdminPageTests : BunitContext
     public AdminPageTests()
     {
         var authorization = AddAuthorization();
-        _administrator = authorization.SignIn("Administrator", "admin@example.com");
+        _administrator = this.SignInStored(authorization, "Administrator", "admin@example.com");
         _store = this.AddCatalog();
         _goals = this.AddGoals();
         _store.Add(Catalog("Cold shower", CatalogHabitState.Draft, Category.Body, icon: "droplet"));
@@ -82,8 +84,12 @@ public sealed class AdminPageTests : BunitContext
     {
         // Slice 10 (HP-004, a change on purpose): the Admin Tabs under the Notice, and "+ New catalog habit" on the
         // Catalog tab's search row instead of the page head. Slice 11 (HP-002, a change on purpose): the Tabs gain "Feedback"
-        // (no count until T068) and "Accounts" (no count).
+        // with its Open count (T068) and "Accounts" (no count).
         this.AddSuggestions().SeedWaiting(new AccountId(Guid.NewGuid()), null, Definition("Cold plunge"), new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero));
+        var feedback = this.AddFeedback();
+        feedback.Seed("anna.k@example.com", FeedbackTopic.Other, "Two open", new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero));
+        feedback.Seed("ivan.p@example.com", FeedbackTopic.Other, "One more open", new DateTimeOffset(2026, 12, 2, 9, 0, 0, TimeSpan.Zero));
+        feedback.Seed("ivan.p@example.com", FeedbackTopic.Other, "Resolved", new DateTimeOffset(2026, 12, 3, 9, 0, 0, TimeSpan.Zero), FeedbackState.Resolved);
         var cut = Render<Admin>();
 
         Assert.Equal("Administration", cut.Find("h1").TextContent);
@@ -98,9 +104,9 @@ public sealed class AdminPageTests : BunitContext
         Assert.Equal(["Habit", "Category", "Intent", "Status", ""], cut.FindAll("th").Select(th => th.TextContent));
         Assert.Equal("Administration sections", cut.Find("nav.ht-tabs").GetAttribute("aria-label"));
         Assert.Equal(
-            [("Catalog3", "/admin", "page"), ("Suggestions1", "/admin/suggestions", null), ("Feedback", "/admin/feedback", null), ("Accounts", "/admin/accounts", null)],
+            [("Catalog3", "/admin", "page"), ("Suggestions1", "/admin/suggestions", null), ("Feedback2", "/admin/feedback", null), ("Accounts", "/admin/accounts", null)],
             cut.FindAll("nav.ht-tabs a.ht-tab").Select(a => (a.TextContent, a.GetAttribute("href"), a.GetAttribute("aria-current"))));
-        Assert.Equal(["3", "1"], cut.FindAll("nav.ht-tabs .ht-count").Select(c => c.TextContent));
+        Assert.Equal(["3", "1", "2"], cut.FindAll("nav.ht-tabs .ht-count").Select(c => c.TextContent));
         Assert.DoesNotContain("Updated", cut.Markup, StringComparison.Ordinal);
 
         var rows = cut.FindAll("tbody tr");

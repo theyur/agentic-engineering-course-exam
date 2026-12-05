@@ -10,7 +10,7 @@ ADR 0008; research R-13).
 | Route | Page | Access |
 |---|---|---|
 | `/admin`, `/admin/suggestions` | existing; Admin Tabs gain "Feedback" and "Accounts" | as today |
-| `/admin/feedback`, `?feedback={id}` | Admin, Feedback tab (new page `AdminFeedback`); the parameter picks the selected row | `[Authorize]`; a visitor is sent to sign in; a registered user gets the Not found page (`ListAsync` gives `NotAdministrator` → `Navigation.NotFound()`); a deactivated session never gets here (signed out at the request, HP-006) |
+| `/admin/feedback`, `?filter=open\|resolved\|all`, `?feedback={id}` | Admin, Feedback tab (new page `AdminFeedback`); `filter` picks the filter (default and any other value: Open); choosing a filter writes it to the address (always, Open included) and drops `feedback`; `feedback` picks the selected row when the filtered list holds it (otherwise no row is selected and no detail card shows). Each row's Topic link is the anchor `/admin/feedback?filter={current}&feedback={id}` (an absolute path, since a bare `?…` would resolve against the base address `/`), so a prerendered request (smoke check, T076) can read the All list and an item's detail card (T067) | `[Authorize]`; a visitor is sent to sign in; a registered user gets the Not found page (`ListAsync` gives `NotAdministrator` → `Navigation.NotFound()`); a deactivated session never gets here (signed out at the request, HP-006) |
 | `/admin/accounts`, `?filter=all\|active\|deactivated` | Admin, Accounts tab (new page `AdminAccounts`); the parameter picks the filter (default and any other value: All); choosing a filter writes it to the address (All removes it), so a filter can be linked and reloaded and a prerendered request can ask for it (T043) | same as `/admin/feedback` |
 
 Hiding a control is never the protection: every page calls its use case with the signed-in acting user
@@ -50,6 +50,14 @@ reads the counts it shows and passes them; the component calls nothing. Under th
 - Selecting a row highlights it and shows the detail card below: topic, sender email, date and time, full message,
   `TextArea` "Internal note (admins only)", "Save note", and "Mark resolved" or "Reopen". Each action shows its result
   text as a Notice; refusals of `SaveNoteAsync` under the note field.
+- As built (T067, T068): the Topic cell is the row's selection anchor `a.ht-row-link` to
+  `/admin/feedback?filter={current}&feedback={id}` (`aria-current="true"` on the selected row's link, `tr.ht-row--selected`);
+  on the circuit a click selects the row and writes the anchor to the address. The filter is the query parameter
+  `?filter=open|resolved|all` (default Open). A success's text is a Notice `role="status"` above the table, a refusal of
+  resolve, reopen or a note other than `NoteTooLong` (for example "This feedback does not exist.") a Notice `role="alert"`
+  there; `NoteTooLong` sits under the note field, which keeps what was entered. The Open count is one `CountOpenAsync` call
+  on every admin page (`/admin` and `/admin/accounts` at the first load, `/admin/suggestions` and `/admin/feedback` at
+  every load).
 - After resolve, reopen or a note, the list, the selected item and the Tabs' Open count are read again.
 
 ## Accounts tab (HP-004, HP-005, `design/pages/PageAdminAccounts`)

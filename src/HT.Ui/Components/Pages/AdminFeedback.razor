@@ -1,0 +1,401 @@
+@page "/admin/feedback"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@implements IDisposable
+@using System.Globalization
+@using HT.Application.Accounts
+@using HT.Application.Feedback
+@using HT.Application.Habits
+@using HT.Application.Suggestions
+@using HT.Domain.Accounts
+@using HT.Domain.Feedback
+@using HT.Ui.Account
+@using HT.Ui.Components.Suggestions
+@using HT.Ui.Habits
+@using Microsoft.AspNetCore.Authorization
+@inject UseCaseScope UseCases
+@inject ActingUserAccessor ActingUsers
+@inject NavigationManager Navigation
+@* design/pages/PageAdminFeedback, slice 11 state (HP-002, HP-003, HP-009; contracts/host.md "Feedback tab"): the heading,
+   the neutral privacy Notice and the AdminTabs with "Feedback" current (the catalog count is one catalog ListAsync
+   call's Total and the Suggestions count one ListQueueAsync call, both read at the first load; the Open count is one
+   CountOpenAsync call at every load, so it is read again after an action). The filter row: the SegmentedControl "Show"
+   Open · Resolved · All and, at the right, the SearchField "Search feedback", both calling ListAsync; the filter is the
+   query parameter ?filter=open|resolved|all (default and any other value Open), written to the address when chosen. The
+   DataTable "Feedback" in the use case's order: Date (bold DateTexts.DayMonth of SentOn), Topic (a.ht-row-link to
+   /admin/feedback?filter={current}&feedback={id}, which selects the row; aria-current="true" on the selected row's link
+   and tr.ht-row--selected), From (ht-muted), Message (td.ht-cell--clip), Status (Tag, "Open" strong), and the row action
+   "Mark resolved" (secondary) or "Reopen" (ghost) with its accessible name. ?feedback={id} selects the row when the list
+   holds it; its detail card comes from GetAsync: the topic, the sent line, the full message, the internal note TextArea,
+   "Mark resolved" or "Reopen" and "Save note". Each action's result text is a Notice above the table (role="status" for
+   a success, role="alert" for a refusal); NoteTooLong sits under the note field, which keeps what was entered. After an
+   action the list, the selected item and the Open count are read again. An EmptyState when the list is empty. A
+   registered user gets the Not found page (NotAdministrator); a deactivated acting administrator's session ends
+   (DeactivatedSession, research R-17). Every text comes from FeedbackTexts, DateTexts and the results; the page
+   filters, searches, orders and counts nothing itself. Every use case runs in its own scope. *@
+<PageTitle>Feedback · Administration · Habit Tracker</PageTitle>
+
+@if (_loaded)
+{
+    <div class="ht-container">
+        <div class="ht-page-head">
+            <h1>Administration</h1>
+        </div>
+        <div class="ht-stack">
+            <Notice Neutral="true"><b>Privacy:</b> admins manage public content and accounts. Private goals, records, notes and personal reports are not available here.</Notice>
+            <AdminTabs Current="AdminTabs.AdminSection.Feedback" CatalogCount="_catalogCount" SuggestionCount="_suggestionCount" FeedbackCount="_openCount" />
+            <div>
+                <div class="ht-results-bar">
+                    <SegmentedControl TValue="FeedbackFilter" Label="@FeedbackTexts.FilterLabel" Options="FilterOptions" Value="_filter"
+                                      ValueChanged="OnFilterChangedAsync" />
+                    <span class="ht-spacer"></span>
+                    <SearchField Id="feedback-search" Label="@FeedbackTexts.SearchLabel" Value="@_search" ValueChanged="OnSearchChangedAsync" />
+                </div>
+                @if (_result is { } result)
+                {
+                    <Notice Neutral="true" Role="@(result.Succeeded ? "status" : "alert")">@result.Text</Notice>
+                }
+                @if (_items.Count == 0)
+                {
+                    <EmptyState Icon="list-checks" Title="@FeedbackTexts.NoFeedback" Text="@FeedbackTexts.NoFeedbackText" />
+                }
+                else
+                {
+                    <DataTable Columns="Columns" Label="@FeedbackTexts.FeedbackTableLabel">
+                        @foreach (var item in _items)
+                        {
+                            var selected = item.Id == _selected?.Id;
+                            var open = item.State == FeedbackState.Open;
+                            <tr @key="item.Id" class="@(selected ? "ht-row--selected" : null)">
+                                <td><b>@DateTexts.DayMonth(item.SentOn)</b></td>
+                                <td>
+                                    <a class="ht-row-link" href="@RowAddress(item.Id)" aria-current="@(selected ? "true" : null)"
+                                       @onclick="() => SelectAsync(item.Id)" @onclick:preventDefault="true">@item.TopicText</a>
+                                </td>
+                                <td class="ht-muted">@item.SenderEmail</td>
+                                <td class="ht-cell--clip">@item.Message</td>
+                                <td><Tag Text="@item.StateText" Strong="open" /></td>
+                                <td class="ht-actions">
+                                    <button type="button" class="@(open ? "ht-btn ht-btn--secondary ht-btn--sm" : "ht-btn ht-btn--ghost ht-btn--sm")"
+                                            aria-label="@(open ? FeedbackTexts.ResolveActionName(item.Topic, item.SentOn) : FeedbackTexts.ReopenActionName(item.Topic, item.SentOn))"
+                                            @onclick="() => ChangeStateAsync(item.Id, open)">@(open ? FeedbackTexts.MarkResolved : FeedbackTexts.Reopen)</button>
+                                </td>
+                            </tr>
+                        }
+                    </DataTable>
+                }
+            </div>
+            @if (_selected is { } details)
+            {
+                var detailsOpen = details.State == FeedbackState.Open;
+                <section class="ht-card" aria-label="@FeedbackTexts.SelectedFeedbackLabel">
+                    <div class="ht-card__head">
+                        <h2 class="ht-card__title">@details.TopicText</h2>
+                        <span class="ht-spacer"></span>
+                        <span class="ht-muted">@FeedbackTexts.SentLine(details.SenderEmail, details.SentOn, details.SentAtTime)</span>
+                    </div>
+                    <div class="ht-stack">
+                        <blockquote class="ht-quote">@details.Message</blockquote>
+                        <TextArea Id="feedback-note" Label="@FeedbackTexts.InternalNoteName" Optional="true" OptionalText="@FeedbackTexts.AdminsOnly"
+                                  Placeholder="@FeedbackTexts.NotePlaceholder" Value="@_note" ValueChanged="v => _note = v" Error="@_noteError" />
+                        <div class="ht-form-actions">
+                            <button type="button" class="ht-btn ht-btn--primary"
+                                    @onclick="() => ChangeStateAsync(details.Id, detailsOpen)">@(detailsOpen ? FeedbackTexts.MarkResolved : FeedbackTexts.Reopen)</button>
+                            <button type="button" class="ht-btn ht-btn--secondary" @onclick="SaveNoteAsync">@FeedbackTexts.SaveNote</button>
+                        </div>
+                    </div>
+                </section>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private const int SearchDelayMilliseconds = 300;
+
+    private static readonly IReadOnlyList<string> Columns = [.. FeedbackTexts.FeedbackColumns, string.Empty];
+
+    private static readonly IReadOnlyList<(FeedbackFilter Value, string Label)> FilterOptions =
+    [
+        (FeedbackFilter.Open, FeedbackTexts.FilterOpen),
+        (FeedbackFilter.Resolved, FeedbackTexts.FilterResolved),
+        (FeedbackFilter.All, FeedbackTexts.FilterAll),
+    ];
+
+    private ActingUser _actingUser = ActingUser.Anonymous;
+    private IReadOnlyList<FeedbackItem> _items = [];
+    private FeedbackFilter _filter = FeedbackFilter.Open;
+    private string _search = string.Empty;
+    private bool _loaded;
+    private int _request;
+    private CancellationTokenSource? _pendingSearch;
+
+    // The Tabs' counts: catalog and waiting suggestions read once at the first load, the Open count at every load.
+    private int _catalogCount;
+    private int _suggestionCount;
+    private bool _countsRead;
+    private int _openCount;
+
+    // The item the address or a row link asked for, its detail card when the list holds it, and the note field.
+    private FeedbackId? _wanted;
+    private FeedbackDetails? _selected;
+    private string? _note;
+    private string? _noteError;
+
+    // The last action's result text, shown as a Notice above the table.
+    private ActionResult? _result;
+
+    // The filter and item the address last asked for, or that this page last wrote to it; null before the first load.
+    private (FeedbackFilter Filter, FeedbackId? Feedback)? _applied;
+
+    [SupplyParameterFromQuery(Name = "filter")]
+    public string? Filter { get; set; }
+
+    [SupplyParameterFromQuery(Name = "feedback")]
+    public string? FeedbackValue { get; set; }
+
+    protected override async Task OnInitializedAsync() => _actingUser = await ActingUsers.GetAsync();
+
+    /// <summary>The address is the source of the filter and the selected item: a link or Back that changes them loads them.</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        var asked = (ParseFilter(Filter), ParseFeedback(FeedbackValue));
+        if (asked == _applied)
+        {
+            return;
+        }
+
+        _applied = asked;
+        _filter = asked.Item1;
+        _wanted = asked.Item2;
+        await LoadAsync();
+    }
+
+    private static FeedbackFilter ParseFilter(string? value) => value?.ToLowerInvariant() switch
+    {
+        "resolved" => FeedbackFilter.Resolved,
+        "all" => FeedbackFilter.All,
+        _ => FeedbackFilter.Open,
+    };
+
+    private static string FilterQuery(FeedbackFilter filter) => filter switch
+    {
+        FeedbackFilter.Resolved => "resolved",
+        FeedbackFilter.All => "all",
+        _ => "open",
+    };
+
+    private static FeedbackId? ParseFeedback(string? value) =>
+        Guid.TryParse(value, CultureInfo.InvariantCulture, out var id) ? new FeedbackId(id) : null;
+
+    /// <summary>The row's selection anchor: the current filter and the item (contracts/host.md "Feedback tab").</summary>
+    private string RowAddress(FeedbackId id) =>
+        string.Create(CultureInfo.InvariantCulture, $"/admin/feedback?filter={FilterQuery(_filter)}&feedback={id.Value}");
+
+    /// <summary>
+    /// Reads the list, the Tabs' counts and the wanted item's detail card when the list holds it. With
+    /// <paramref name="keepNote"/> the note field keeps what was entered while the same item stays selected.
+    /// </summary>
+    private async Task LoadAsync(bool keepNote = false)
+    {
+        var request = ++_request;
+        var actingUser = _actingUser;
+        var filter = _filter;
+        var search = _search;
+        var result = await UseCases.RunAsync<FeedbackReviewService, FeedbackListResult>(
+            (service, token) => service.ListAsync(actingUser, filter, search, token), CancellationToken.None);
+        if (!await AcceptedAsync(result.Outcome == FeedbackListOutcome.Deactivated, result.Outcome == FeedbackListOutcome.Found))
+        {
+            return;
+        }
+
+        if (!_countsRead && !await ReadCountsAsync(actingUser))
+        {
+            return;
+        }
+
+        var count = await UseCases.RunAsync<FeedbackReviewService, FeedbackCountResult>(
+            (service, token) => service.CountOpenAsync(actingUser, token), CancellationToken.None);
+        if (!await AcceptedAsync(count.Outcome == FeedbackCountOutcome.Deactivated, count.Outcome == FeedbackCountOutcome.Found))
+        {
+            return;
+        }
+
+        FeedbackDetails? selected = null;
+        if (_wanted is { } wanted && result.Items.Any(i => i.Id == wanted))
+        {
+            var read = await UseCases.RunAsync<FeedbackReviewService, FeedbackReadResult>(
+                (service, token) => service.GetAsync(actingUser, wanted, token), CancellationToken.None);
+            if (read.Outcome == FeedbackReadOutcome.Deactivated)
+            {
+                await DeactivatedSession.EndAsync(Navigation);
+                return;
+            }
+
+            // An item gone between the list and its read shows no detail card.
+            selected = read.Feedback;
+        }
+
+        if (request != _request)
+        {
+            return;
+        }
+
+        if (!keepNote || selected?.Id != _selected?.Id)
+        {
+            _note = selected?.InternalNote;
+            _noteError = null;
+        }
+
+        _items = result.Items;
+        _openCount = count.Count;
+        _selected = selected;
+        _loaded = true;
+    }
+
+    /// <summary>A use case's access outcome: false when the session ended (deactivated) or the page went to Not found.</summary>
+    private async Task<bool> AcceptedAsync(bool deactivated, bool found)
+    {
+        if (deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return false;
+        }
+
+        if (!found)
+        {
+            Navigation.NotFound();
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>The Tabs' catalog and waiting-suggestion counts; false when the page ended or went to Not found.</summary>
+    private async Task<bool> ReadCountsAsync(ActingUser actingUser)
+    {
+        var catalog = await UseCases.RunAsync<CatalogAdministrationService, CatalogHabitListResult>(
+            (service, token) => service.ListAsync(actingUser, null, token), CancellationToken.None);
+        var queue = catalog.Outcome == CatalogHabitListOutcome.Found
+            ? await UseCases.RunAsync<SuggestionReviewService, SuggestionQueueResult>(
+                (service, token) => service.ListQueueAsync(actingUser, token), CancellationToken.None)
+            : null;
+        if (!await AcceptedAsync(
+                catalog.Outcome == CatalogHabitListOutcome.Deactivated || queue?.Outcome == SuggestionQueueOutcome.Deactivated,
+                queue is { Outcome: SuggestionQueueOutcome.Found }))
+        {
+            return false;
+        }
+
+        _catalogCount = catalog.Total;
+        _suggestionCount = queue!.Count;
+        _countsRead = true;
+        return true;
+    }
+
+    private async Task OnFilterChangedAsync(FeedbackFilter filter)
+    {
+        _filter = filter;
+        _wanted = null;
+        _applied = (filter, null);
+        _result = null;
+        await LoadAsync();
+        Navigation.NavigateTo(
+            Navigation.GetUriWithQueryParameters(new Dictionary<string, object?> { ["filter"] = FilterQuery(filter), ["feedback"] = null }),
+            replace: true);
+    }
+
+    private async Task OnSearchChangedAsync(string text)
+    {
+        _search = text;
+        _pendingSearch?.Cancel();
+        _pendingSearch?.Dispose();
+        var pending = _pendingSearch = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(SearchDelayMilliseconds, pending.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (ReferenceEquals(pending, _pendingSearch))
+        {
+            _pendingSearch = null;
+            pending.Dispose();
+        }
+
+        _result = null;
+        await LoadAsync(keepNote: true);
+    }
+
+    /// <summary>A row link: selects the row and writes its anchor to the address.</summary>
+    private async Task SelectAsync(FeedbackId id)
+    {
+        _wanted = id;
+        _applied = (_filter, id);
+        _result = null;
+        await LoadAsync();
+        Navigation.NavigateTo(RowAddress(id));
+    }
+
+    /// <summary>Resolves an Open item or reopens a Resolved one, then reads the list, the selected item and the Open count again.</summary>
+    private async Task ChangeStateAsync(FeedbackId id, bool resolve)
+    {
+        var actingUser = _actingUser;
+        var result = await UseCases.RunAsync<FeedbackReviewService, FeedbackStateResult>(
+            (service, token) => resolve ? service.ResolveAsync(actingUser, id, token) : service.ReopenAsync(actingUser, id, token),
+            CancellationToken.None);
+        if (result.Outcome == FeedbackStateOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return;
+        }
+
+        await LoadAsync(keepNote: true);
+        _result = new ActionResult(result.Message, result.Outcome is FeedbackStateOutcome.Resolved or FeedbackStateOutcome.Reopened);
+    }
+
+    /// <summary>Saves or removes the selected item's internal note; NoteTooLong stays under the field with what was entered.</summary>
+    private async Task SaveNoteAsync()
+    {
+        if (_selected is not { } selected)
+        {
+            return;
+        }
+
+        var actingUser = _actingUser;
+        var note = _note;
+        var result = await UseCases.RunAsync<FeedbackReviewService, FeedbackNoteResult>(
+            (service, token) => service.SaveNoteAsync(actingUser, selected.Id, note, token), CancellationToken.None);
+        switch (result.Outcome)
+        {
+            case FeedbackNoteOutcome.Deactivated:
+                await DeactivatedSession.EndAsync(Navigation);
+                return;
+            case FeedbackNoteOutcome.NoteTooLong:
+                _result = null;
+                _noteError = result.Message;
+                return;
+            case FeedbackNoteOutcome.Saved:
+                await LoadAsync();
+                _result = new ActionResult(result.Message, Succeeded: true);
+                return;
+            default:
+                await LoadAsync(keepNote: true);
+                _result = new ActionResult(result.Message, Succeeded: false);
+                return;
+        }
+    }
+
+    public void Dispose()
+    {
+        _pendingSearch?.Cancel();
+        _pendingSearch?.Dispose();
+        _pendingSearch = null;
+    }
+
+    /// <summary>An action's result text and whether it is a success (role="status") or a refusal (role="alert").</summary>
+    private sealed record ActionResult(string Text, bool Succeeded);
+}

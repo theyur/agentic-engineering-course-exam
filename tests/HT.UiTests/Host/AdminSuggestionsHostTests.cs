@@ -100,7 +100,8 @@ public sealed class AdminSuggestionsHostTests(HostFixture host)
         Assert.Contains("<h1>Administration</h1>", suggestions, StringComparison.Ordinal);
         foreach (var page in new[] { admin, suggestions })
         {
-            Assert.Contains("<a class=\"ht-tab\" href=\"/admin/feedback\">Feedback</a><a class=\"ht-tab\" href=\"/admin/accounts\">Accounts</a></nav>", page, StringComparison.Ordinal);
+            // The Open count covers the shared database, so only its presence is checked (T068).
+            Assert.Matches("<a class=\"ht-tab\" href=\"/admin/feedback\">Feedback<span class=\"ht-count\">[0-9]+</span></a><a class=\"ht-tab\" href=\"/admin/accounts\">Accounts</a></nav>", page);
         }
 
         Assert.DoesNotContain("New catalog habit", suggestions, StringComparison.Ordinal);

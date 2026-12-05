@@ -2,6 +2,7 @@ using AngleSharp.Dom;
 using Bunit;
 using Bunit.TestDoubles;
 using HT.Domain.Accounts;
+using HT.Domain.Feedback;
 using HT.Domain.Habits;
 using HT.Ui.Components.Pages;
 using HT.UnitTests.Fakes;
@@ -43,6 +44,7 @@ public sealed class AdminAccountsPageTests : BunitContext
         catalog.Add(Catalog("Sugar", CatalogHabitState.Draft, Category.Health));
         _administration = this.AddAccountAdministration();
         _accounts = _administration.Accounts;
+        this.AddFeedback().Seed("anna.k@example.com", FeedbackTopic.Other, "One open", Dec2);
 
         var anna = _accounts.Add("anna.k@example.com", "walking42", createdAt: new DateTimeOffset(2026, 7, 10, 9, 0, 0, TimeSpan.Zero));
         _administration.SetParticipation(anna.Id, true, "Anna K.");
@@ -82,7 +84,7 @@ public sealed class AdminAccountsPageTests : BunitContext
         Assert.Equal("Privacy: admins manage public content and accounts. Private goals, records, notes and personal reports are not available here.",
             cut.Find(".ht-notice--neutral span").TextContent);
         Assert.Equal(
-            [("Catalog2", null, "2"), ("Suggestions0", null, "0"), ("Feedback", null, null), ("Accounts", "page", null)],
+            [("Catalog2", null, "2"), ("Suggestions0", null, "0"), ("Feedback1", null, "1"), ("Accounts", "page", null)],
             cut.FindAll("nav.ht-tabs a.ht-tab").Select(a => (a.TextContent, a.GetAttribute("aria-current"), a.QuerySelector(".ht-count")?.TextContent)));
         Assert.Equal("Search by email or public name", cut.Find("input[type=search]").GetAttribute("aria-label"));
         Assert.Equal("Show", cut.Find(".ht-seg").GetAttribute("aria-label"));

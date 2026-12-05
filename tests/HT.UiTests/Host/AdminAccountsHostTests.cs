@@ -68,8 +68,8 @@ public sealed class AdminAccountsHostTests(HostFixture host)
         Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (status, filteredStatus));
         Assert.Contains("<h1>Administration</h1>", html, StringComparison.Ordinal);
         Assert.Contains(TabsStart + "<a class=\"ht-tab\" href=\"/admin\">Catalog<span class=\"ht-count\">", html, StringComparison.Ordinal);
-        Assert.Contains("<a class=\"ht-tab\" href=\"/admin/feedback\">Feedback</a><a class=\"ht-tab\" href=\"/admin/accounts\" aria-current=\"page\">Accounts</a></nav>",
-            html, StringComparison.Ordinal);
+        Assert.Matches("<a class=\"ht-tab\" href=\"/admin/feedback\">Feedback<span class=\"ht-count\">[0-9]+</span></a><a class=\"ht-tab\" href=\"/admin/accounts\" aria-current=\"page\">Accounts</a></nav>",
+            html);
         Assert.Contains($"<td><b>{active}</b></td>", html, StringComparison.Ordinal);
         Assert.Contains($"<td><b>{deactivated}</b></td>", html, StringComparison.Ordinal);
         Assert.Contains("Ui-Aa spam reason", html, StringComparison.Ordinal);

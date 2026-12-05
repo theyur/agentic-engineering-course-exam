@@ -4,6 +4,7 @@
 @implements IDisposable
 @using HT.Application.Accounts
 @using HT.Application.Administration
+@using HT.Application.Feedback
 @using HT.Application.Habits
 @using HT.Application.Suggestions
 @using HT.Domain.Accounts
@@ -17,8 +18,8 @@
 @inject NavigationManager Navigation
 @* design/pages/PageAdminAccounts, slice 11 state (HP-004, HP-005, HP-009; contracts/host.md "Accounts tab"): the
    heading, the neutral privacy Notice and the AdminTabs with "Accounts" current (the catalog count is one catalog
-   ListAsync call's Total, the Suggestions count one ListQueueAsync call, both read at the first load; no Feedback count
-   until T068). The filter row: SearchField "Search by email or public name" and the SegmentedControl "Show" All ·
+   ListAsync call's Total, the Suggestions count one ListQueueAsync call, and the Feedback tab's Open count one
+   CountOpenAsync call, all read at the first load, T068). The filter row: SearchField "Search by email or public name" and the SegmentedControl "Show" All ·
    Active · Deactivated, both calling ListAsync; the filter is the query parameter ?filter=all|active|deactivated
    (default All, any other value All). The DataTable "Registered accounts" in the use case's email order: Account (bold
    email), Public name, Joined (DateTexts.ShortMonthYear of RegisteredMonth), Community (ht-muted), Status (Tag with
@@ -39,7 +40,7 @@
         </div>
         <div class="ht-stack">
             <Notice Neutral="true"><b>Privacy:</b> admins manage public content and accounts. Private goals, records, notes and personal reports are not available here.</Notice>
-            <AdminTabs Current="AdminTabs.AdminSection.Accounts" CatalogCount="_catalogCount" SuggestionCount="_suggestionCount" />
+            <AdminTabs Current="AdminTabs.AdminSection.Accounts" CatalogCount="_catalogCount" SuggestionCount="_suggestionCount" FeedbackCount="_openCount" />
             <div>
                 <div class="ht-results-bar">
                     <SearchField Id="accounts-search" Label="@AdministrationTexts.SearchLabel" Value="@_search" ValueChanged="OnSearchChangedAsync" />
@@ -115,6 +116,7 @@
     // The Tabs' counts, read once at the first load (contracts/host.md "Admin Tabs").
     private int _catalogCount;
     private int _suggestionCount;
+    private int _openCount;
     private bool _countsRead;
 
     // The open dialog's account (null when closed), each row's action, and the row whose dialog was opened last.
@@ -219,8 +221,17 @@
             return false;
         }
 
+        var open = await UseCases.RunAsync<FeedbackReviewService, FeedbackCountResult>(
+            (service, token) => service.CountOpenAsync(actingUser, token), CancellationToken.None);
+        if (open.Outcome == FeedbackCountOutcome.Deactivated)
+        {
+            await DeactivatedSession.EndAsync(Navigation);
+            return false;
+        }
+
         _catalogCount = catalog.Total;
         _suggestionCount = queue.Count;
+        _openCount = open.Count;
         _countsRead = true;
         return true;
     }

@@ -50,6 +50,7 @@ public sealed partial class DeactivatedHandlingGuardTests
         ["Goals/HabitChooser.razor"] = typeof(NewGoalPageTests),
         ["Pages/Admin.razor"] = typeof(AdminPageTests),
         ["Pages/AdminAccounts.razor"] = typeof(AdminAccountsPageTests),
+        ["Pages/AdminFeedback.razor"] = typeof(AdminFeedbackPageTests),
         ["Pages/AdminCatalogHabit.razor"] = typeof(AdminCatalogHabitPageTests),
         ["Pages/AdminSuggestions.razor"] = typeof(AdminSuggestionsPageTests),
         ["Pages/AttemptDetail.razor"] = typeof(AttemptDetailPageTests),
