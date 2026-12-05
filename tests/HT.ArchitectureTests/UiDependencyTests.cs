@@ -1,5 +1,6 @@
 using ArchUnitNET.xUnit;
 using HT.Application.Accounts;
+using HT.Application.Administration;
 using HT.Application.Community;
 using HT.Application.Goals;
 using HT.Application.Habits;
@@ -162,6 +163,15 @@ public sealed class UiDependencyTests
         Types().That().ResideInAssembly(ArchitectureModel.Ui)
             .Should().NotDependOnAny(Types(true).That().Are(typeof(IHabitSuggestionStore)))
             .Because("the port's review members read and decide the suggestions of every sender without an acting user, ADR 0031's named exception; the host reaches suggestions only through HabitSuggestionService and SuggestionReviewService, which check the acting user first (ADR 0010, ADR 0031, specs/011 research R-04)")
+            .Check(ArchitectureModel.Architecture);
+    }
+
+    [Fact]
+    public void NoUiTypeMayDependOnTheAccountAdministrationStorePort()
+    {
+        Types().That().ResideInAssembly(ArchitectureModel.Ui)
+            .Should().NotDependOnAny(Types(true).That().Are(typeof(IAccountAdministrationStore)))
+            .Because("the port lists, deactivates and reactivates every registered user without an acting user, ADR 0033's named exception; the host reaches account administration only through AccountAdministrationService, which checks the acting administrator first (ADR 0010, ADR 0033, specs/012 research R-10)")
             .Check(ArchitectureModel.Architecture);
     }
 

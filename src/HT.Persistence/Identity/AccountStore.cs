@@ -195,20 +195,21 @@ internal sealed class AccountStore : IAccountStore
             StoredTimeZone = user.TimeZone,
             Name = user.Name,
             CreatedAt = user.CreatedAt,
-            Deactivation = ToDeactivation(user),
+            Deactivation = ToDeactivation(user.DeactivatedAt, user.DeactivationReason),
         };
     }
 
     // Slice 11 (research R-01): both columns null is Active, both set is Deactivated; the check constraint makes a half
-    // state impossible, so one here is a fault. The message names no stored value (HP-010).
-    private static AccountDeactivation? ToDeactivation(HtUser user)
+    // state impossible, so one here is a fault. The message names no stored value (HP-010). The account administration
+    // store's list reads the same two columns through it.
+    internal static AccountDeactivation? ToDeactivation(DateTimeOffset? deactivatedAt, string? deactivationReason)
     {
-        if (user.DeactivatedAt is null && user.DeactivationReason is null)
+        if (deactivatedAt is null && deactivationReason is null)
         {
             return null;
         }
 
-        if (user.DeactivatedAt is not { } at || !DeactivationReason.TryCreate(user.DeactivationReason, out var reason, out _))
+        if (deactivatedAt is not { } at || !DeactivationReason.TryCreate(deactivationReason, out var reason, out _))
         {
             throw new InvalidOperationException("A stored account has an incomplete or invalid deactivation.");
         }

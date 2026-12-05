@@ -1,4 +1,5 @@
 using HT.Application.Accounts;
+using HT.Application.Administration;
 using HT.Application.Community;
 using HT.Application.Exemptions;
 using HT.Application.Goals;
@@ -49,6 +50,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<CommunityService>();
         services.AddScoped<HabitSuggestionService>();
         services.AddScoped<SuggestionReviewService>();
+        services.AddScoped<AccountAdministrationService>();
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton(InstallationTimeZone.From(null));
         return services;

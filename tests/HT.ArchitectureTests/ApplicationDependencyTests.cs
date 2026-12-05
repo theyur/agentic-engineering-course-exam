@@ -1,4 +1,5 @@
 using ArchUnitNET.xUnit;
+using HT.Application.Administration;
 using HT.Application.Community;
 using HT.Application.Goals;
 using HT.Application.Operator;
@@ -142,6 +143,20 @@ public sealed class ApplicationDependencyTests
             .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Suggestions\.IHabitSuggestionStore$")
             .Should().NotDependOnAny(Types(true).That().Are(typeof(IHabitSuggestionStore)))
             .Because("the habit suggestion port's review members read and decide the suggestions of every sender without an acting user; only the two suggestion services, which check the acting user first, may use it (ADR 0031, specs/011 research R-04)")
+            .Check(ArchitectureModel.Architecture);
+    }
+
+    [Fact]
+    public void OnlyTheAccountAdministrationServiceMayDependOnTheAccountAdministrationStorePort()
+    {
+        // Nested types (async state machines, closures) belong to their service, so the name allows a nested suffix. The
+        // port's contract types (RegisteredAccountRecord, AccountTarget, AccountStateChangeOutcome, AccountStateFilter) do
+        // not depend on the port, so only the port itself is let through.
+        Types().That().ResideInAssembly(ArchitectureModel.Application)
+            .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Administration\.AccountAdministrationService([+/].*)?$")
+            .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Administration\.IAccountAdministrationStore$")
+            .Should().NotDependOnAny(Types(true).That().Are(typeof(IAccountAdministrationStore)))
+            .Because("the account administration port lists, deactivates and reactivates every registered user without an acting user; only the account administration service, which checks the acting administrator first, may use it (ADR 0033, specs/012 research R-02, R-10)")
             .Check(ArchitectureModel.Architecture);
     }
 

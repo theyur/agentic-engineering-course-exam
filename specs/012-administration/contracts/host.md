@@ -125,3 +125,22 @@ runs after deploying; it needs the step's result through check 12 (below), with 
 `FeedbackTexts` (topics, dialog, results, tab labels), `AdministrationTexts` (results, dialog, column labels, closing
 line, "Taking part" / "Not taking part", "Active" / "Deactivated"), `AccountTexts.Deactivated` and
 `AccountTexts.SignInDeactivated`. Pages show a result's `Message` as given (ADR 0005).
+
+`AdministrationTexts` members (T018, `HT.Application.Administration`):
+
+- results: `NotAdministrator`, `NotFound`, `AdministratorAccount`, `AlreadyDeactivated`, `AlreadyActive`,
+  `ReasonMissing`, `ReasonTooLong`, `AccountDeactivated` ("Account deactivated."), `AccountReactivated` ("Account
+  reactivated.");
+- state words: `ActiveState` ("Active"), `DeactivatedState` ("Deactivated"), `TakingPart`, `NotTakingPart`,
+  `StateText(AccountState)`, `CommunityStateText(bool takesPart)`;
+- Accounts tab: `AccountsTab` ("Accounts"), `SearchLabel` ("Search by email or public name"), `FilterLabel` ("Show"),
+  `FilterAll`, `FilterActive`, `FilterDeactivated`, `AccountsTableLabel` ("Registered accounts"), `AccountColumn`,
+  `PublicNameColumn`, `JoinedColumn`, `CommunityColumn`, `StatusColumn`, `AccountColumns` (the five titled headers in
+  order; the action column has none), `None` ("—"), `DeactivationLine(DateOnly, reason)` ("2 Dec 2026 · {reason}"),
+  `ClosingLine`, `Deactivate`, `Reactivate`, `DeactivateActionName(email)` ("Deactivate {email}"),
+  `ReactivateActionName(email)` ("Reactivate {email}");
+- settled here, as the design gives no wording: the EmptyState `NoAccounts` ("No accounts") and `NoAccountsText` ("No
+  registered account matches this filter and search.");
+- DeactivateDialog: `DeactivateTitle`, `ReactivateTitle`, `DeactivateSubtitle(email, publicDisplayName?)` (" · " and
+  the name only when shown), `DeactivateExplanation`, `ReasonLabel` ("Reason"), `ReasonPlaceholder`,
+  `DeactivatedOnText(DateOnly)` ("Deactivated 4 Dec 2026"), `Cancel`.

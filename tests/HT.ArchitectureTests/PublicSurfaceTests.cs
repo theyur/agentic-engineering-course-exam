@@ -41,7 +41,9 @@ public sealed class PublicSurfaceTests
     /// with the habit suggestion port, its contract types, the texts, the views, the results and the use cases
     /// <c>HabitSuggestionService</c> and <c>SuggestionReviewService</c> of <c>HT.Application.Suggestions</c> and the owner's <c>HabitSuggestionStatusView</c> on <c>CustomHabitView</c> of <c>HT.Application.Habits</c>.
     /// The deactivation types of <c>HT.Domain.Accounts</c> (with <c>Account</c>, which gains <c>Deactivation</c>) and the feedback
-    /// types of the new <c>HT.Domain.Feedback</c> join them with specs/012-administration (research R-01, R-15).
+    /// types of the new <c>HT.Domain.Feedback</c> join them with specs/012-administration (research R-01, R-15), with the
+    /// account administration port, its records, the texts, the views, the results and the use case
+    /// <c>AccountAdministrationService</c> of the new <c>HT.Application.Administration</c> (research R-10).
     /// </summary>
     [Theory]
     [InlineData("HT.Domain.Records", "RecordValue")]
@@ -226,6 +228,21 @@ public sealed class PublicSurfaceTests
     [InlineData("HT.Domain.Feedback", "FeedbackTextProblem")]
     [InlineData("HT.Domain.Feedback", "FeedbackMessage")]
     [InlineData("HT.Domain.Feedback", "InternalNote")]
+    [InlineData("HT.Application.Administration", "AdministrationTexts")]
+    [InlineData("HT.Application.Administration", "IAccountAdministrationStore")]
+    [InlineData("HT.Application.Administration", "RegisteredAccountRecord")]
+    [InlineData("HT.Application.Administration", "AccountTarget")]
+    [InlineData("HT.Application.Administration", "AccountStateChangeOutcome")]
+    [InlineData("HT.Application.Administration", "AccountStateFilter")]
+    [InlineData("HT.Application.Administration", "AccountState")]
+    [InlineData("HT.Application.Administration", "AccountListEntry")]
+    [InlineData("HT.Application.Administration", "AccountListResult")]
+    [InlineData("HT.Application.Administration", "AccountListOutcome")]
+    [InlineData("HT.Application.Administration", "AccountDeactivateResult")]
+    [InlineData("HT.Application.Administration", "AccountDeactivateOutcome")]
+    [InlineData("HT.Application.Administration", "AccountReactivateResult")]
+    [InlineData("HT.Application.Administration", "AccountReactivateOutcome")]
+    [InlineData("HT.Application.Administration", "AccountAdministrationService")]
     public void TheNewRecordingTypesHaveNoNodaTimeTypeInTheirSignatures(string ns, string typeName)
     {
         var types = new[] { ArchitectureModel.Domain, ArchitectureModel.Application }

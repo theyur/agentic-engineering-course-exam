@@ -103,6 +103,14 @@ Store records (Application, public for the AC export, used only by the services)
 | `AccountListEntry` | `AccountId Id`, `string Email`, `DateOnly? RegisteredMonth` (first day of the month in the account's own zone; null without a creation time), `string? RegisteredMonthText` ("November 2026", the long form of slice 4's "member since" and locked AC-049, AC-051; the page shows the design's short form "Nov 2026" from `RegisteredMonth`, R-13), `AccountState State`, `string StateText` ("Active" / "Deactivated"), `DateOnly? DeactivatedOn` (administrator's zone), `string? DeactivationReason`, `string? PublicDisplayName` (only while participation is on), `string? CommunityStateText` ("Taking part" / "Not taking part"; null while deactivated). | idem |
 | `AccountState` | enum `Active`, `Deactivated`. | — |
 
+Results of `AccountAdministrationService` (T019; `Outcome`, `Message`, data only on success):
+`AccountListResult` (`AccountListOutcome` `NotSignedIn`, `Deactivated`, `NotAdministrator`, `Found`; `Accounts`, empty
+for a refusal), `AccountDeactivateResult` (`AccountDeactivateOutcome` `NotSignedIn`, `Deactivated`,
+`NotAdministrator`, `NotFound`, `AdministratorAccount`, `AlreadyDeactivated`, `ReasonMissing`, `ReasonTooLong`,
+`AccountDeactivated`; no data) and `AccountReactivateResult` (`AccountReactivateOutcome` `NotSignedIn`, `Deactivated`,
+`NotAdministrator`, `NotFound`, `AlreadyActive`, `Reactivated`; no data). The success `Message` is "Account
+deactivated." / "Account reactivated.". The texts are `AdministrationTexts` (contracts/host.md "Shared texts").
+
 No view has a member for an account name, a time zone, a goal, record, note, pause, excusal, attempt, custom habit,
 figure, band, consistency or a sender's account identifier (FR-022, FR-040, ADR 0033).
 

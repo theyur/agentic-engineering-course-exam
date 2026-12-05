@@ -75,6 +75,24 @@ public sealed class PersistenceDependencyTests
     }
 
     /// <summary>
+    /// Slice 11 (specs/012 research R-02, R-10, ADR 0033): the account administration store is internal, so every
+    /// registered user's state is listed and changed only through <c>IAccountAdministrationStore</c>, which the Application
+    /// rules fence to <c>AccountAdministrationService</c> (ADR 0010). The named type must exist, so a rename cannot make the
+    /// rule pass on nothing.
+    /// </summary>
+    [Fact]
+    public void TheAccountAdministrationStoreIsInternal()
+    {
+        var administration = ArchitectureModel.Persistence.GetTypes()
+            .Where(t => t.Namespace == "HT.Persistence.Administration" && !t.IsNested)
+            .ToList();
+
+        Assert.Contains(administration, t => t.FullName == "HT.Persistence.Administration.AccountAdministrationStore");
+        Assert.All(administration, t => Assert.False(t.IsPublic, $"{t.FullName} is public."));
+        Assert.DoesNotContain(ArchitectureModel.Persistence.GetExportedTypes(), t => t.Namespace == "HT.Persistence.Administration");
+    }
+
+    /// <summary>
     /// Slice 6 (research R-09, R-14), slice 7 (research R-08), slice 8 (research R-09), slice 9 (research R-07) and slice
     /// 10 (specs/011 research R-09): the shared demo account writer, the demo report store, the demo pause store, the demo
     /// goal-change store, the demo community store and the demo suggestion store are internal, so the demo report data is
