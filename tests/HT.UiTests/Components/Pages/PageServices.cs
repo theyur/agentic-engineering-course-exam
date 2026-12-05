@@ -9,6 +9,7 @@ using HT.Application.Habits;
 using HT.Application.Records;
 using HT.Application.Reports;
 using HT.Application.Suggestions;
+using HT.Domain.Accounts;
 using HT.Ui.Account;
 using HT.Ui.Habits;
 using HT.UnitTests.Fakes;
@@ -131,6 +132,26 @@ public static class PageServices
         authorization.SetAuthorized(email);
         authorization.SetRoles(role);
         authorization.SetClaims(new Claim(ClaimTypes.NameIdentifier, id.ToString()));
+        return id;
+    }
+
+    /// <summary>
+    /// Slice 11 (critic-tasks-pass-1 MAJOR-2): signs the context in as <see cref="SignIn"/> does and stores the account
+    /// under the claim's identifier, with this role and email, in the page services' <see cref="FakeAccountStore"/>
+    /// (registered here if no account store is yet, as <see cref="AddGoals"/> registers it). An administrator signed in
+    /// through it has a stored administrator role, which the services that check the stored role need:
+    /// <see cref="FakeAccountStore.KnowsEverySignedInUser"/> would otherwise answer a registered user.
+    /// </summary>
+    public static Guid SignInStored(
+        this BunitContext context, BunitAuthorizationContext authorization, string role, string email = "ana@example.com")
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var stored = Enum.Parse<Role>(role);
+        var services = context.Services;
+        services.TryAddSingleton<IAccountStore>(new FakeAccountStore { KnowsEverySignedInUser = true });
+        var accounts = Registered<IAccountStore, FakeAccountStore>(services);
+        var id = authorization.SignIn(role, email);
+        accounts.AddAt(new AccountId(id), email, stored);
         return id;
     }
 

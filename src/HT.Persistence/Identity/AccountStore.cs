@@ -15,6 +15,7 @@ internal sealed class AccountStore : IAccountStore
 {
     private const string DuplicateUserNameCode = nameof(IdentityErrorDescriber.DuplicateUserName);
     private const string PasswordMismatchCode = nameof(IdentityErrorDescriber.PasswordMismatch);
+    private const string ConcurrencyFailureCode = nameof(IdentityErrorDescriber.ConcurrencyFailure);
 
     private readonly HtDbContext _db;
     private readonly UserManager<HtUser> _users;
@@ -130,7 +131,9 @@ internal sealed class AccountStore : IAccountStore
                 return true;
             }
 
-            if (result.Errors.Any(e => e.Code == PasswordMismatchCode))
+            // Slice 11 (research R-02): a deactivation renews the concurrency stamp, so a change that loaded the user before
+            // it loses here; the use case reads the account again and tells the two apart.
+            if (result.Errors.Any(e => e.Code is PasswordMismatchCode or ConcurrencyFailureCode))
             {
                 return false;
             }
@@ -192,7 +195,25 @@ internal sealed class AccountStore : IAccountStore
             StoredTimeZone = user.TimeZone,
             Name = user.Name,
             CreatedAt = user.CreatedAt,
+            Deactivation = ToDeactivation(user),
         };
+    }
+
+    // Slice 11 (research R-01): both columns null is Active, both set is Deactivated; the check constraint makes a half
+    // state impossible, so one here is a fault. The message names no stored value (HP-010).
+    private static AccountDeactivation? ToDeactivation(HtUser user)
+    {
+        if (user.DeactivatedAt is null && user.DeactivationReason is null)
+        {
+            return null;
+        }
+
+        if (user.DeactivatedAt is not { } at || !DeactivationReason.TryCreate(user.DeactivationReason, out var reason, out _))
+        {
+            throw new InvalidOperationException("A stored account has an incomplete or invalid deactivation.");
+        }
+
+        return new AccountDeactivation(at, reason);
     }
 
     private static bool IsUniqueIndexViolation(DbUpdateException exception) =>

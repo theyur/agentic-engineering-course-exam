@@ -10,6 +10,12 @@ public static class AccountTexts
     public const string NotSignedIn = "You are not signed in.";
     public const string CurrentPasswordWrong = "The current password is not correct.";
 
+    /// <summary>Slice 11 (FR-031): the refusal of every use case with an acting user whose account is deactivated.</summary>
+    public const string Deactivated = "This account is deactivated.";
+
+    /// <summary>Slice 11 (FR-030): the sign-in result for a deactivated account's correct password.</summary>
+    public const string SignInDeactivated = "This account is deactivated. Contact the administrators.";
+
     /// <summary>The one definition of the name refusal, for an account's name and a goal's own name (FR-009, FR-028).</summary>
     public const string NameTooLong = "The name can have at most 60 characters.";
     public const string NotANamedTimeZone = "Choose a time zone from the list.";

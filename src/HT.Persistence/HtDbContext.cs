@@ -1,10 +1,12 @@
 using HT.Domain.Accounts;
 using HT.Domain.Community;
 using HT.Domain.Exemptions;
+using HT.Domain.Feedback;
 using HT.Domain.Goals;
 using HT.Domain.Habits;
 using HT.Domain.Records;
 using HT.Domain.Suggestions;
+using HT.Persistence.Feedback;
 using HT.Persistence.Goals;
 using HT.Persistence.Habits;
 using HT.Persistence.Identity;
@@ -19,7 +21,8 @@ namespace HT.Persistence;
 /// <summary>
 /// Identity's user tables (no role tables, research R-02), the habit tables of slice 2, the goal tables of slice 4 and
 /// the record and note tables of slice 5 and the excusal and pause tables of slice 7; slice 9's participation columns on
-/// the user table; slice 10's habit suggestion table and its order sequence.
+/// the user table; slice 10's habit suggestion table and its order sequence; slice 11's deactivation columns on the user
+/// table and the feedback table.
 /// </summary>
 internal sealed class HtDbContext(DbContextOptions<HtDbContext> options)
     : IdentityUserContext<HtUser, Guid>(options)
@@ -42,6 +45,12 @@ internal sealed class HtDbContext(DbContextOptions<HtDbContext> options)
     /// <summary>Slice 10 (data-model.md "Tables", research R-01): the sequence that orders suggestions sent and decisions stored.</summary>
     public const string HabitSuggestionOrderSequence = "HabitSuggestionOrder";
 
+    /// <summary>Slice 11 (data-model.md "Tables"): both deactivation columns null (Active) or both set.</summary>
+    public const string DeactivationCheckConstraint = "CK_AspNetUsers_Deactivation";
+
+    /// <summary>Slice 11 (data-model.md "Tables"): a feedback topic is 0 to 3.</summary>
+    public const string FeedbackTopicCheckConstraint = "CK_Feedback_Topic";
+
     public DbSet<CatalogHabitRow> CatalogHabits => Set<CatalogHabitRow>();
 
     public DbSet<CustomHabitRow> CustomHabits => Set<CustomHabitRow>();
@@ -61,6 +70,8 @@ internal sealed class HtDbContext(DbContextOptions<HtDbContext> options)
     public DbSet<GoalPauseRow> GoalPauses => Set<GoalPauseRow>();
 
     public DbSet<HabitSuggestionRow> HabitSuggestions => Set<HabitSuggestionRow>();
+
+    public DbSet<FeedbackRow> Feedback => Set<FeedbackRow>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -106,6 +117,16 @@ internal sealed class HtDbContext(DbContextOptions<HtDbContext> options)
             user.Property(u => u.TakesPartInCommunity).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
             user.Property(u => u.PublicDisplayName).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
             user.Property(u => u.PublicDisplayNameKey).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+
+            // Slice 11 (data-model.md "Tables", research R-01, R-02): the deactivation, written only by the account
+            // administration store's conditional statements and demo administration loading's insert, so Identity's
+            // full-row update never writes it; both null (Active) or both set.
+            user.Property(u => u.DeactivationReason).HasMaxLength(DeactivationReason.MaxLength);
+            user.Property(u => u.DeactivatedAt).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+            user.Property(u => u.DeactivationReason).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+            user.ToTable(table => table.HasCheckConstraint(
+                DeactivationCheckConstraint,
+                "([DeactivatedAt] IS NULL AND [DeactivationReason] IS NULL) OR ([DeactivatedAt] IS NOT NULL AND [DeactivationReason] IS NOT NULL)"));
         });
 
         // No check constraints and no default values: the rules live in HT.Domain (data-model.md, ADR 0011).
@@ -279,6 +300,25 @@ internal sealed class HtDbContext(DbContextOptions<HtDbContext> options)
                 .HasFilter("[State] = 'Waiting'");
             suggestion.HasIndex(s => new { s.State, s.SentOrder }).HasDatabaseName("IX_HabitSuggestions_State_SentOrder");
             suggestion.HasIndex(s => new { s.OwnerId, s.CustomHabitId }).HasDatabaseName("IX_HabitSuggestions_OwnerId_CustomHabitId");
+        });
+
+        // Slice 11 (data-model.md "Tables", research R-07): the topic as tinyint 0 to 3 under a check constraint, the
+        // state as a bit, newest first by time of sending, then by identifier. The sender's key cascades on delete, as
+        // every other user-owned table's (the app never deletes accounts; the test helpers do).
+        builder.Entity<FeedbackRow>(feedback =>
+        {
+            feedback.ToTable("Feedback", table => table.HasCheckConstraint(FeedbackTopicCheckConstraint, "[Topic] BETWEEN 0 AND 3"));
+            feedback.HasKey(f => f.Id);
+            feedback.Property(f => f.Id).ValueGeneratedNever();
+            feedback.HasOne<HtUser>().WithMany().HasForeignKey(f => f.SenderId).OnDelete(DeleteBehavior.Cascade);
+            feedback.HasIndex(f => f.SenderId).HasDatabaseName("IX_Feedback_SenderId");
+            feedback.Property(f => f.Topic).HasConversion<byte>().HasColumnType("tinyint");
+            feedback.Property(f => f.Message).HasMaxLength(FeedbackMessage.MaxLength).IsRequired();
+            feedback.Property(f => f.IsResolved).HasDefaultValue(false);
+            feedback.Property(f => f.InternalNote).HasMaxLength(InternalNote.MaxLength);
+            feedback.HasIndex(f => new { f.IsResolved, f.SentAt, f.Id })
+                .IsDescending(false, true, true)
+                .HasDatabaseName("IX_Feedback_IsResolved_SentAt_Id");
         });
     }
 }
