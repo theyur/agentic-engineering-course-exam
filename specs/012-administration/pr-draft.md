@@ -81,14 +81,12 @@ Verdict: **compatible**. The locked F001 to F011 AC code compiles unchanged.
 - Analyzers (T079): Roslynator 1,079 diagnostics, 84 of them not from the compiler (996 and 82 after slice 10);
   `jb inspectcode -e=WARNING` 279 (277 after slice 10, 307 before this slice's fixes). The `CLAUDE.md` baseline
   paragraph says what remains.
-- Acceptance tests: all 1,794 pass (`run-002/analyze-2`): F012's 71 criteria in 138 cases, and 1,656 regression
+- Acceptance tests: all 1,794 pass (`run-002/analyze-2`, and again `run-002/analyze-3` on f1c7dbc after the review fixes): F012's 71 criteria in 138 cases, and 1,656 regression
   cases of F001 to F011, unchanged. The first analysis found one defect in the locked criteria: AC-011's two rows
   shared one email (judge verdict `SPEC_AMBIGUITY`). AC-011 now uses one email per row; sources and features were
   unlocked, fixed, translated again and locked. No criterion is skipped.
-- quickstart.md section 3 (the manual walk against a fresh local database, T082) is not done yet: it needs the owner,
-  because it signs in with the demo and administrator passwords from User Secrets and resets the local database. The
-  routes, sign-in notice, session end and smoke check 12 are covered by host tests against a real host. Section 4
-  waits for the hosted demo.
+- quickstart.md section 3 (T082): the owner walked it on a fresh local database on f1c7dbc, every table row and steps 1
+  to 5 with the keyboard checks; nothing differed. Section 4 waits for the hosted demo.
 
 ## Notes for the owner
 
