@@ -1,0 +1,7 @@
+{
+  "group": "features",
+  "feature": "specs/012-administration",
+  "files": {
+    "tests/HT.AcceptanceTests/Features/F012/administration.feature": "72c3f4de4dd08412def07cb97d4ec46e8fe74d05f1c8b868cfda4ecc69370c91"
+  }
+}
