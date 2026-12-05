@@ -3,7 +3,7 @@
 The top navigation under 860px: product name, avatar and a menu button that opens the links as a full-width list.
 
 - `button.ht-nav__menu-btn` (Lucide `menu`, `x` when open) with `aria-expanded`; it is hidden on wide screens automatically.
-- The open panel `nav.ht-mobile-menu` lists the main links with icons (current one marked `aria-current="page"`), a divider, then New goal, Profile, Send feedback, Sign out. Visitors get Catalog, Community, Sign in, Register.
+- The open panel `nav.ht-mobile-menu` lists the main links with icons (current one marked `aria-current="page"`), a divider, then New goal, Profile, Send feedback (registered users only), Sign out. Visitors get Catalog, Community, Sign in, Register.
 - "+ New goal" in the bar is hidden on phones (`ht-hide-sm`); it moves into the menu.
 - Close the menu on link click, Esc, or tap outside. In Blazor this is the only piece of TopNav that needs state.
 
@@ -37,4 +37,10 @@ The top navigation under 860px: product name, avatar and a menu button that open
   - registered user: Today, Goals, Catalog, Community, a divider, then New goal, Profile and Sign out;
   - administrator: Today, Catalog, Community, Admin, a divider, then Profile and Sign out.
 - "Community" carries `aria-current="page"` on the Community page and its sub-paths, as in TopNav.
-- No Send feedback yet (slice 11).
+- No Send feedback in slice 9; slice 11 adds it for registered users only (see "Slice 11").
+
+## Slice 11
+
+- Registered user: Today, Goals, Catalog, Community, a divider, then New goal, Profile, Send feedback and Sign out (HP-001, D-1).
+- "Send feedback" is a button with `aria-haspopup="dialog"` and the Lucide icon `message-square-text` (`icons/message-square-text.svg`), not a link. Choosing it closes the menu without moving focus and opens the FeedbackDialog (`components/FeedbackDialog.md`), which is rendered outside the menu's panel, so closing the menu does not close the dialog. The dialog stops Esc's propagation, so Esc closes only the dialog. When the dialog closes, focus returns to the menu button, the control that opened the menu, since the menu item is gone (research R-13).
+- Visitor and administrator: unchanged from slice 9; neither gets "Send feedback".

@@ -6,10 +6,31 @@
 <link rel="stylesheet" href="../css/ht-components.css"><title>DeactivateDialog — preview</title></head>
 <body>
 <div class="ht" style="padding:16px">
+<!-- Slice 11 (HP-005, D-7): the Deactivate variant. The sub line is the email and, only when the account list shows one, " · " and the public display name. Focus moves to the Reason field at open; Esc and × close; focus returns to the row's "Deactivate". -->
+<div class="ht-eyebrow" style="margin-bottom:8px">Deactivate · an account that shows a public display name</div>
 <div class="ht-dialog" style="margin:0 auto" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
   <div class="ht-dialog__head"><div><h2 id="dlg-t">Deactivate account?</h2><div class="ht-dialog__sub">anna.k@example.com · Anna K.</div></div><button class="ht-dialog__close" aria-label="Close">×</button></div>
-  <div class="ht-dialog__body"><p style="margin:0">The person cannot sign in until you reactivate the account. Their data is kept, and they are removed from community views while deactivated.</p><label class="ht-field"><span class="ht-field__label">Reason</span><textarea class="ht-input ht-textarea" placeholder="Required. Shown in the account log for admins."></textarea></label></div>
+  <div class="ht-dialog__body"><p style="margin:0">The person cannot sign in until you reactivate the account. Their data is kept, and they are removed from community views while deactivated.</p><label class="ht-field"><span class="ht-field__label">Reason</span><textarea class="ht-input ht-textarea" placeholder="Required. Shown to administrators only."></textarea></label></div>
   <div class="ht-dialog__foot"><button class="ht-btn ht-btn--danger">Deactivate</button><button class="ht-btn ht-btn--secondary">Cancel</button></div>
+</div>
+<div class="ht-eyebrow" style="margin:24px 0 8px">Deactivate · no public display name, "Deactivate" pressed with no reason</div>
+<div class="ht-dialog" style="margin:0 auto" role="dialog" aria-modal="true" aria-labelledby="dlg-t2">
+  <div class="ht-dialog__head"><div><h2 id="dlg-t2">Deactivate account?</h2><div class="ht-dialog__sub">chen.w@example.com</div></div><button class="ht-dialog__close" aria-label="Close">×</button></div>
+  <div class="ht-dialog__body"><p style="margin:0">The person cannot sign in until you reactivate the account. Their data is kept, and they are removed from community views while deactivated.</p><label class="ht-field"><span class="ht-field__label">Reason</span><textarea class="ht-input ht-textarea" placeholder="Required. Shown to administrators only." aria-invalid="true" aria-describedby="reason-err"></textarea><span class="ht-field__error" id="reason-err">Enter a reason.</span></label></div>
+  <div class="ht-dialog__foot"><button class="ht-btn ht-btn--danger">Deactivate</button><button class="ht-btn ht-btn--secondary">Cancel</button></div>
+</div>
+<div class="ht-eyebrow" style="margin:24px 0 8px">Deactivate · deactivated by another administrator in the meantime</div>
+<div class="ht-dialog" style="margin:0 auto" role="dialog" aria-modal="true" aria-labelledby="dlg-t3">
+  <div class="ht-dialog__head"><div><h2 id="dlg-t3">Deactivate account?</h2><div class="ht-dialog__sub">chen.w@example.com</div></div><button class="ht-dialog__close" aria-label="Close">×</button></div>
+  <div class="ht-dialog__body"><div class="ht-notice" role="alert"><span>This account is already deactivated.</span></div><p style="margin:0">The person cannot sign in until you reactivate the account. Their data is kept, and they are removed from community views while deactivated.</p><label class="ht-field"><span class="ht-field__label">Reason</span><textarea class="ht-input ht-textarea" placeholder="Required. Shown to administrators only.">Spam in the community display name.</textarea></label></div>
+  <div class="ht-dialog__foot"><button class="ht-btn ht-btn--danger">Deactivate</button><button class="ht-btn ht-btn--secondary">Cancel</button></div>
+</div>
+<!-- Slice 11 (HP-005, D-7): the Reactivate variant. The email, then the deactivation date and reason. Focus moves to "Reactivate" at open. -->
+<div class="ht-eyebrow" style="margin:24px 0 8px">Reactivate</div>
+<div class="ht-dialog" style="margin:0 auto" role="dialog" aria-modal="true" aria-labelledby="dlg-t4">
+  <div class="ht-dialog__head"><div><h2 id="dlg-t4">Reactivate account?</h2><div class="ht-dialog__sub">spam.bot@example.com</div></div><button class="ht-dialog__close" aria-label="Close">×</button></div>
+  <div class="ht-dialog__body"><p style="margin:0">Deactivated 4 Dec 2026</p><p class="ht-muted" style="margin:0">Spam in the community display name.</p></div>
+  <div class="ht-dialog__foot"><button class="ht-btn ht-btn--primary">Reactivate</button><button class="ht-btn ht-btn--secondary">Cancel</button></div>
 </div>
 </div>
 </body>

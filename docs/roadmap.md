@@ -38,7 +38,7 @@ in its idea brief, which assumed the catalog also carried the account foundation
 | 8 | `goal-changes` | A user changes a goal from the next evaluation boundary, ends it with an outcome, and restarts it as a new attempt, with earlier attempts kept in history. | §5.4 | 5, 6 | 7 | — | shipped | [009](../specs/009-goal-changes/spec.md) |
 | 9 | `community` | People who opt in appear in Consistency Bands under a public display name, and catalog habits show aggregate performance. Anyone, including anonymous visitors, sees these views; no private data is exposed. | §7 | 2, 6 | 7 | — | shipped | [010](../specs/010-community/spec.md) |
 | 10 | `suggest-for-catalog` | A user can offer a custom habit to the catalog; an administrator approves, edits or rejects it. | §4, §8 | 2, 4 | — | — | shipped | [011](../specs/011-suggest-for-catalog/spec.md) |
-| 11 | `administration` | Administrators review user feedback and deactivate or reactivate accounts, still without access to private tracking data. | §8; ARCH §4 | 1 | 9 | Now | tasks ready | [012](../specs/012-administration/spec.md) |
+| 11 | `administration` | Administrators review user feedback and deactivate or reactivate accounts, still without access to private tracking data. | §8; ARCH §4 | 1 | 9 | Now | implementing | [012](../specs/012-administration/spec.md) |
 
 SPEC §10 (demonstration data) is cross-cutting: every user-facing slice extends the demo data
 (constitution VI), and slice 3 makes it reachable for reviewers.
