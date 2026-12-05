@@ -44,7 +44,8 @@ public sealed class PublicSurfaceTests
     /// types of the new <c>HT.Domain.Feedback</c> join them with specs/012-administration (research R-01, R-15), with the
     /// account administration port, its records, the texts, the views, the results and the use case
     /// <c>AccountAdministrationService</c> of the new <c>HT.Application.Administration</c> (research R-10), and the feedback
-    /// texts, port, records, send result and the use case <c>FeedbackService</c> of the new <c>HT.Application.Feedback</c>.
+    /// texts, port, records, send result and the use case <c>FeedbackService</c> of the new <c>HT.Application.Feedback</c>,
+    /// with its review views, results and the use case <c>FeedbackReviewService</c> (US2).
     /// </summary>
     [Theory]
     [InlineData("HT.Domain.Records", "RecordValue")]
@@ -252,6 +253,19 @@ public sealed class PublicSurfaceTests
     [InlineData("HT.Application.Feedback", "FeedbackSendResult")]
     [InlineData("HT.Application.Feedback", "FeedbackSendOutcome")]
     [InlineData("HT.Application.Feedback", "FeedbackService")]
+    [InlineData("HT.Application.Feedback", "FeedbackItem")]
+    [InlineData("HT.Application.Feedback", "FeedbackDetails")]
+    [InlineData("HT.Application.Feedback", "FeedbackListResult")]
+    [InlineData("HT.Application.Feedback", "FeedbackListOutcome")]
+    [InlineData("HT.Application.Feedback", "FeedbackReadResult")]
+    [InlineData("HT.Application.Feedback", "FeedbackReadOutcome")]
+    [InlineData("HT.Application.Feedback", "FeedbackStateResult")]
+    [InlineData("HT.Application.Feedback", "FeedbackStateOutcome")]
+    [InlineData("HT.Application.Feedback", "FeedbackNoteResult")]
+    [InlineData("HT.Application.Feedback", "FeedbackNoteOutcome")]
+    [InlineData("HT.Application.Feedback", "FeedbackCountResult")]
+    [InlineData("HT.Application.Feedback", "FeedbackCountOutcome")]
+    [InlineData("HT.Application.Feedback", "FeedbackReviewService")]
     public void TheNewRecordingTypesHaveNoNodaTimeTypeInTheirSignatures(string ns, string typeName)
     {
         var types = new[] { ArchitectureModel.Domain, ArchitectureModel.Application }

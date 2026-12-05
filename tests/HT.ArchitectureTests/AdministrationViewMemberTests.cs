@@ -1,6 +1,8 @@
 using System.Reflection;
 using HT.Application.Administration;
+using HT.Application.Feedback;
 using HT.Domain.Accounts;
+using HT.Domain.Feedback;
 using HT.Domain.Goals;
 using HT.Domain.Habits;
 using Xunit;
@@ -13,7 +15,9 @@ namespace HT.ArchitectureTests;
 /// <c>HT.Application.Administration</c> has the type of an account, a goal, record, note, custom habit, figure, band or
 /// community view, nor an <see cref="AccountId"/> except <see cref="AccountListEntry.Id"/>. The port's records
 /// (<see cref="RegisteredAccountRecord"/>, <see cref="AccountTarget"/>), which never leave the service, the port, the
-/// service and the texts are not results. US2 adds the feedback views (T066).
+/// service and the texts are not results. US2 (T066) adds the feedback views: <see cref="FeedbackItem"/> and
+/// <see cref="FeedbackDetails"/> have exactly data-model.md's members, and no view or result of <c>HT.Application.Feedback</c>
+/// has an <see cref="AccountId"/> member or a forbidden type.
 /// </summary>
 public sealed class AdministrationViewMemberTests
 {
@@ -69,14 +73,64 @@ public sealed class AdministrationViewMemberTests
         ("CommunityStateText", typeof(string)),
     ];
 
-    [Fact]
-    public void AccountListEntryHasExactlyTheListedMembers()
-    {
-        var view = typeof(AccountListEntry);
+    /// <summary>data-model.md "Views": <see cref="FeedbackItem"/>'s members; <see cref="FeedbackDetails"/> adds the internal note.</summary>
+    private static readonly (string Name, Type Type)[] ItemMembers =
+    [
+        ("Id", typeof(FeedbackId)),
+        ("SentOn", typeof(DateOnly)),
+        ("SentAtTime", typeof(TimeOnly)),
+        ("SentAt", typeof(DateTimeOffset)),
+        ("Topic", typeof(FeedbackTopic)),
+        ("TopicText", typeof(string)),
+        ("SenderEmail", typeof(string)),
+        ("Message", typeof(string)),
+        ("State", typeof(FeedbackState)),
+        ("StateText", typeof(string)),
+    ];
 
+    /// <summary>The feedback port, its record (which holds the sender's <see cref="Email"/> and never leaves the services), the services and the texts: not results.</summary>
+    private static readonly Type[] FeedbackNotResults =
+    [
+        typeof(IFeedbackStore), typeof(FeedbackRecord), typeof(FeedbackService), typeof(FeedbackReviewService), typeof(FeedbackTexts),
+    ];
+
+    [Fact]
+    public void AccountListEntryHasExactlyTheListedMembers() => AssertMembers(typeof(AccountListEntry), EntryMembers);
+
+    [Fact]
+    public void FeedbackItemAndFeedbackDetailsHaveExactlyTheListedMembers()
+    {
+        AssertMembers(typeof(FeedbackItem), ItemMembers);
+        AssertMembers(typeof(FeedbackDetails), [.. ItemMembers, ("InternalNote", typeof(string))]);
+    }
+
+    /// <summary>
+    /// US2 (T066): no view or result of <c>HT.Application.Feedback</c> has an <see cref="AccountId"/> member (the sender's
+    /// identifier never crosses, FR-040), an account type or a goal, record, note, custom habit, figure or community type.
+    /// </summary>
+    [Fact]
+    public void NoFeedbackResultExposesAnAccountIdentifierAnAccountOrPrivateTrackingData()
+    {
+        var results = ArchitectureModel.Application.GetExportedTypes()
+            .Where(t => t.Namespace == "HT.Application.Feedback" && !t.IsInterface && !t.IsEnum && !FeedbackNotResults.Contains(t))
+            .ToList();
+        Assert.Contains(typeof(FeedbackItem), results);
+        Assert.Contains(typeof(FeedbackDetails), results);
+        Assert.Contains(typeof(FeedbackListResult), results);
+        Assert.Contains(typeof(FeedbackReadResult), results);
+        Assert.Contains(typeof(FeedbackStateResult), results);
+        Assert.Contains(typeof(FeedbackNoteResult), results);
+        Assert.Contains(typeof(FeedbackCountResult), results);
+        Assert.Contains(typeof(FeedbackSendResult), results);
+
+        Assert.Empty(results.SelectMany(Violations));
+    }
+
+    private static void AssertMembers(Type view, IEnumerable<(string Name, Type Type)> members)
+    {
         Assert.True(view.IsSealed, $"{view.Name} is sealed");
         Assert.Equal(
-            EntryMembers.Select(m => Line(m.Name, m.Type)).Order(StringComparer.Ordinal),
+            members.Select(m => Line(m.Name, m.Type)).Order(StringComparer.Ordinal),
             view.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
                 .Select(p => Line(p.Name, p.PropertyType))
                 .Order(StringComparer.Ordinal));
