@@ -100,7 +100,6 @@ public sealed class CommunityMigrationTests(MigrationDatabaseFixture database)
             var community = scope.ServiceProvider.GetRequiredService<ICommunityStore>();
             Assert.Equal(CommunityParticipation.None, await community.ReadParticipationAsync(owner, CancellationToken.None));
             Assert.Equal(CommunityParticipation.None, await community.ReadParticipationAsync(demo, CancellationToken.None));
-            Assert.Null(await community.ReadParticipantAsync(owner, new DateOnly(2026, 10, 21), CancellationToken.None));
 
             var stored = await scope.ServiceProvider.GetRequiredService<IGoalStore>().FindAsync(owner, goal, CancellationToken.None);
             Assert.NotNull(stored);
@@ -116,10 +115,12 @@ public sealed class CommunityMigrationTests(MigrationDatabaseFixture database)
         Assert.True(await HtDatabase.MigrateAsync(provider, CancellationToken.None) > 0);
         Assert.NotNull(await Sql.ReadUserAsync(database.ConnectionString, Email));
 
-        // The accounts read back through the account store. Read at the latest schema: since slice 11 the store reads the
-        // deactivation columns, which the Community schema does not have yet.
+        // The accounts read back through the account store, and the owner is no participant. Read at the latest schema:
+        // since slice 11 both stores read the deactivation columns, which the Community schema does not have yet.
         await using (var scope = provider.CreateAsyncScope())
         {
+            Assert.Null(await scope.ServiceProvider.GetRequiredService<ICommunityStore>()
+                .ReadParticipantAsync(owner, new DateOnly(2026, 10, 21), CancellationToken.None));
             var accounts = scope.ServiceProvider.GetRequiredService<IAccountStore>();
             var found = await accounts.FindByIdAsync(owner, CancellationToken.None);
             Assert.NotNull(found);

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text.RegularExpressions;
+using HT.Application.Administration;
 using HT.Application.Community;
 using HT.Application.Operator;
 using HT.Domain.Accounts;
@@ -23,7 +24,8 @@ namespace HT.UiTests.Host;
 /// final. The host clock is read, never set. The database is shared: emails start with "ui-co-", public display names
 /// with "Zz-Co" and habit names with "Ui-Co", and the tests check inclusion, exclusion and the relative order of their
 /// own names, never totals. The BandList's "+ N more" is checked as prerendered; pressing it is BandListTests' (host
-/// tests drive no circuit, ADR 0006).
+/// tests drive no circuit, ADR 0006). Slice 11 T049 (specs/012 FR-032, FR-033) deactivates and reactivates its own
+/// qualified participant through the host's <see cref="AccountAdministrationService"/>.
 /// </summary>
 [Collection(HostCollection.Name)]
 public sealed partial class CommunityHostTests(HostFixture host)
@@ -54,37 +56,49 @@ public sealed partial class CommunityHostTests(HostFixture host)
     {
         var suffix = Suffix();
         var habitName = $"Ui-Co Yoga {suffix}";
-        await host.ArrangeCatalogHabitAsync(Definition(habitName));
-        var today = DateOnly.FromDateTime(host.Clock.GetUtcNow().UtcDateTime);
-        var start = today.AddDays(-20);
-        Assert.True(GoalTarget.TryCreate(new GoalTargetFields
-        {
-            BuildOrReduce = BuildOrReduce.Build, Measurement = Measurement.YesNo, ScheduleKind = ScheduleKind.Times, Times = 1, Period = SchedulePeriod.Day,
-        }, out var target, out _));
-        Assert.True(RecordValue.TryCreate(Measurement.YesNo, YesNoAnswer.Yes, null, out var yes, out _));
-        var goal = new DemoHistoryGoal(
-            DemoGoal.OnCatalogHabit(habitName, [CatalogHabitState.Published], target, null, start),
-            Enumerable.Range(0, 20).Select(day => new DemoRecord(start.AddDays(day), yes)),
-            []);
+        var goal = await QualifyingGoalAsync(habitName);
 
         var names = new List<string>();
         for (var i = 1; i <= Participants; i++)
         {
             var name = string.Create(CultureInfo.InvariantCulture, $"Zz-Co {suffix} {i}");
-            Assert.True(Email.TryParse($"ui-co-{i}-{suffix}@example.com", out var email));
-            await using var scope = host.Services.CreateAsyncScope();
-            var created = await scope.ServiceProvider.GetRequiredService<IDemoHistoryStore>().CreateDemoHistoryAccountAsync(
-                email, Password, new DemoAccountProfile(null, NamedTimeZone.Utc, host.Clock.GetUtcNow()), [goal], CancellationToken.None);
-            Assert.Equal(CreateDemoAccountOutcome.Created, created);
-            var account = await scope.ServiceProvider.GetRequiredService<Application.Accounts.IAccountStore>().FindByEmailAsync(email, CancellationToken.None);
-            Assert.NotNull(account);
-            var saved = await scope.ServiceProvider.GetRequiredService<CommunityService>().SaveParticipationAsync(
-                ActingUser.ForAccount(account.Id, Role.RegisteredUser), true, name, CancellationToken.None);
-            Assert.Equal(ParticipationSaveOutcome.Saved, saved.Outcome);
+            await QualifiedParticipantAsync($"ui-co-{i}-{suffix}@example.com", name, goal);
             names.Add(name);
         }
 
         return (habitName, names);
+    }
+
+    /// <summary>Creates a past-dated account with <paramref name="goal"/> and opts it in under <paramref name="name"/>.</summary>
+    private async Task<AccountId> QualifiedParticipantAsync(string emailText, string name, DemoHistoryGoal goal)
+    {
+        Assert.True(Email.TryParse(emailText, out var email));
+        await using var scope = host.Services.CreateAsyncScope();
+        var created = await scope.ServiceProvider.GetRequiredService<IDemoHistoryStore>().CreateDemoHistoryAccountAsync(
+            email, Password, new DemoAccountProfile(null, NamedTimeZone.Utc, host.Clock.GetUtcNow()), [goal], CancellationToken.None);
+        Assert.Equal(CreateDemoAccountOutcome.Created, created);
+        var account = await scope.ServiceProvider.GetRequiredService<Application.Accounts.IAccountStore>().FindByEmailAsync(email, CancellationToken.None);
+        Assert.NotNull(account);
+        var saved = await scope.ServiceProvider.GetRequiredService<CommunityService>().SaveParticipationAsync(
+            ActingUser.ForAccount(account.Id, Role.RegisteredUser), true, name, CancellationToken.None);
+        Assert.Equal(ParticipationSaveOutcome.Saved, saved.Outcome);
+        return account.Id;
+    }
+
+    /// <summary>A daily yes/no goal on a new Published catalog habit from 20 days before the host clock's date, Yes every day.</summary>
+    private async Task<DemoHistoryGoal> QualifyingGoalAsync(string habitName)
+    {
+        await host.ArrangeCatalogHabitAsync(Definition(habitName));
+        var start = DateOnly.FromDateTime(host.Clock.GetUtcNow().UtcDateTime).AddDays(-20);
+        Assert.True(GoalTarget.TryCreate(new GoalTargetFields
+        {
+            BuildOrReduce = BuildOrReduce.Build, Measurement = Measurement.YesNo, ScheduleKind = ScheduleKind.Times, Times = 1, Period = SchedulePeriod.Day,
+        }, out var target, out _));
+        Assert.True(RecordValue.TryCreate(Measurement.YesNo, YesNoAnswer.Yes, null, out var yes, out _));
+        return new DemoHistoryGoal(
+            DemoGoal.OnCatalogHabit(habitName, [CatalogHabitState.Published], target, null, start),
+            Enumerable.Range(0, 20).Select(day => new DemoRecord(start.AddDays(day), yes)),
+            []);
     }
 
     private async Task<HttpClient> BrowserAsync(string audience) => audience switch
@@ -233,6 +247,39 @@ public sealed partial class CommunityHostTests(HostFixture host)
         Assert.Matches("""<div class="ht-band"><span class="ht-band__name">90%\+</span><span class="ht-band__count">\d+ participants</span></div>""", text);
         Assert.Contains("<p class=\"ht-card__sub\">Last 30 days · people who opted in · names listed alphabetically, never ranked.</p>", text, StringComparison.Ordinal);
         Assert.DoesNotContain("Zz-Co", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task US4_a_deactivated_participant_is_absent_from_the_prerendered_Community_page_and_back_after_reactivation()
+    {
+        var suffix = Suffix();
+        var name = $"Zz-Co {suffix} Suspended";
+        var participant = await QualifiedParticipantAsync($"ui-co-suspended-{suffix}@example.com", name, await QualifyingGoalAsync($"Ui-Co Pilates {suffix}"));
+        var administrator = await host.CreateAccountAsync($"ui-co-suspender-{suffix}@example.com", Password, Role.Administrator);
+        var acting = ActingUser.ForAccount(administrator.Id, Role.Administrator);
+        using var browser = host.CreateBrowser();
+
+        var before = Parts(await CommunityPageAsync(browser)).Bands;
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var deactivated = await scope.ServiceProvider.GetRequiredService<AccountAdministrationService>()
+                .DeactivateAsync(acting, participant, "Ui-Co suspension test", CancellationToken.None);
+            Assert.Equal(AccountDeactivateOutcome.AccountDeactivated, deactivated.Outcome);
+        }
+
+        var whileDeactivated = await CommunityPageAsync(browser);
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var reactivated = await scope.ServiceProvider.GetRequiredService<AccountAdministrationService>()
+                .ReactivateAsync(acting, participant, CancellationToken.None);
+            Assert.Equal(AccountReactivateOutcome.Reactivated, reactivated.Outcome);
+        }
+
+        var after = Parts(await CommunityPageAsync(browser)).Bands;
+
+        Assert.Contains(name, before, StringComparison.Ordinal);
+        Assert.DoesNotContain(name, whileDeactivated, StringComparison.Ordinal);
+        Assert.Contains(name, after, StringComparison.Ordinal);
     }
 
     private static async Task SaveParticipationAsync(HttpClient browser, KeyValuePair<string, string>[] fields)
