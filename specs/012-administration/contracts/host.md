@@ -1,0 +1,127 @@
+# Contract: Host, pages, operator log and smoke check of administration
+
+What `HT.Ui` and `tools/HT.SmokeCheck` add for this slice (HP-001 to HP-010). These are verified by bUnit, host and
+smoke-check tests, not by acceptance tests. Texts come from `FeedbackTexts`, `AdministrationTexts` and `AccountTexts`.
+`design/` changes first (spec "Design changes before build"), and each page follows its preview (constitution IV,
+ADR 0008; research R-13).
+
+## Routes (HP-002, HP-009)
+
+| Route | Page | Access |
+|---|---|---|
+| `/admin`, `/admin/suggestions` | existing; Admin Tabs gain "Feedback" and "Accounts" | as today |
+| `/admin/feedback`, `?feedback={id}` | Admin, Feedback tab (new page `AdminFeedback`); the parameter picks the selected row | `[Authorize]`; a visitor is sent to sign in; a registered user gets the Not found page (`ListAsync` gives `NotAdministrator` → `Navigation.NotFound()`); a deactivated session never gets here (signed out at the request, HP-006) |
+| `/admin/accounts` | Admin, Accounts tab (new page `AdminAccounts`) | same as `/admin/feedback` |
+
+Hiding a control is never the protection: every page calls its use case with the signed-in acting user
+(constitution III).
+
+## Send feedback (HP-001)
+
+- Shown only for a signed-in registered user (role claim `RegisteredUser`); not for an anonymous visitor or an
+  administrator.
+- Footer: `FeedbackLauncher` (`Components/Feedback/`, `@rendermode InteractiveServer`) holds the "Send feedback"
+  button and its `FeedbackDialog`; focus returns to the button.
+- Mobile menu: "Send feedback" is a `SiteNav` menu item. Choosing it closes the menu without moving focus and opens a
+  `FeedbackDialog` that `SiteNav` renders outside the mobile-menu block; the dialog stops Esc's propagation; on close,
+  focus returns to the mobile menu button (research R-13).
+- `FeedbackDialog` (`HtDialog`): title "Send feedback"; sub line "Admins read every message"; Topic select with the
+  four topics (`FeedbackTexts.TopicText`), no topic preselected; Message `TextArea` with the placeholder "What
+  happened, or what would help you?" and the help "Do not paste private notes. Admins see your account email with the
+  message."; primary "Send", secondary "Cancel". Focus on Topic at open; Esc and × close; focus returns as above.
+- `SendAsync` refusals: `TopicMissing` under Topic, `MessageMissing` and `MessageTooLong` under Message
+  (`aria-invalid`, `aria-describedby`); `Deactivated` and `NotSignedIn` as a Notice in the dialog. `Sent`: the dialog
+  shows the Notice "Thank you, your feedback was sent." and clears the form.
+
+## Admin Tabs (HP-002)
+
+`AdminTabs` items, in order: "Catalog" (`/admin`, every catalog habit), "Suggestions" (`/admin/suggestions`, waiting
+count), "Feedback" (`/admin/feedback`, `CountOpenAsync`), "Accounts" (`/admin/accounts`, no count). Each admin page
+reads the counts it shows and passes them; the component calls nothing. Under the neutral privacy Notice of
+`design/pages/PageAdmin`.
+
+## Feedback tab (HP-003, `design/pages/PageAdminFeedback`)
+
+- `SegmentedControl` Open · Resolved · All (Open selected first) and `SearchField`; both call `ListAsync`.
+- `DataTable` columns Date, Topic, From, Message (one line, cut with …), Status (`Tag` "Open" / "Resolved", never
+  colour alone), action "Mark resolved" or "Reopen" with an accessible name that includes the topic and the date.
+  `EmptyState` when the list is empty.
+- Selecting a row highlights it and shows the detail card below: topic, sender email, date and time, full message,
+  `TextArea` "Internal note (admins only)", "Save note", and "Mark resolved" or "Reopen". Each action shows its result
+  text as a Notice; refusals of `SaveNoteAsync` under the note field.
+- After resolve, reopen or a note, the list, the selected item and the Tabs' Open count are read again.
+
+## Accounts tab (HP-004, HP-005, `design/pages/PageAdminAccounts`)
+
+- `SegmentedControl` All · Active · Deactivated (All first) and `SearchField`; both call `ListAsync`.
+- `DataTable` columns Account (email), Public name ("—" when none), Joined (the design's short form "Nov 2026" from
+  `RegisteredMonth` through `DateTexts.ShortMonthYear`, "—" when none),
+  Community (`CommunityStateText`, "—" when none), Status (`Tag` "Active" / "Deactivated"; under "Deactivated" the
+  date and the reason in `.ht-muted`), action "Deactivate" (danger) or "Reactivate" (secondary) with an accessible
+  name that includes the email. Closing line: "Accounts show only sign-in and community data. Goals, records, notes and
+  reports of a person are never shown here."
+- `DeactivateDialog` (`Components/Administration/`, `HtDialog`):
+  - Deactivate: title "Deactivate account?"; sub line the email, and " · " and the public display name when the row
+    shows one; the explanation "The person cannot sign in until you reactivate the account. Their data is kept, and
+    they are removed from community views while deactivated."; required `TextArea` Reason, placeholder "Required.
+    Shown to administrators only."; danger "Deactivate", secondary "Cancel". `ReasonMissing` and `ReasonTooLong`
+    under the field; the other refusals as a Notice.
+  - Reactivate: title "Reactivate account?"; the email, the deactivation date and reason; primary "Reactivate",
+    secondary "Cancel".
+  - Focus on the first field (or the primary button for Reactivate) at open; Esc and × close; focus returns to the
+    row's action. After success the list is read again and the result text shows as a Notice.
+
+## Sign in (HP-007, `design/pages/PageSignIn`)
+
+`SignInForm` shows the Notice "This account is deactivated. Contact the administrators." for `SignInOutcome.Deactivated`
+and keeps "Email or password is not correct." for `Failed`. No session is issued for `Deactivated`.
+
+## Sessions (HP-006)
+
+- Deactivating renews the security stamp (research R-02). The cookie's security-stamp validator (interval zero) signs
+  the session out at its next request; the page's authorization then sends it to Sign in.
+- `IdentityRevalidatingAuthenticationStateProvider.IsSecurityStampCurrentAsync` also returns false when the account's
+  `DeactivatedAt` is set; the circuit is revalidated every 30 minutes (unchanged).
+- Host test: two clients of one account; after `DeactivateAsync`, the other client's next request to `/goals` is
+  redirected to Sign in. Unit test (`HT.UiTests`): `IsSecurityStampCurrentAsync` is false for a deactivated account
+  whose stamp claim is current.
+- An open page that gets `Deactivated` from any use case forces a reload of its address through the shared helper
+  `DeactivatedSession.EndAsync`, which the cookie validator turns into a sign-out and the authorization into Sign in
+  (research R-17). bUnit tests per page or dialog family, with a guard test over the `.razor` files that inject an
+  Application service.
+
+## Startup task (HP-008)
+
+`StartupTasks.RunAsync` gains the step "Demo administration loading" after "Demo suggestion loading":
+`DemoAdministrationService.LoadAsync(configuration[DemoPasswordKey])`. Log lines as the earlier demo tasks: a
+non-`Loaded` result logs its message; each account logs its email and result text. No feedback message, note or reason
+is logged (HP-010). A fault is logged without secrets and the start continues (ADR 0007). `StartupLogTests` and
+`StartupTasksDemoTests` expect `demo19@example.com` to `demo22@example.com` after `demo18@example.com`, and the fault
+test covers the new step. The deployment's success check is the smoke check that `.github/workflows/deploy-demo.yml`
+runs after deploying; it needs the step's result through check 12 (below), with no log read, as in slice 10.
+`tools/hosting/` does not change.
+
+## Smoke check 12 (HP-008)
+
+- Signs in only with active demo accounts (unchanged: `DemoDataService.DemoEmails`).
+- New check 12, "Administration demo data": signs in as `demo19@example.com` with the demo password and expects the
+  deactivated Notice; signs in as the configured administrator, reads `/admin/feedback` with the filter All and finds the four
+  demo items (three "Open", one "Resolved") with their senders, and `/admin/accounts` with `demo19@example.com` as
+  "Deactivated" with its reason. `PageReader` gains `ReadFeedbackRows` and `ReadAccountRows`.
+- `SmokeCheckCoverage` gains one entry per parameter of `IDemoAdministrationStore.CreateDemoAdministrationAccountAsync`
+  (the coverage rule of `specs/003-demo-hosting/contracts/smoke-check.md`, keyed by port, method, parameter name and
+  type): `email`, `password`, `profile`, `deactivation`, `feedback`, so the total goes from 31 to 36; in the same change `RunnerBehaviourTests.GoodSite()`,
+  `SmokeCheckHostTests`' exact lines and check list, `CoverageTests` (port list, total), and the coverage table and
+  check 12 in `specs/003-demo-hosting/contracts/smoke-check.md`.
+
+## Footer and design states this slice completes
+
+- `Footer`: "Send feedback" for registered users (the slice 1 comment "comes with its slice" goes).
+- Tests asserting absence that change (spec "Earlier requirements and tests this slice changes"): `FooterTests`
+  (US5_AS6), `SiteNavTests`, `AdminTabsTests` (HP_004), `ShellTests`, `AdminSuggestionsHostTests`.
+
+## Shared texts
+
+`FeedbackTexts` (topics, dialog, results, tab labels), `AdministrationTexts` (results, dialog, column labels, closing
+line, "Taking part" / "Not taking part", "Active" / "Deactivated"), `AccountTexts.Deactivated` and
+`AccountTexts.SignInDeactivated`. Pages show a result's `Message` as given (ADR 0005).
