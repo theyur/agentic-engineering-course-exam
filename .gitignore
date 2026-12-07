@@ -505,4 +505,5 @@ appsettings.*.local.json
 /.workflow/guard.log
 /.workflow/active-run.json
 /.specify/extensions/ac/**/__pycache__/
+/specs/*/ac/runs/**/*.trx
 # <<< speckit-ac

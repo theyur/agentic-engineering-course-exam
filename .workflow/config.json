@@ -21,5 +21,7 @@
   "acRefBuildCommand": "dotnet build tests/HT.AcceptanceTests/HT.AcceptanceTests.csproj -p:AcRefMode=true -nologo -v q",
   "unitTestCommand": "dotnet test {project}",
   "acTestCommand": "dotnet test {acProject} --no-build --results-directory {analyzeDir} --logger \"trx;LogFileName=ac-results.trx\"",
-  "testFramework": "xunit2"
+  "testFramework": "xunit2",
+  "critic": { "model": "opus", "effort": "high" },
+  "acTestFilter": "--filter Category={tag}"
 }
