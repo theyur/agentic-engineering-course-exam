@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "version": "0.1.5",
+  "version": "0.1.6",
   "command": "uv run --no-project python -I \"$CLAUDE_PROJECT_DIR/.specify/extensions/ac/hooks/guard.py\"",
-  "installedAt": "2026-12-07T16:35:42+00:00",
+  "installedAt": "2026-12-07T19:58:45+00:00",
   "preexisting": {
     ".claude/settings.json": true,
     ".claude/agents": false,
@@ -131,12 +131,12 @@
     {
       "path": ".specify/extensions/ac/extension.yml",
       "kind": "extension",
-      "sha256": "282c8102bb742f0ff8d2ce2bd84bd88b473fda3d6176ade8dc4a2ba16ec8e3f9"
+      "sha256": "0370db6837596553706bc87613cce78b9f5b96a0126d6b8fec1fd0a5bcea8cc2"
     },
     {
       "path": ".specify/extensions/ac/hooks/guard.py",
       "kind": "extension",
-      "sha256": "176690c3b2af795f3711e763d6b46ef32b9bd49e06a45fdb9c543f2999268883"
+      "sha256": "c0c83593d051ae0e39536aff023675d2d69d0b8231731c740c89bdd0590cab1d"
     },
     {
       "path": ".specify/extensions/ac/scripts/ac_feature.py",
