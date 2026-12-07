@@ -4,7 +4,8 @@ Usage: init_detect.py [--solution App.slnx] [--framework xunit3]
 Prints: the v1.0 environment problems, the solution(s), each C# project of the solution (evaluated with
 `dotnet msbuild -getProperty/-getItem`, so root props and central package management count), the test runner
 (global.json), central package management, the root Directory.Build.props, the implementation folders (never spec
-inputs), proposals for every config value, whether the (framework, runner) pair is supported, and blockers.
+inputs), proposals for every config value (libraries as the AC surface; `Exe` projects as hostProjects, which the user
+may choose by hand), whether the (framework, runner) pair is supported, and blockers.
 --framework re-checks `supported` for the framework the user chose.
 """
 import argparse
@@ -121,7 +122,8 @@ def evaluate(root: Path, project: str, runner=run) -> dict:
 
 
 def internals_visible_to(root: Path, project: str) -> list[str]:
-    """Files of the project (and root props/targets) that mention InternalsVisibleTo (same search as export_refs)."""
+    """Files of the project (and root props/targets) that mention InternalsVisibleTo: information for the init
+    summary. export_refs checks the friends themselves (none may be the AC assembly)."""
     folder = (root / project).parent
     files = [f for f in folder.rglob("*") if f.is_file() and f.suffix.lower() in SOURCE_SUFFIXES
              and not any(BUILD_FOLDER.match(s) for s in f.relative_to(folder).parts[:-1])]
@@ -218,6 +220,8 @@ def highest_runnable(tfms) -> str | None:
 def propose(root: Path, solution: str | None, projects: list[dict]) -> dict:
     tests = [p for p in projects if p["isTestProject"]]
     candidates = [p for p in projects if not p["isTestProject"] and p["outputType"].lower() == "library"]
+    # Hosts are never proposed: the user may choose one by hand when the product is one host project (step 14).
+    hosts = [p for p in projects if not p["isTestProject"] and p["outputType"].lower() == "exe"]
     frameworks = sorted({f for p in tests for f in p["frameworks"]})
     framework = frameworks[0] if len(frameworks) == 1 else None
     framework_reason = None if framework else ("mixed test frameworks: " + ", ".join(frameworks) if frameworks
@@ -242,6 +246,7 @@ def propose(root: Path, solution: str | None, projects: list[dict]) -> dict:
                           "AC test project should target")
     return {
         "acSurfaceProjects": [p["path"] for p in candidates],
+        "hostProjects": [p["path"] for p in hosts],
         "unitTestProjects": [p["path"] for p in tests],
         "testFramework": framework,
         "testFrameworkReason": framework_reason,
@@ -261,17 +266,13 @@ def supported(framework: str | None, runner: str) -> dict:
     return {"pair": f"{framework}/{runner}", "supported": ok, "reason": reason, "supportedPairs": pairs}
 
 
-def blockers(root: Path, proposal: dict, projects: list[dict]) -> list[str]:
+def blockers(root: Path, proposal: dict) -> list[str]:
     out = []
     if (root / aclib.CONFIG).exists():
         out.append(f"{aclib.CONFIG} exists: the project is initialised (verify mode)")
     ac = root / proposal["acProjectDir"]
     if ac.exists() and any(ac.iterdir()):
         out.append(f"{proposal['acProjectDir']} exists and is not empty")
-    for p in projects:
-        if p["path"] in proposal["acSurfaceProjects"] and p["internalsVisibleTo"]:
-            out.append(f"surface candidate {p['path']} uses InternalsVisibleTo ({', '.join(p['internalsVisibleTo'])}); "
-                       "remove it, or leave the project out of the AC surface")
     return out
 
 
@@ -303,7 +304,7 @@ def detect(root: Path, solution: str | None, framework: str | None, runner=run) 
         "implementationFolders": init_config.implementation_folders(root),
         "proposal": proposal,
         "supported": supported(chosen, test_runner),
-        "blockers": blockers(root, proposal, projects) if proposal else [],
+        "blockers": blockers(root, proposal) if proposal else [],
     }
 
 

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "version": "0.1.3",
+  "version": "0.1.5",
   "command": "uv run --no-project python -I \"$CLAUDE_PROJECT_DIR/.specify/extensions/ac/hooks/guard.py\"",
-  "installedAt": "2026-11-14T20:20:06+00:00",
+  "installedAt": "2026-12-07T16:35:42+00:00",
   "preexisting": {
     ".claude/settings.json": true,
     ".claude/agents": false,
@@ -26,27 +26,27 @@
     {
       "path": ".claude/agents/ac-test-fail-judge.md",
       "kind": "agent",
-      "sha256": "0955d994d56df52e8deb1de4a1b6067ac740e2a356122e082fdaf9311f7ed11f"
+      "sha256": "05012136ed128f33af92d5e6faa52083e19abfe305a8cae6472cd17d168f14ae"
     },
     {
       "path": ".claude/agents/ac-test-writer.md",
       "kind": "agent",
-      "sha256": "6c6a085cf7128eed4496aff014472adb111a2c262b79b238f36e9c6ab25ec810"
+      "sha256": "e653ba1e56f6b7340b0e8d68754b74686ce2c7bba9b20f0ba24ce711cffdfabe"
     },
     {
       "path": ".claude/skills/speckit-ac-critic/SKILL.md",
       "kind": "skill",
-      "sha256": "cebb89ca8514952af190f82614620d7a4bcefe5788fcee7c9e2d720153098c44"
+      "sha256": "d9ad527d02c89b1980233b119cf7ddd21be84b2374503e71b879cee2d9f11b8f"
     },
     {
       "path": ".claude/skills/speckit-ac-init/SKILL.md",
       "kind": "skill",
-      "sha256": "6653e012ec7409f4aa718df8a048c2006e290dd2fbb84037fbd37baa6a0531f9"
+      "sha256": "0294fb82a3fb51d70b6d247f073a470ff2d7b8ea906a427a25fba8f805dd68a5"
     },
     {
       "path": ".claude/skills/speckit-ac-tests-analyze/SKILL.md",
       "kind": "skill",
-      "sha256": "87b9a20776eb600414aadf9ab932a4cc46c52714347519ea2b910366af30a11d"
+      "sha256": "f48aa3308abcbd7f8256bce1fdb2886d2a3c6a33ed60a945830e976253673a79"
     },
     {
       "path": ".claude/skills/speckit-ac-tests-write/SKILL.md",
@@ -61,17 +61,17 @@
     {
       "path": ".specify/extensions/ac/.specify-dev/agent-commands/claude/speckit-ac-critic/SKILL.md",
       "kind": "extension",
-      "sha256": "b855d0db14e0d9750a07a410de9e91bc40698186c65530c8260668a83468ecdf"
+      "sha256": "dfa467f298bba65d98f555ecf573ed7f35ed629c3a9262bb773863d0c057f909"
     },
     {
       "path": ".specify/extensions/ac/.specify-dev/agent-commands/claude/speckit-ac-init/SKILL.md",
       "kind": "extension",
-      "sha256": "8f2179f449de9b53bbd1d1c5093a83d2b873e2b7544256eec5eb795d865e34b6"
+      "sha256": "260b026e4496db2f6f9a3ee5ebb5a061ce68cbff900e604627c19b126c0ad93b"
     },
     {
       "path": ".specify/extensions/ac/.specify-dev/agent-commands/claude/speckit-ac-tests-analyze/SKILL.md",
       "kind": "extension",
-      "sha256": "bd53a7dcdab432d271a3e7c1f5324a3431ceb4b5a627668c39c5ce5b3b9ad642"
+      "sha256": "423681ad6b47c332e1f92ac03dfd516247d2dbf48385dca6672342447c7b3117"
     },
     {
       "path": ".specify/extensions/ac/.specify-dev/agent-commands/claude/speckit-ac-tests-write/SKILL.md",
@@ -86,7 +86,7 @@
     {
       "path": ".specify/extensions/ac/README.md",
       "kind": "extension",
-      "sha256": "83d32a9f35aa5278c589c340a033f3cd67302fa91e7125e9993f96e4a1e373d8"
+      "sha256": "e98ff3c781decd189352e2924ea285940a4bad8b084883c852ebe9923e3dc341"
     },
     {
       "path": ".specify/extensions/ac/agents/ac-feature-translator.md",
@@ -96,27 +96,27 @@
     {
       "path": ".specify/extensions/ac/agents/ac-test-fail-judge.md",
       "kind": "extension",
-      "sha256": "0955d994d56df52e8deb1de4a1b6067ac740e2a356122e082fdaf9311f7ed11f"
+      "sha256": "05012136ed128f33af92d5e6faa52083e19abfe305a8cae6472cd17d168f14ae"
     },
     {
       "path": ".specify/extensions/ac/agents/ac-test-writer.md",
       "kind": "extension",
-      "sha256": "6c6a085cf7128eed4496aff014472adb111a2c262b79b238f36e9c6ab25ec810"
+      "sha256": "e653ba1e56f6b7340b0e8d68754b74686ce2c7bba9b20f0ba24ce711cffdfabe"
     },
     {
       "path": ".specify/extensions/ac/commands/speckit.ac.critic.md",
       "kind": "extension",
-      "sha256": "3e7e5fe37ce5cc75e0e110a5236aa009d786f5c0fcf1a187157f79a2176d85c7"
+      "sha256": "c7c01961a7ade8ab451d7ab7223cb05c7d3271b686ed1730dc9f6512ba1ab3e1"
     },
     {
       "path": ".specify/extensions/ac/commands/speckit.ac.init.md",
       "kind": "extension",
-      "sha256": "69e815060298ff0b9bdc675cab0c68c0a4daeb6d09848ef5b44601aa05ec2271"
+      "sha256": "dfba3eaf5dbc4e58af1a275add030e7414d541ac594792a5629ad9b47869c953"
     },
     {
       "path": ".specify/extensions/ac/commands/speckit.ac.tests-analyze.md",
       "kind": "extension",
-      "sha256": "98e15b92dbb23b83c80faf76784fef7cd26a80cb506ef8419b7fe760250e822a"
+      "sha256": "58cc59fe8ca2c3bcd3a203c83688bc06543927fd7fc405b4ed66498a781bcda4"
     },
     {
       "path": ".specify/extensions/ac/commands/speckit.ac.tests-write.md",
@@ -131,12 +131,12 @@
     {
       "path": ".specify/extensions/ac/extension.yml",
       "kind": "extension",
-      "sha256": "d5e5ddd20be1f2477e74aefbaddb892279687fdbeda6230e48b8f6fcb1fe2669"
+      "sha256": "282c8102bb742f0ff8d2ce2bd84bd88b473fda3d6176ade8dc4a2ba16ec8e3f9"
     },
     {
       "path": ".specify/extensions/ac/hooks/guard.py",
       "kind": "extension",
-      "sha256": "885bee2a64cff374addb19a358028bad51984f4a9e646ce35ed60b439cd93124"
+      "sha256": "176690c3b2af795f3711e763d6b46ef32b9bd49e06a45fdb9c543f2999268883"
     },
     {
       "path": ".specify/extensions/ac/scripts/ac_feature.py",
@@ -149,9 +149,14 @@
       "sha256": "6b31a0fbd8e601680f4e6f4be4af4594ecffcde2e067ea7273f0ab29c1c7f0aa"
     },
     {
+      "path": ".specify/extensions/ac/scripts/ac_scope.py",
+      "kind": "extension",
+      "sha256": "03381ff29db372c2604e7172c4030d09812b84a54e6eba67532300cc0ddad3dd"
+    },
+    {
       "path": ".specify/extensions/ac/scripts/aclib.py",
       "kind": "extension",
-      "sha256": "cfe9a7ba879942a99902722ce90a9fb8130ee790a26dec703ed2b4f7f29e5852"
+      "sha256": "833501d0f2a864d22811d65a01a9432cbdb21da1e64b9a11aa4620da3a0860f0"
     },
     {
       "path": ".specify/extensions/ac/scripts/changed_files.py",
@@ -176,7 +181,7 @@
     {
       "path": ".specify/extensions/ac/scripts/export_refs.py",
       "kind": "extension",
-      "sha256": "a9e7a1abf039c0af314e46daf9102d3661e88e46f9c31806c598c813af5650ab"
+      "sha256": "7f24733beb29e0dd97ac759862aeb0bc0ed02137dca966ee3d86d3d3156d3cd1"
     },
     {
       "path": ".specify/extensions/ac/scripts/extract_feedback.py",
@@ -186,22 +191,22 @@
     {
       "path": ".specify/extensions/ac/scripts/init_config.py",
       "kind": "extension",
-      "sha256": "c1518118a431b518c1a96be6e71e7d1953b86d751403642c2e883a2958dc9f51"
+      "sha256": "ec47803f753e56990ecbffe7c7aa068a828511c328ef426109aa9e1c0de6501f"
     },
     {
       "path": ".specify/extensions/ac/scripts/init_detect.py",
       "kind": "extension",
-      "sha256": "7730c805e6abb1dff2df426c2b4a710ac595ebe58ed100ebec8cdcf3794a8d2b"
+      "sha256": "f915abfd57d34ab40898039045749aedb5c91d28d9636ab4b5547d3decac0859"
     },
     {
       "path": ".specify/extensions/ac/scripts/init_scaffold.py",
       "kind": "extension",
-      "sha256": "5280444aefc3525dc5974ed9a1b22d7b0608cdfe408b2d3137c4a6e70cd4d261"
+      "sha256": "db8bda7d3d05e71700fdebbc0992359beb89fdf6fe646206db3107b329615a71"
     },
     {
       "path": ".specify/extensions/ac/scripts/init_verify.py",
       "kind": "extension",
-      "sha256": "8ea7eb96e14db6f3b647ad832355e6ca3378ab180b695ad849d046df01df7a57"
+      "sha256": "1651649a0f5b6ff551574827923eba0ab05d00989aa0c0324bec96e725d7d1d2"
     },
     {
       "path": ".specify/extensions/ac/scripts/new_analyze.py",
@@ -226,7 +231,7 @@
     {
       "path": ".specify/extensions/ac/scripts/summarize_trx.py",
       "kind": "extension",
-      "sha256": "db3375242bb77853993420505c633562bf6acd44e8847806110eff90302f6bd2"
+      "sha256": "d402abbcb99e2752b778a6f20b4ebcbc84d1b819ecfa5c52d9ec618513045761"
     },
     {
       "path": ".specify/extensions/ac/scripts/task_message.py",
