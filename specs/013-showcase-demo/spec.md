@@ -40,8 +40,8 @@ The owner answered these in conversation before the spec was written, so `/speck
   Accepted consequences: "Yoga"'s catalog habit performance gets 6 contributors instead of 5; John's other four
   habits show "Insufficient community data" (1 contributor, fewer than 5), which the owner presents as the privacy
   threshold at work. "John Doe" is an **owner exception** to slice 9 FR-031's rule that demo public display names
-  start with "Demo": it is the conventional placeholder for an anonymous person, not a real person's name, and the
-  account stays visibly synthetic through its `example.com` email.
+  start with "Demo": it is the conventional placeholder for an anonymous person, not a real person's name; it is a
+  justified exception to constitution VI ([ADR 0036](../../docs/adr/0036-demo-showcase-loading.md)).
 - Q: What are "planned gaps"? → A: The **excused Yoga days** with their reasons (FR-006): absences known in advance,
   as opposed to the unrecorded days that become Missed.
 

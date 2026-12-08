@@ -206,12 +206,12 @@ public sealed class DemoShowcaseLoadingTests(SeedDatabaseFixture database)
 
         var performance = community.Community.Performance.ToDictionary(p => p.HabitName, StringComparer.Ordinal);
         Assert.Equal(
-            (true, (ConsistencyBand?)ConsistencyBand.NinetyPlus, (int?)6, "90%+", "6 contributors"),
+            (true, ConsistencyBand.NinetyPlus, 6, "90%+", "6 contributors"),
             Row(performance["Yoga"]));
-        Assert.Equal((true, (ConsistencyBand?)ConsistencyBand.FiftyPlus, (int?)6, "50%+", "6 contributors"), Row(performance["Reading"]));
+        Assert.Equal((true, ConsistencyBand.FiftyPlus, 6, "50%+", "6 contributors"), Row(performance["Reading"]));
         foreach (var habit in new[] { "Walking", "Language practice", "Saving money", "Alcohol", "Watching TV" })
         {
-            Assert.Equal((false, (ConsistencyBand?)null, (int?)null, "Insufficient community data", "fewer than 5"), Row(performance[habit]));
+            Assert.Equal((false, null, null, "Insufficient community data", "fewer than 5"), Row(performance[habit]));
         }
 
         Assert.All(DemoCommunityExpectations.WholeDemoDataPerformance, expected =>

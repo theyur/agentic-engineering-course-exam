@@ -190,6 +190,8 @@ id, as theirs do.
   decision itself (the name) stands, but that reason does not hold. Constitution VI is recorded as a justified
   exception (Constitution Check, Complexity Tracking, ADR 0036). spec.md is not edited in a plan review. The sentence
   is to be corrected the next time the spec is revised, and the owner can confirm the exception then.
+  **Resolved 2026-12-08 (T026)**: the owner confirmed the exception and had the sentence reworded; spec.md now gives
+  the placeholder reason and names the constitution VI exception (ADR 0036).
 
 ## Complexity Tracking
 

@@ -217,7 +217,7 @@ public static class DemoShowcase
         var backPain = FirstYogaDayOnOrAfter(dates.Before(35));
         DateOnly[] missed = [dentist, workTrip, FirstYogaDayOnOrAfter(dates.Before(75)), FirstYogaDayOnOrAfter(dates.Before(12))];
 
-        var records = dates.EveryDay()
+        var records = dates.EveryDate()
             .Where(date => IsYogaDay(date) && !dates.IsVacation(date) && !missed.Contains(date))
             .Select(date => new DemoRecord(date, date == backPain ? No : Yes))
             .ToList();
@@ -237,7 +237,7 @@ public static class DemoShowcase
         var forgot = dates.Before(15);
         DateOnly[] missed = [dates.Before(70), dates.Before(69), forgot];
 
-        var records = dates.EveryDay()
+        var records = dates.EveryDate()
             .Where(date => !dates.IsVacation(date) && !missed.Contains(date))
             .Select(date => Amount(Measurement.Duration, date, LanguageMinutesOn(dates, date)))
             .ToList();
@@ -344,7 +344,7 @@ public static class DemoShowcase
         var movieMarathon = dates.Before(18);
         DateOnly[] missed = [dates.Before(45), dates.Before(44), dates.Before(6)];
 
-        var records = dates.EveryDay()
+        var records = dates.EveryDate()
             .Where(date => !missed.Contains(date))
             .Select(date => Amount(Measurement.Duration, date, TvMinutesOn(dates, date)))
             .ToList();
@@ -470,7 +470,7 @@ public static class DemoShowcase
         public bool IsVacation(DateOnly date) => date >= Vacation && date <= Vacation.AddDays(DaysPerWeek - 1);
 
         /// <summary>Every date from the start to R − 2, in date order.</summary>
-        public IEnumerable<DateOnly> EveryDay()
+        public IEnumerable<DateOnly> EveryDate()
         {
             for (var date = Start; date <= Last; date = date.AddDays(1))
             {
