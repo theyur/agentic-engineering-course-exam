@@ -109,6 +109,18 @@ public sealed class ApplicationDependencyTests
     }
 
     [Fact]
+    public void OnlyTheDemoShowcaseServiceMayDependOnTheDemoShowcaseStorePort()
+    {
+        // Nested types (async state machines, closures) belong to their service, so the name allows a nested suffix.
+        Types().That().ResideInAssembly(ArchitectureModel.Application)
+            .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Operator\.DemoShowcaseService([+/].*)?$")
+            .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Operator\.IDemoShowcaseStore$")
+            .Should().NotDependOnAny(Types(true).That().Are(typeof(IDemoShowcaseStore)))
+            .Because("the demo showcase port writes private records, notes, excusals, pauses and participation without an acting user; only demo showcase loading may use it (ADR 0013, ADR 0036, specs/013 research R-07)")
+            .Check(ArchitectureModel.Architecture);
+    }
+
+    [Fact]
     public void OnlyTheDemoSuggestionServiceMayDependOnTheDemoSuggestionStorePort()
     {
         // Nested types (async state machines, closures) belong to their service, so the name allows a nested suffix.

@@ -141,6 +141,15 @@ public sealed class UiDependencyTests
     }
 
     [Fact]
+    public void NoUiTypeMayDependOnTheDemoShowcaseStorePort()
+    {
+        Types().That().ResideInAssembly(ArchitectureModel.Ui)
+            .Should().NotDependOnAny(Types(true).That().Are(typeof(IDemoShowcaseStore)))
+            .Because("the port writes private demo records, notes, excusals, pauses and participation without an acting user; the host reaches it only through the demo showcase service (ADR 0010, ADR 0013, ADR 0036, specs/013 research R-07)")
+            .Check(ArchitectureModel.Architecture);
+    }
+
+    [Fact]
     public void NoUiTypeMayDependOnTheDemoSuggestionStorePort()
     {
         Types().That().ResideInAssembly(ArchitectureModel.Ui)
