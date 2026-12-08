@@ -66,9 +66,10 @@ with its own cookies on every call.
 | 7 | `demo report demo5@example.com` (slice 6) | `DemoReportService.DemoEmail` signs in with the demo password, `GET /goals` shows the 3 names of `DemoReport.GoalNames`, the page of "Strength training, 2 times a week" has the stat label "Streak, weeks", and `GET /` has "Missed this week" among its tile labels and "Missed" among its status chips: 6 expected texts |
 | 8 | `demo pause demo6@example.com` (slice 7) | `DemoPauseService.DemoEmail` signs in with the demo password, the page of "Meditation, 10 min daily", reached through its link on `GET /goals`, has "Excused" among its status chips, and `GET /goals?tab=paused` shows the goal "Drinking water, 8 glasses a day" with a meta text that starts "Paused until" in the same goal item: 3 expected texts |
 | 9 | `demo goal changes demo7@example.com` (slice 8) | `DemoGoalChangeService.DemoEmail` signs in with the demo password, `GET /goals?tab=ended` shows the goal "Sugar, at most 1 sweet a day", the page of "Meditation, 5 min daily", reached through its link on `GET /goals`, has an attempt line that starts "Attempt 2 · started", the page of "Reading, 20 min daily" has in its Settings card the row "From …" with "25 min daily", and `GET /profile?tab=history` has the table "Goal history" with "Abandoned" in it: 4 expected texts |
-| 10 | `demo community demo8@example.com` (slice 9) | As an anonymous visitor, `GET /community` shows "Demo Ada" in "90%+", "Demo Cleo" in "70%+", "Demo Eva" in "50%+" and "Demo Finn" in "Below 50%" among the Consistency Bands, and in the table "Catalog habit performance" "Yoga" with "90%+" and "5 contributors", "Reading" with "50%+" and "6 contributors", and "Walking" with "Insufficient community data"; then `DemoCommunity.FirstEmail` signs in with the demo password and `GET /profile?tab=community` shows "90%+" after "Your band now": 8 expected texts |
+| 10 | `demo community demo8@example.com` (slice 9) | As an anonymous visitor, `GET /community` shows "Demo Ada" in "90%+", "Demo Cleo" in "70%+", "Demo Eva" in "50%+" and "Demo Finn" in "Below 50%" among the Consistency Bands, and in the table "Catalog habit performance" "Yoga" with "90%+" and "6 contributors" (slice 12: the whole demo data's figure on a host where every startup task ran, `demo23` included; "5 contributors" before slice 12), "Reading" with "50%+" and "6 contributors", and "Walking" with "Insufficient community data"; then `DemoCommunity.FirstEmail` signs in with the demo password and `GET /profile?tab=community` shows "90%+" after "Your band now": 8 expected texts |
 | 11 | `demo suggestions demo16@example.com` (slice 10) | As an anonymous visitor, `GET /catalog` lists "Stretch breaks" and neither "Plant care" nor "Night jogging"; `demo16` to `demo18` sign in with the demo password and `GET /custom-habits` shows each custom habit with its suggestion Tag ("Suggested", "Published in catalog", "Accepted", "Not accepted") and "Too close to Walking." under "Night jogging"'s "Not accepted"; the configured administrator signs in and `GET /admin/suggestions` lists "No phone in bed", "Gratitude notes" and "Cold shower" in that order, one day apart, the review of "Cold shower", through its link, says "from Demo Hana" and quotes its message, and the Decided table lists "Night jogging" (Not accepted, "Too close to Walking."), "Plant care" (Accepted) and "Stretch breaks" (Published in catalog) in that order, each decided one day after it was sent and the rows two days apart: 3 parts |
 | 12 | `demo administration demo19@example.com` (slice 11) | A sign-in post as `demo19@example.com` with the demo password answers 200 with the Notice "This account is deactivated. Contact the administrators." and sets no session cookie; the configured administrator signs in, `GET /admin/feedback?filter=all` holds the four demo items with their topics, senders and states (three "Open", one "Resolved"), the Open ones newest first (`demo20`, `demo21`, `demo22`) one day apart, and the Resolved item's detail card, through its row anchor, holds the note "No action needed."; `GET /admin/accounts` shows `demo19@example.com` "Deactivated" with "Demo: misuse of the community display name." under its Tag and `demo20` to `demo22` "Active" and "Not taking part", all four with the same Joined month: 3 parts |
+| 13 | `demo showcase demo23@example.com` (slice 12) | `DemoShowcaseService.DemoEmail` signs in with the demo password, `GET /goals` shows the 5 names of `DemoShowcase.GoalNames`, and `GET /community` shows `DemoShowcase.PublicName` ("John Doe") in the band row of `DemoShowcase.SignInBand` ("90%+"): 6 expected texts |
 
 - Sign-in: `GET /sign-in`, read the antiforgery token and the `sign-in` handler, `POST /sign-in` with
   `Input.Email` and `Input.Password`, and expect a redirect that is not back to `/sign-in`.
@@ -141,7 +142,9 @@ with its own cookies on every call.
     of "Meditation"'s ended attempt 1. Another table's words or a chip outside the table do not count.
 - Check 10 (slice 9 HP-012):
   - The names and their bands come from `DemoCommunity.ExpectedBands`, the habits and their figures from
-    `DemoCommunity.ExpectedPerformance`, demo8's band from `DemoCommunity.SignInBand`, and every text from
+    `DemoCommunityExpectations.WholeDemoDataPerformance` (slice 12 HP-004: `DemoCommunity.ExpectedPerformance` with
+    `DemoShowcase.CommunityContributions` merged in, so "Yoga" has one contributor more; valid on a host where every
+    startup task ran), demo8's band from `DemoCommunity.SignInBand`, and every text from
     `CommunityTexts` (`BandLabel`, `Contributors`, `InsufficientCommunityData`, `YourBandNow`, and the titles
     `CatalogHabitPerformanceTitle` and `WhatOthersCanSeeTitle`), so no text is typed in the tool. Every expected text is
     matched whole and ordinally.
@@ -210,6 +213,15 @@ with its own cookies on every call.
     items", "feedback dates do not match the demo items", "resolved demo item has no note", "accounts do not show the
     demo states"; besides them "the sign-in was refused" (the administrator) and "GET <path> gave status <n>". None names a
     message, note, reason or account name (slice 11 HP-010).
+- Check 13 (slice 12 HP-004, ADR 0036; slice 12 contracts/host.md "Smoke check", research R-06):
+  - The goal names come from `DemoShowcase.GoalNames`, the public display name and its band from `DemoShowcase.PublicName`
+    and `DemoShowcase.SignInBand`, and the band label from `CommunityTexts.BandLabel`, so no text is typed in the tool.
+    Every expected text is matched whole and ordinally.
+  - `DemoShowcaseService.DemoEmail` signs in with the demo password on a new client, as check 8 does.
+  - Part 1, 5 expected texts: on `GET /goals`, the goal names (`PageReader.ReadGoalNames`) must hold each of the five
+    names, as check 6 counts its goal names.
+  - Part 2, 1 expected text: on `GET /community`, with the same client, the band row of "90%+" (`PageReader.ReadBands`, as
+    for check 10's parts 1 to 4) must hold "John Doe"; a name in another band does not count.
 - Timings, reported for SC-001 and never failing a check (one sample is not SC-001's 9 of 10):
   - `first`: the duration of the first request of check 1, from sending to the full response, whether it
     succeeded or not; when it did not succeed and a retry was needed, the line says `first <ms> ms (retried)`
@@ -219,12 +231,12 @@ with its own cookies on every call.
     every stylesheet and script the page links (`<link rel="stylesheet" href>`, `<script src>`), fetched one
     after another with that account's cookie, as a signed-in browser without a cache does (slice 1 research
     R-09: no-store, one security-stamp lookup per request). It does not include opening the interactive
-    circuit. Checks 6 to 12 do not measure it.
+    circuit. Checks 6 to 13 do not measure it.
 
 ## Coverage rule
 
 All demo data is written through the demo data ports `IDemoDataStore` (ADR 0013, slice 2 research R-09),
-`IDemoHistoryStore` (slice 5, ADR 0018), `IDemoReportStore` (slice 6, ADR 0021), `IDemoPauseStore` (slice 7, ADR 0023), `IDemoGoalChangeStore` (slice 8, ADR 0026), `IDemoCommunityStore` (slice 9, ADR 0029), `IDemoSuggestionStore` (slice 10, ADR 0032) and `IDemoAdministrationStore` (slice 11, ADR 0035). Every data parameter of every method of each port (all parameters but
+`IDemoHistoryStore` (slice 5, ADR 0018), `IDemoReportStore` (slice 6, ADR 0021), `IDemoPauseStore` (slice 7, ADR 0023), `IDemoGoalChangeStore` (slice 8, ADR 0026), `IDemoCommunityStore` (slice 9, ADR 0029), `IDemoSuggestionStore` (slice 10, ADR 0032), `IDemoAdministrationStore` (slice 11, ADR 0035) and `IDemoShowcaseStore` (slice 12, ADR 0036). Every data parameter of every method of each port (all parameters but
 the `CancellationToken`) has an entry in the smoke check's public coverage map `SmokeCheckCoverage`, keyed by
 port, method name, parameter name and parameter type, with the check that verifies it:
 
@@ -266,8 +278,13 @@ port, method name, parameter name and parameter type, with the check that verifi
 | `IDemoAdministrationStore` | `CreateDemoAdministrationAccountAsync` | `profile` | `DemoAccountProfile` | 12 demo administration: part 3, listed as registered users, Not taking part, with one Joined month |
 | `IDemoAdministrationStore` | `CreateDemoAdministrationAccountAsync` | `deactivation` | `DemoDeactivation` | 12 demo administration: part 1, the deactivated Notice at sign-in, and part 3, Deactivated with its reason |
 | `IDemoAdministrationStore` | `CreateDemoAdministrationAccountAsync` | `feedback` | `IReadOnlyList<DemoFeedback>` | 12 demo administration: part 2, the four items with their topics, senders, states and dates, and the Resolved item's note |
+| `IDemoShowcaseStore` | `CreateDemoShowcaseAccountAsync` | `email` | `Email` | 13 demo showcase: the sign-in |
+| `IDemoShowcaseStore` | `CreateDemoShowcaseAccountAsync` | `password` | `string` | 13 demo showcase: the sign-in |
+| `IDemoShowcaseStore` | `CreateDemoShowcaseAccountAsync` | `profile` | `DemoAccountProfile` | 13 demo showcase: the sign-in |
+| `IDemoShowcaseStore` | `CreateDemoShowcaseAccountAsync` | `publicDisplayName` | `PublicDisplayName` | 13 demo showcase: the name in its band on the Community page |
+| `IDemoShowcaseStore` | `CreateDemoShowcaseAccountAsync` | `goals` | `IReadOnlyList<DemoPauseGoal>` | 13 demo showcase: the goal names on Goals, and the name's band on the Community page; 10 demo community: the contributors of Yoga in the catalog habit performance |
 
-That is 36 entries (10 until slice 5, 14 until slice 6, 18 until slice 7, 22 until slice 8, 27 until slice 9, 31 until slice 10). A test (research R-11) reflects over every port and fails when a method or a data parameter has no entry, or an
+That is 41 entries (10 until slice 5, 14 until slice 6, 18 until slice 7, 22 until slice 8, 27 until slice 9, 31 until slice 10, 36 until slice 11). A test (research R-11) reflects over every port and fails when a method or a data parameter has no entry, or an
 entry no longer matches a parameter of its port. A slice that adds demo data adds a method or a parameter to a
 port, adds a port, or changes a parameter's type, so its build of this test fails until it extends the check (a
 new port is also added to the test's list of ports). A slice that ships before this slice is implemented is
@@ -276,7 +293,7 @@ covered by the tasks gate instead (plan, Gates): the test does not exist yet the
 ## Output
 
 One line per check, in order. Every check runs, also after an earlier one failed (a failed `home` does not stop
-checks 2–11):
+checks 2–13):
 
 - a check with a list of expected names (`catalog`, `demo <email>`): `PASS <name> (<found> of <expected>)` or
   `FAIL <name>: <reason>`, where `<found>` counts the expected names present on the page, not the cards shown;
@@ -358,6 +375,14 @@ checks 2–11):
 
   No habit name, message, reason, account name, email other than the check's own, state word, date, link or other page
   content is printed;
+- `demo showcase demo23@example.com` (slice 12), in check 8's form: `PASS demo showcase demo23@example.com (6 of 6)` when
+  every expected text is found, otherwise `FAIL demo showcase demo23@example.com: <reason>`. Every page that can be
+  reached is still read; the reason is the first failing part's, in this order:
+  - `the sign-in was refused` (then no page is read);
+  - `GET /goals gave status <code>`, or `<found> of 5 goal names shown`;
+  - `GET /community gave status <code>`, or `0 of 1 band names on the Community page shown`.
+
+  No goal name, habit name, note, reason, amount, band, public display name, figure or other page content is printed;
 - a check without a list (`home`, `https-redirect`, `administrator`): `PASS <name>` or `FAIL <name>: <reason>`;
 - check 2 with `--skip-http-redirect`: `SKIP https-redirect`;
 - a check that signs in and gets no response fails with `no response (<error>)` or `no response in time`.

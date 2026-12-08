@@ -141,6 +141,15 @@ public sealed class UiDependencyTests
     }
 
     [Fact]
+    public void NoUiTypeMayDependOnTheDemoShowcaseStorePort()
+    {
+        Types().That().ResideInAssembly(ArchitectureModel.Ui)
+            .Should().NotDependOnAny(Types(true).That().Are(typeof(IDemoShowcaseStore)))
+            .Because("the port writes private demo records, notes, excusals, pauses and participation without an acting user; the host reaches it only through the demo showcase service (ADR 0010, ADR 0013, ADR 0036, specs/013 research R-07)")
+            .Check(ArchitectureModel.Architecture);
+    }
+
+    [Fact]
     public void NoUiTypeMayDependOnTheDemoSuggestionStorePort()
     {
         Types().That().ResideInAssembly(ArchitectureModel.Ui)
@@ -199,8 +208,8 @@ public sealed class UiDependencyTests
     {
         Types().That().ResideInAssembly(ArchitectureModel.Ui)
             .And().DoNotResideInNamespaceMatching(@"^HT\.Ui\.Operator(\..*)?$")
-            .Should().NotDependOnAny(Types(true).That().Are(typeof(OperatorService), typeof(DemoDataService), typeof(DemoHistoryService), typeof(DemoReportService), typeof(DemoPauseService), typeof(DemoGoalChangeService), typeof(DemoCommunityService), typeof(DemoSuggestionService), typeof(DemoAdministrationService)))
-            .Because("no page offers administrator creation, demo loading, demo history loading, demo report loading, demo pause loading, demo goal-change loading, demo community loading, demo suggestion loading or demo administration loading; only the startup tasks run them (FR-014, FR-016, research R-13, slice 5 research R-13, slice 6 research R-14, slice 7 research R-08, slice 8 research R-09, slice 9 research R-07, slice 10 research R-09, slice 11 research R-12)")
+            .Should().NotDependOnAny(Types(true).That().Are(typeof(OperatorService), typeof(DemoDataService), typeof(DemoHistoryService), typeof(DemoReportService), typeof(DemoPauseService), typeof(DemoGoalChangeService), typeof(DemoCommunityService), typeof(DemoSuggestionService), typeof(DemoAdministrationService), typeof(DemoShowcaseService)))
+            .Because("no page offers administrator creation, demo loading, demo history loading, demo report loading, demo pause loading, demo goal-change loading, demo community loading, demo suggestion loading, demo administration loading or demo showcase loading; only the startup tasks run them (FR-014, FR-016, research R-13, slice 5 research R-13, slice 6 research R-14, slice 7 research R-08, slice 8 research R-09, slice 9 research R-07, slice 10 research R-09, slice 11 research R-12, slice 12 research R-07)")
             .Check(ArchitectureModel.Architecture);
     }
 

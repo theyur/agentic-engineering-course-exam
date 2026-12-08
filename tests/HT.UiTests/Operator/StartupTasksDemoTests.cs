@@ -32,7 +32,10 @@ namespace HT.UiTests.Operator;
 /// none holds a habit, message, reason or account name (HP-013). Slice 11 HP-008: demo administration loading runs right
 /// after demo suggestion loading, whose lines stay exactly as they are; its account lines for <c>demo19@example.com</c> to
 /// <c>demo22@example.com</c> follow them, in order, also after a fault in demo suggestion loading, and none holds a
-/// feedback message, internal note or deactivation reason (HP-010).
+/// feedback message, internal note or deactivation reason (HP-010). Slice 12 HP-001: demo showcase loading runs right
+/// after demo administration loading, whose lines stay exactly as they are; its lines for <c>demo23@example.com</c> follow
+/// them, also after a fault in demo administration loading, and none holds a goal, habit, note, reason or public display
+/// name (HP-005).
 /// </summary>
 [Collection(StartupTasksCollection.Name)]
 public sealed class StartupTasksDemoTests
@@ -43,6 +46,7 @@ public sealed class StartupTasksDemoTests
     private const string Demo5 = "demo5@example.com";
     private const string Demo6 = "demo6@example.com";
     private const string Demo7 = "demo7@example.com";
+    private const string Demo23 = DemoShowcaseService.DemoEmail;
 
     /// <summary>Demo report loading's lines for a created <c>demo5@example.com</c>.</summary>
     private static readonly string[] Demo5CreatedLines =
@@ -98,6 +102,14 @@ public sealed class StartupTasksDemoTests
     private static readonly string[] AdministrationCreatedLines =
         [.. AdministrationEmails.Select(email => $"Demo account {email}: created")];
 
+    /// <summary>Demo showcase loading's lines for a created <c>demo23@example.com</c> (slice 12 HP-001).</summary>
+    private static readonly string[] ShowcaseCreatedLines =
+    [
+        $"Demo account {Demo23}: created",
+        $"Demo goals {Demo23}: demo goals added",
+        $"Demo records {Demo23}: demo records added",
+    ];
+
     private static readonly string[] Emails =["demo1@example.com", "demo2@example.com", "demo3@example.com"];
 
     /// <summary>Demo loading's lines of a first start, exactly as slice 4 logs them.</summary>
@@ -134,6 +146,7 @@ public sealed class StartupTasksDemoTests
                 .. CommunityCreatedLines,
                 .. SuggestionCreatedLines,
                 .. AdministrationCreatedLines,
+                .. ShowcaseCreatedLines,
             ]);
     }
 
@@ -159,6 +172,7 @@ public sealed class StartupTasksDemoTests
                 .. DemoCommunity.Emails.Select(email => $"Demo account {email}: already exists"),
                 .. DemoSuggestions.Emails.Select(email => $"Demo account {email}: already exists"),
                 .. AdministrationEmails.Select(email => $"Demo account {email}: already exists"),
+                $"Demo account {Demo23}: already exists",
             ]);
     }
 
@@ -175,6 +189,7 @@ public sealed class StartupTasksDemoTests
                 $"Demo records {Demo6}: {OperatorTexts.DemoRecordsAdded}",
                 $"Demo records {Demo7}: {OperatorTexts.DemoRecordsAdded}",
                 .. DemoCommunity.Emails.Select(email => $"Demo records {email}: {OperatorTexts.DemoRecordsAdded}"),
+                $"Demo records {Demo23}: {OperatorTexts.DemoRecordsAdded}",
             ],
             lines);
         Assert.DoesNotContain(log, e => e.Message.StartsWith($"Demo custom habits {Demo4}", StringComparison.Ordinal));
@@ -182,6 +197,7 @@ public sealed class StartupTasksDemoTests
         Assert.DoesNotContain(log, e => e.Message.StartsWith($"Demo custom habits {Demo6}", StringComparison.Ordinal));
         Assert.DoesNotContain(log, e => e.Message.StartsWith($"Demo custom habits {Demo7}", StringComparison.Ordinal));
         Assert.DoesNotContain(log, e => e.Message.StartsWith("Demo custom habits demo8", StringComparison.Ordinal));
+        Assert.DoesNotContain(log, e => e.Message.StartsWith($"Demo custom habits {Demo23}", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -217,6 +233,8 @@ public sealed class StartupTasksDemoTests
             .Concat(DemoSuggestedTexts())
             // Slice 11 (HP-010): demo administration loading's feedback messages, internal note and deactivation reason.
             .Concat(DemoAdministrationTexts())
+            // Slice 12 (HP-005): demo showcase loading's notes, reasons, goal names, habit names and public display name.
+            .Concat(DemoShowcaseTexts())
             .ToList();
 
         Assert.All(first.Concat(second), e => Assert.DoesNotContain(
@@ -230,7 +248,7 @@ public sealed class StartupTasksDemoTests
 
         var lines = log.Where(e => e.Message.StartsWith("Demo goals ", StringComparison.Ordinal)).Select(e => e.Message).ToList();
         Assert.Equal(
-            [.. Emails.Append(Demo4).Append(Demo5).Append(Demo6).Append(Demo7).Concat(DemoCommunity.Emails).Select(email => $"Demo goals {email}: {OperatorTexts.DemoGoalsAdded}")],
+            [.. Emails.Append(Demo4).Append(Demo5).Append(Demo6).Append(Demo7).Concat(DemoCommunity.Emails).Append(Demo23).Select(email => $"Demo goals {email}: {OperatorTexts.DemoGoalsAdded}")],
             lines);
     }
 
@@ -252,6 +270,7 @@ public sealed class StartupTasksDemoTests
                 "Demo community loading: no demo password configured",
                 "Demo suggestion loading: no demo password configured",
                 "Demo administration loading: no demo password configured",
+                "Demo showcase loading: no demo password configured",
             ],
             lines.Select(e => e.Message));
         Assert.All(lines, line => Assert.Equal(LogLevel.Information, line.Level));
@@ -277,6 +296,8 @@ public sealed class StartupTasksDemoTests
         Assert.Contains(log, e => e.Message == "Demo suggestion loading: demo password does not meet the password rule");
         Assert.Single(log, e => e.Message.StartsWith("Demo administration loading", StringComparison.Ordinal));
         Assert.Contains(log, e => e.Message == "Demo administration loading: demo password does not meet the password rule");
+        Assert.Single(log, e => e.Message.StartsWith("Demo showcase loading", StringComparison.Ordinal));
+        Assert.Contains(log, e => e.Message == "Demo showcase loading: demo password does not meet the password rule");
         Assert.Equal(
             [
                 "Demo loading: demo password does not meet the password rule",
@@ -287,6 +308,7 @@ public sealed class StartupTasksDemoTests
                 "Demo community loading: demo password does not meet the password rule",
                 "Demo suggestion loading: demo password does not meet the password rule",
                 "Demo administration loading: demo password does not meet the password rule",
+                "Demo showcase loading: demo password does not meet the password rule",
             ],
             log.Where(e => e.Message.StartsWith("Demo ", StringComparison.Ordinal)).Select(e => e.Message));
         Assert.DoesNotContain(log, e => e.Message.StartsWith("Demo account ", StringComparison.Ordinal));
@@ -295,7 +317,7 @@ public sealed class StartupTasksDemoTests
         Assert.DoesNotContain(log, e => e.Message.StartsWith("Demo goals ", StringComparison.Ordinal));
         Assert.DoesNotContain(log, e => e.Message.StartsWith("Demo records ", StringComparison.Ordinal));
         Assert.DoesNotContain(log, e => e.Message.StartsWith("Demo catalog", StringComparison.Ordinal));
-        foreach (var email in Emails.Append(Demo4).Append(Demo5).Append(Demo6).Append(Demo7).Concat(DemoCommunity.Emails).Concat(DemoSuggestions.Emails).Concat(AdministrationEmails))
+        foreach (var email in Emails.Append(Demo4).Append(Demo5).Append(Demo6).Append(Demo7).Concat(DemoCommunity.Emails).Concat(DemoSuggestions.Emails).Concat(AdministrationEmails).Append(Demo23))
         {
             Assert.Equal(0, await Host.HostClient.CountUsersAsync(StartupTasksHarness.ConnectionString, email));
         }
@@ -366,6 +388,11 @@ public sealed class StartupTasksDemoTests
         var administrationError = Assert.Single(log, e => e.Message == "Demo administration loading failed; the app starts without it");
         Assert.Equal(LogLevel.Error, administrationError.Level);
         Assert.True(IndexOf(log, suggestionError) < IndexOf(log, administrationError));
+
+        // Slice 12 HP-001: demo showcase loading still runs, after all eight, and meets the same database.
+        var showcaseError = Assert.Single(log, e => e.Message == "Demo showcase loading failed; the app starts without it");
+        Assert.Equal(LogLevel.Error, showcaseError.Level);
+        Assert.True(IndexOf(log, administrationError) < IndexOf(log, showcaseError));
     }
 
     [Fact]
@@ -381,7 +408,7 @@ public sealed class StartupTasksDemoTests
         // slice 9 HP-009).
         AssertDemoLines(
             log,
-            [.. DemoLoadingCreatedLines, .. Demo5CreatedLines, .. Demo6CreatedLines, .. Demo7CreatedLines, .. CommunityCreatedLines, .. SuggestionCreatedLines, .. AdministrationCreatedLines],
+            [.. DemoLoadingCreatedLines, .. Demo5CreatedLines, .. Demo6CreatedLines, .. Demo7CreatedLines, .. CommunityCreatedLines, .. SuggestionCreatedLines, .. AdministrationCreatedLines, .. ShowcaseCreatedLines],
             allInformation: false);
         var error = Assert.Single(log, e => e.Message == "Demo history loading failed; the app starts without it");
         Assert.Equal(LogLevel.Error, error.Level);
@@ -420,6 +447,7 @@ public sealed class StartupTasksDemoTests
                 .. CommunityCreatedLines,
                 .. SuggestionCreatedLines,
                 .. AdministrationCreatedLines,
+                .. ShowcaseCreatedLines,
             ],
             allInformation: false);
         var error = Assert.Single(log, e => e.Message == "Demo report loading failed; the app starts without it");
@@ -456,6 +484,7 @@ public sealed class StartupTasksDemoTests
                 .. CommunityCreatedLines,
                 .. SuggestionCreatedLines,
                 .. AdministrationCreatedLines,
+                .. ShowcaseCreatedLines,
             ],
             allInformation: false);
         var error = Assert.Single(log, e => e.Message == "Demo pause loading failed; the app starts without it");
@@ -492,6 +521,7 @@ public sealed class StartupTasksDemoTests
                 .. CommunityCreatedLines,
                 .. SuggestionCreatedLines,
                 .. AdministrationCreatedLines,
+                .. ShowcaseCreatedLines,
             ],
             allInformation: false);
         var error = Assert.Single(log, e => e.Message == "Demo goal-change loading failed; the app starts without it");
@@ -528,6 +558,7 @@ public sealed class StartupTasksDemoTests
                 .. Demo7CreatedLines,
                 .. SuggestionCreatedLines,
                 .. AdministrationCreatedLines,
+                .. ShowcaseCreatedLines,
             ],
             allInformation: false);
         var error = Assert.Single(log, e => e.Message == "Demo community loading failed; the app starts without it");
@@ -568,6 +599,7 @@ public sealed class StartupTasksDemoTests
                 .. Demo7CreatedLines,
                 .. CommunityCreatedLines,
                 .. AdministrationCreatedLines,
+                .. ShowcaseCreatedLines,
             ],
             allInformation: false);
         var error = Assert.Single(log, e => e.Message == "Demo suggestion loading failed; the app starts without it");
@@ -595,8 +627,9 @@ public sealed class StartupTasksDemoTests
             Configured(DemoPassword),
             configure: services => services.Replace(ServiceDescriptor.Scoped<IDemoAdministrationStore, FaultingDemoAdministrationStore>()));
 
-        // The earlier tasks' lines are unchanged, and the fault's line, with no secret, message, note or reason, is the
-        // last demo line; RunAsync returns, so the start goes on (ADR 0007, slice 11 HP-008, HP-010).
+        // The earlier tasks' lines are unchanged; the fault's line, with no secret, message, note or reason, follows them,
+        // and demo23's lines follow the fault: the start went on past it (ADR 0007, slice 11 HP-008, HP-010, slice 12
+        // HP-001).
         AssertDemoLines(
             log,
             [
@@ -609,12 +642,14 @@ public sealed class StartupTasksDemoTests
                 .. Demo7CreatedLines,
                 .. CommunityCreatedLines,
                 .. SuggestionCreatedLines,
+                .. ShowcaseCreatedLines,
             ],
             allInformation: false);
         var error = Assert.Single(log, e => e.Message == "Demo administration loading failed; the app starts without it");
         Assert.Equal(LogLevel.Error, error.Level);
         Assert.IsType<InvalidOperationException>(error.Exception);
-        Assert.Equal(error, log.Last(e => e.Message.StartsWith("Demo ", StringComparison.Ordinal)));
+        Assert.True(IndexOf(log, log.Last(e => e.Message == SuggestionCreatedLines[^1])) < IndexOf(log, error));
+        Assert.True(IndexOf(log, error) < IndexOf(log, log.First(e => e.Message == ShowcaseCreatedLines[0])));
         Assert.DoesNotContain(log, e => e.Message.StartsWith($"Demo account {AdministrationEmails[0]}", StringComparison.Ordinal));
         Assert.All(log, e => Assert.DoesNotContain(DemoPassword, e.Message + e.Exception, StringComparison.Ordinal));
         Assert.All(log, e => Assert.DoesNotContain(DemoAdministrationTexts(), text => (e.Message + e.Exception).Contains(text, StringComparison.OrdinalIgnoreCase)));
@@ -623,7 +658,115 @@ public sealed class StartupTasksDemoTests
         {
             Assert.Equal(0, await Host.HostClient.CountUsersAsync(StartupTasksHarness.ConnectionString, email));
         }
+
+        Assert.Equal(1, await Host.HostClient.CountUsersAsync(StartupTasksHarness.ConnectionString, Demo23));
     }
+
+    [Fact]
+    public async Task A_fault_in_demo_showcase_loading_is_logged_as_an_error_after_demo_administration_loadings_lines_and_the_start_goes_on()
+    {
+        var log = await StartupTasksHarness.RunAsync(
+            "Development",
+            Configured(DemoPassword),
+            configure: services => services.Replace(ServiceDescriptor.Scoped<IDemoShowcaseStore, FaultingDemoShowcaseStore>()));
+
+        // The earlier tasks' lines are unchanged, and the fault's line, with no secret, goal, habit, note, reason or
+        // public display name, is the last demo line; RunAsync returns, so the start goes on (ADR 0007, slice 12 HP-001,
+        // HP-005).
+        AssertDemoLines(
+            log,
+            [
+                .. DemoLoadingCreatedLines,
+                $"Demo account {Demo4}: created",
+                $"Demo goals {Demo4}: demo goals added",
+                $"Demo records {Demo4}: demo records added",
+                .. Demo5CreatedLines,
+                .. Demo6CreatedLines,
+                .. Demo7CreatedLines,
+                .. CommunityCreatedLines,
+                .. SuggestionCreatedLines,
+                .. AdministrationCreatedLines,
+            ],
+            allInformation: false);
+        var error = Assert.Single(log, e => e.Message == "Demo showcase loading failed; the app starts without it");
+        Assert.Equal(LogLevel.Error, error.Level);
+        Assert.IsType<InvalidOperationException>(error.Exception);
+        Assert.True(IndexOf(log, log.Last(e => e.Message == AdministrationCreatedLines[^1])) < IndexOf(log, error));
+        Assert.Equal(error, log.Last(e => e.Message.StartsWith("Demo ", StringComparison.Ordinal)));
+        Assert.DoesNotContain(log, e => e.Message.StartsWith($"Demo account {Demo23}", StringComparison.Ordinal));
+        Assert.All(log, e => Assert.DoesNotContain(DemoPassword, e.Message + e.Exception, StringComparison.Ordinal));
+        Assert.All(log, e => Assert.DoesNotContain(DemoShowcaseTexts(), text => (e.Message + e.Exception).Contains(text, StringComparison.OrdinalIgnoreCase)));
+        Assert.Equal(1, await Host.HostClient.CountUsersAsync(StartupTasksHarness.ConnectionString, AdministrationEmails[^1]));
+        Assert.Equal(0, await Host.HostClient.CountUsersAsync(StartupTasksHarness.ConnectionString, Demo23));
+    }
+
+    [Fact]
+    public async Task A_taken_showcase_public_display_name_logs_its_account_line_with_no_further_line()
+    {
+        var log = await StartupTasksHarness.RunAsync(
+            "Development",
+            Configured(DemoPassword),
+            configure: services => services.Replace(ServiceDescriptor.Scoped<IDemoShowcaseStore, NameTakenDemoShowcaseStore>()));
+
+        // contracts/host.md "Log lines": "public display name already taken" has no goal line and no record line (slice 12
+        // FR-001, HP-001).
+        AssertDemoLines(
+            log,
+            [
+                .. DemoLoadingCreatedLines,
+                $"Demo account {Demo4}: created",
+                $"Demo goals {Demo4}: demo goals added",
+                $"Demo records {Demo4}: demo records added",
+                .. Demo5CreatedLines,
+                .. Demo6CreatedLines,
+                .. Demo7CreatedLines,
+                .. CommunityCreatedLines,
+                .. SuggestionCreatedLines,
+                .. AdministrationCreatedLines,
+                $"Demo account {Demo23}: {OperatorTexts.DemoDisplayNameTaken}",
+            ]);
+        Assert.Contains(log, e => e.Message == "Demo account demo23@example.com: public display name already taken");
+        Assert.All(log, e => Assert.DoesNotContain(DemoShowcaseTexts(), text => (e.Message + e.Exception).Contains(text, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    /// <summary>A demo showcase port that gives <c>DisplayNameTaken</c>, as when another account holds "John Doe", writing nothing.</summary>
+    private sealed class NameTakenDemoShowcaseStore : IDemoShowcaseStore
+    {
+        public Task<CreateDemoCommunityAccountOutcome> CreateDemoShowcaseAccountAsync(
+            Email email,
+            string password,
+            DemoAccountProfile profile,
+            PublicDisplayName publicDisplayName,
+            IReadOnlyList<DemoPauseGoal> goals,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(CreateDemoCommunityAccountOutcome.DisplayNameTaken);
+    }
+
+    /// <summary>A demo showcase port that fails, as an unreachable or broken database would (ADR 0006: no mocking library).</summary>
+    private sealed class FaultingDemoShowcaseStore : IDemoShowcaseStore
+    {
+        public Task<CreateDemoCommunityAccountOutcome> CreateDemoShowcaseAccountAsync(
+            Email email,
+            string password,
+            DemoAccountProfile profile,
+            PublicDisplayName publicDisplayName,
+            IReadOnlyList<DemoPauseGoal> goals,
+            CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("The demo showcase store failed.");
+    }
+
+    /// <summary>
+    /// The content scan of slice 12 (tasks.md "Conventions"): demo showcase loading's notes and reasons, its goal names,
+    /// the five bare habit names and the public display name "John Doe" (HP-005).
+    /// </summary>
+    private static List<string> DemoShowcaseTexts() =>
+    [
+        DemoShowcase.DentistReason, DemoShowcase.WorkTripReason, DemoShowcase.VacationReason, DemoShowcase.BackPainNote,
+        DemoShowcase.TiredNote, DemoShowcase.ForgotNote, DemoShowcase.BonusMonthNote, DemoShowcase.CarRepairNote,
+        DemoShowcase.VacationNote, DemoShowcase.BirthdayNote, DemoShowcase.DryWeekNote, DemoShowcase.NoTvNote,
+        DemoShowcase.FootballNote, DemoShowcase.MovieMarathonNote, .. DemoShowcase.GoalNames,
+        "Yoga", "Language practice", "Saving money", "Alcohol", "Watching TV", DemoShowcase.PublicName.Value,
+    ];
 
     /// <summary>A demo administration port that fails, as an unreachable or broken database would (ADR 0006: no mocking library).</summary>
     private sealed class FaultingDemoAdministrationStore : IDemoAdministrationStore
@@ -671,6 +814,7 @@ public sealed class StartupTasksDemoTests
                 $"Demo account demo17@example.com: {OperatorTexts.DemoCatalogHabitNameTaken}",
                 .. SuggestionCreatedLines.Skip(6),
                 .. AdministrationCreatedLines,
+                .. ShowcaseCreatedLines,
             ]);
         Assert.Contains(log, e => e.Message == "Demo account demo17@example.com: catalog habit name already taken");
     }
@@ -738,6 +882,7 @@ public sealed class StartupTasksDemoTests
                 .. CommunityCreatedLines.Skip(3),
                 .. SuggestionCreatedLines,
                 .. AdministrationCreatedLines,
+                .. ShowcaseCreatedLines,
             ]);
         Assert.Contains(log, e => e.Message == "Demo account demo8@example.com: public display name already taken");
     }

@@ -8,8 +8,9 @@ namespace HT.SmokeCheck;
 /// <summary>
 /// One data parameter of a demo data port, <see cref="IDemoDataStore"/>, <see cref="IDemoHistoryStore"/>,
 /// <see cref="IDemoReportStore"/>, <see cref="IDemoPauseStore"/>, <see cref="IDemoGoalChangeStore"/>,
-/// <see cref="IDemoCommunityStore"/>, <see cref="IDemoSuggestionStore"/> or <see cref="IDemoAdministrationStore"/>, and the
-/// smoke check that verifies what it writes (contracts/smoke-check.md "Coverage rule").
+/// <see cref="IDemoCommunityStore"/>, <see cref="IDemoSuggestionStore"/>, <see cref="IDemoAdministrationStore"/> or
+/// <see cref="IDemoShowcaseStore"/>, and the smoke check that verifies what it writes (contracts/smoke-check.md
+/// "Coverage rule").
 /// </summary>
 /// <param name="Port">The demo data port.</param>
 /// <param name="Method">The port method's name.</param>
@@ -22,8 +23,8 @@ public sealed record CoverageEntry(Type Port, string Method, string Parameter, T
 /// The coverage map of contracts/smoke-check.md "Coverage rule": every data parameter of every method of the demo data
 /// ports <see cref="IDemoDataStore"/>, <see cref="IDemoHistoryStore"/>, <see cref="IDemoReportStore"/>,
 /// <see cref="IDemoPauseStore"/>, <see cref="IDemoGoalChangeStore"/>, <see cref="IDemoCommunityStore"/>,
-/// <see cref="IDemoSuggestionStore"/> and <see cref="IDemoAdministrationStore"/>, with the check
-/// that verifies it. A test fails
+/// <see cref="IDemoSuggestionStore"/>, <see cref="IDemoAdministrationStore"/> and <see cref="IDemoShowcaseStore"/>, with
+/// the check that verifies it. A test fails
 /// when a port gains a method or a parameter, or changes a parameter's type, without an entry here, so a slice that adds
 /// demo data extends the checks.
 /// </summary>
@@ -80,5 +81,12 @@ public static class SmokeCheckCoverage
             "12 demo administration: part 1, the deactivated Notice at sign-in, and part 3, Deactivated with its reason"),
         new(typeof(IDemoAdministrationStore), nameof(IDemoAdministrationStore.CreateDemoAdministrationAccountAsync), "feedback", typeof(IReadOnlyList<DemoFeedback>),
             "12 demo administration: part 2, the four items with their topics, senders, states and dates, and the Resolved item's note"),
+        new(typeof(IDemoShowcaseStore), nameof(IDemoShowcaseStore.CreateDemoShowcaseAccountAsync), "email", typeof(Email), "13 demo showcase: the sign-in"),
+        new(typeof(IDemoShowcaseStore), nameof(IDemoShowcaseStore.CreateDemoShowcaseAccountAsync), "password", typeof(string), "13 demo showcase: the sign-in"),
+        new(typeof(IDemoShowcaseStore), nameof(IDemoShowcaseStore.CreateDemoShowcaseAccountAsync), "profile", typeof(DemoAccountProfile), "13 demo showcase: the sign-in"),
+        new(typeof(IDemoShowcaseStore), nameof(IDemoShowcaseStore.CreateDemoShowcaseAccountAsync), "publicDisplayName", typeof(PublicDisplayName),
+            "13 demo showcase: the name in its band on the Community page"),
+        new(typeof(IDemoShowcaseStore), nameof(IDemoShowcaseStore.CreateDemoShowcaseAccountAsync), "goals", typeof(IReadOnlyList<DemoPauseGoal>),
+            "13 demo showcase: the goal names on Goals, and the name's band on the Community page; 10 demo community: the contributors of Yoga in the catalog habit performance"),
     ];
 }

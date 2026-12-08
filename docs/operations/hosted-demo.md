@@ -122,7 +122,9 @@ only you or its daily schedule do (see "The daily refresh").
   days before the start's time (slice 10, demo suggestion loading, ADR 0032), and `demo19@example.com` to
   `demo22@example.com`, with `demo19` deactivated with a reason and `demo20` to `demo22` with three Open and one
   Resolved feedback item, sent a number of days before the start's time (slice 11, demo administration loading,
-  ADR 0035).
+  ADR 0035), and `demo23@example.com`, taking part in the community as "John Doe", with five goals on catalog habits
+  (Yoga, Language practice, Saving money, Alcohol and Watching TV), their records and notes from 104 days before the
+  start's UTC date, two excusals and a one-week vacation pause (slice 12, demo showcase loading, ADR 0036).
 - On the hosted demo every reviewer shares the administrator sign-in, so a reviewer can deactivate demo accounts
   (and lock other reviewers out of them), reactivate `demo19`, or resolve or reopen the demo feedback. These changes
   last until the next `deploy` or `refresh`, which restores the demo data (slice 11 spec, Edge Cases; the accepted
@@ -147,8 +149,9 @@ boundary, an ended goal, a goal on attempt 2 and a filled goal history, and `dem
 performance of Yoga, Reading and Walking, and `demo16@example.com` to `demo18@example.com` (slice 10 HP-008, ADR
 0032) three suggestions waiting on the administrator's Suggestions page and three decided ones under "Decided", and
 `demo19@example.com` to `demo22@example.com` (slice 11 HP-008, ADR 0035) a deactivated account on the Accounts tab
-and three Open and one Resolved feedback item on the Feedback tab, with any reviewer change to them undone. Its
-run is named `Demo (refresh)` and needs nothing from you.
+and three Open and one Resolved feedback item on the Feedback tab, with any reviewer change to them undone, and
+`demo23@example.com` (slice 12 HP-002, ADR 0036) a history of about 15 weeks ending two days before the refresh, with
+"John Doe" in "90%+" on the Community page. Its run is named `Demo (refresh)` and needs nothing from you.
 
 - **After 2027-01-31** a scheduled run ends in **Gate** with the summary "Demo refresh: skipped after
   2027-01-31" and succeeds with `Demo (refresh)` skipped: it never enters the environment `demo` and changes
@@ -162,7 +165,8 @@ run is named `Demo (refresh)` and needs nothing from you.
   refresh; from then "Reading" has no "From …" row in its Settings card, and `demo goal changes demo7@example.com`
   fails. Each day, a Missed result joins the 30-day window of every goal of demo8 to demo15, and most of them lose
   their oldest "Yes" from it; from the second day after the refresh "Yoga" is no longer in "90%+" on the Community page, and
-  `demo community demo8@example.com` fails. The demo suggestions of demo16 to demo18 only grow older; their dates
+  `demo community demo8@example.com` fails. demo23's goals gain Missed results the same way, so
+  `demo showcase demo23@example.com` fails too once "John Doe" leaves "90%+". The demo suggestions of demo16 to demo18 only grow older; their dates
   stay the same days apart, so `demo suggestions demo16@example.com` does not fail after a late run. The same holds
   for the demo feedback of demo20 to demo22 and `demo administration demo19@example.com`. A reviewer who
   reactivates demo19, resolves or reopens a demo feedback item, or changes the resolved item's note makes that check
@@ -217,6 +221,7 @@ PASS demo goal changes demo7@example.com (4 of 4)
 PASS demo community demo8@example.com (8 of 8)
 PASS demo suggestions demo16@example.com (3 of 3)
 PASS demo administration demo19@example.com (3 of 3)
+PASS demo showcase demo23@example.com (6 of 6)
 TIMING first <ms> ms, later <ms> ms (<n> requests)
 RESULT PASS
 ```
@@ -255,11 +260,14 @@ startup task failed or had no valid demo password.
 
 `demo community demo8@example.com` (slice 9, check 10) checks, as an anonymous visitor on the Community page
 (`/community`), "Demo Ada" in "90%+", "Demo Cleo" in "70%+", "Demo Eva" in "50%+" and "Demo Finn" in "Below 50%"
-among the Consistency Bands, and in the table "Catalog habit performance" "Yoga" with "90%+" and "5 contributors",
+among the Consistency Bands, and in the table "Catalog habit performance" "Yoga" with "90%+" and "6 contributors",
 "Reading" with "50%+" and "6 contributors", and "Walking" with "Insufficient community data"; then
 `demo8@example.com` signs in with the demo password, and the Profile's Community tab (`/profile?tab=community`)
-shows "90%+" after "Your band now": 8 texts. The expected names, bands, habits and figures come from `DemoCommunity`
-and every text from `CommunityTexts`, so none is typed in the tool. Its reasons, the first failing one in this order,
+shows "90%+" after "Your band now": 8 texts. "Yoga" has 6 contributors on a host where all startup tasks ran: demo
+community loading's 5 and `demo23@example.com` (slice 12 HP-004, ADR 0036); before slice 12 the check expected 5.
+The expected names and bands come from `DemoCommunity`, the expected catalog habit performance of the whole demo
+data from `DemoCommunityExpectations.WholeDemoDataPerformance`, and every text from `CommunityTexts`, so none is
+typed in the tool. Its reasons, the first failing one in this order,
 are `GET /community gave status <code>`, `<k> of 4 band names on the Community page shown`, `<k> of 3 catalog habit
 rows on the Community page shown`, `the sign-in was refused`, and `GET /profile?tab=community gave status <code>` or
 `0 of 1 band lines on the Profile shown`; they never print a public display name, a habit name, a band, a count or
@@ -307,6 +315,18 @@ show the demo states`; they never print a message, a note, a reason, an account 
 when that startup task failed or had no valid demo password, and after a reviewer changed the demo accounts or
 feedback (see "The daily refresh").
 
+`demo showcase demo23@example.com` (slice 12, check 13) signs in as `demo23@example.com` with the demo password and
+checks the five goal names of "Yoga", "Language practice", "Saving money", "Alcohol" and "Watching TV" on Goals
+(`/goals`), and "John Doe" in "90%+" among the Consistency Bands of the Community page (`/community`): 6 texts. It
+does not look for Excused or Paused results; the unit and integration tests cover those. The expected goal names,
+public display name and band come from `DemoShowcase` and every text from `CommunityTexts`, so none is typed in the
+tool. Its reasons, the first failing one in this order, are `the sign-in was refused`, `GET /goals gave status
+<code>`, `<k> of 5 goal names shown`, `GET /community gave status <code>` and `0 of 1 band names on the Community
+page shown`; they never print a goal name, a habit name, a note, a reason, an amount, a public display name, a band
+or page content (`specs/003-demo-hosting/contracts/smoke-check.md`). It needs demo showcase loading's account, so it
+fails when that startup task failed or had no valid demo password, or when another account already held the public
+display name "John Doe" (`Demo account demo23@example.com: public display name already taken` in the operator log).
+
 ## Read the operator log
 
 The operator log is the web app's console output: administrator creation, demo loading, demo history loading
@@ -334,7 +354,14 @@ for a fault; no line names a habit, message, reason or account name), then, as t
 HP-008, ADR 0035), demo administration loading (`Demo administration loading: …` with no or a weak demo password;
 otherwise, for each of `demo19@example.com` to `demo22@example.com` in order, only `Demo account <email>: created`
 or `Demo account <email>: already exists`; `Demo administration loading failed; the app starts without it` for a
-fault; no line names a feedback message, internal note or deactivation reason) and faults. It
+fault; no line names a feedback message, internal note or deactivation reason), then, as the tenth startup task
+(slice 12 HP-001, ADR 0036), demo showcase loading (`Demo showcase loading: no demo password configured` or
+`Demo showcase loading: demo password does not meet the password rule`; otherwise
+`Demo account demo23@example.com: created`, `Demo goals demo23@example.com: demo goals added` and
+`Demo records demo23@example.com: demo records added`, or only `Demo account demo23@example.com: already exists` or
+`Demo account demo23@example.com: public display name already taken`;
+`Demo showcase loading failed; the app starts without it` for a fault; no line names the public display name, a
+goal, habit, note, reason or record) and faults. It
 needs an Azure sign-in, and it contains the administrator email, so never paste it into a public place.
 
 - Live: `az webapp log tail --name <app> --resource-group <rg>`, or the portal's Log stream.
@@ -382,7 +409,7 @@ The exam submission is written outside the repository. It gives reviewers:
 | Item | Value |
 |---|---|
 | Published address | `https://<app>.azurewebsites.net`, the `DEMO_BASE_URL` variable of the environment `demo` |
-| Demo emails | `demo1@example.com`, `demo2@example.com`, `demo3@example.com`; with history `demo4@example.com` (slice 5) and `demo5@example.com` (slice 6, the reports with full trends); with excusals and pauses `demo6@example.com` (slice 7); with goal changes `demo7@example.com` (slice 8); in the community `demo8@example.com` to `demo14@example.com`, with `demo15@example.com` not taking part (slice 9); with habit suggestions `demo16@example.com` to `demo18@example.com` (slice 10); for administration `demo19@example.com` (deactivated, refused at sign-in) and `demo20@example.com` to `demo22@example.com` (senders of the demo feedback) (slice 11) |
+| Demo emails | `demo1@example.com`, `demo2@example.com`, `demo3@example.com`; with history `demo4@example.com` (slice 5) and `demo5@example.com` (slice 6, the reports with full trends); with excusals and pauses `demo6@example.com` (slice 7); with goal changes `demo7@example.com` (slice 8); in the community `demo8@example.com` to `demo14@example.com`, with `demo15@example.com` not taking part (slice 9); with habit suggestions `demo16@example.com` to `demo18@example.com` (slice 10); for administration `demo19@example.com` (deactivated, refused at sign-in) and `demo20@example.com` to `demo22@example.com` (senders of the demo feedback) (slice 11); the showcase account `demo23@example.com` ("John Doe", about 15 weeks of history on five goals, in the community) (slice 12) |
 | Demo password | the value of `Operator__DemoPassword`; not written here |
 | Administrator email | the value of `Operator__AdministratorEmail`; not written here |
 | Administrator password | the value of `Operator__AdministratorPassword`; not written here |

@@ -27,7 +27,9 @@ namespace HT.Persistence.Habits;
 /// suggestions in place of goals (<see cref="CreateSuggesterAsync"/>), and by <see cref="DemoAdministrationStore"/> (slice 11
 /// FR-050, research R-12), which writes the account's deactivation and feedback items in place of goals
 /// (<see cref="CreateAdministrationAccountAsync"/>), so the ports write in exactly the same way
-/// (ADR 0013, ADR 0021, ADR 0023, ADR 0026, ADR 0029, ADR 0032, ADR 0035). Each of its members is one transaction on the scoped context,
+/// (ADR 0013, ADR 0021, ADR 0023, ADR 0026, ADR 0029, ADR 0032, ADR 0035), and by <see cref="DemoShowcaseStore"/> (slice 12
+/// FR-002, research R-01), which writes the participant of <see cref="DemoCommunityStore"/> with the goals of <see cref="DemoPauseStore"/>
+/// (<see cref="CreateParticipantWithExemptionsAsync"/>, ADR 0036). Each of its members is one transaction on the scoped context,
 /// which Identity's user manager uses too: the demo account is inserted with its profile, then each goal whose catalog
 /// habit, looked up by name key under the key-range locks of goal creation, is in one of the goal's accepted states,
 /// with settings version 1 in the profile's zone and attempt 1 from its start date, its records in list order (one
@@ -140,6 +142,35 @@ internal sealed class DemoAccountWriter
             goals,
             static goal => (goal.Goal.CatalogHabitName, goal.Goal.AcceptedStates),
             (owner, habit, goal, ct) => WriteGoalAsync(owner, habit, goal, profile, ct),
+            cancellationToken);
+
+    /// <summary>
+    /// Slice 12 (FR-002, research R-01): the demo showcase account in one transaction, as
+    /// <see cref="CreateParticipantAsync"/> creates a participant under <paramref name="publicDisplayName"/>, with each
+    /// written goal's records and notes, then its excusals and pauses, as <see cref="CreateWithExemptionsAsync"/> writes a
+    /// goal: a held name gives <see cref="CreateDemoCommunityAccountOutcome.DisplayNameTaken"/> with nothing written, a
+    /// goal left out is left out with its excusals and pauses, and an excusal or pause that cannot be written is a fault
+    /// that rolls everything back.
+    /// </summary>
+    public Task<CreateDemoCommunityAccountOutcome> CreateParticipantWithExemptionsAsync(
+        Email email,
+        string password,
+        DemoAccountProfile profile,
+        PublicDisplayName publicDisplayName,
+        IReadOnlyList<DemoPauseGoal> goals,
+        CancellationToken cancellationToken) =>
+        CreateAsync(
+            email,
+            password,
+            profile,
+            publicDisplayName,
+            goals,
+            static goal => (goal.History.Goal.CatalogHabitName, goal.History.Goal.AcceptedStates),
+            async (owner, habit, goal, ct) =>
+            {
+                var goalId = await WriteGoalAsync(owner, habit, goal.History, profile, ct).ConfigureAwait(false);
+                await WriteExemptionsAsync(goalId, goal, ct).ConfigureAwait(false);
+            },
             cancellationToken);
 
     /// <summary>

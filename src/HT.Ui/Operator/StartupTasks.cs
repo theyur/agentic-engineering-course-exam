@@ -55,6 +55,33 @@ internal static partial class StartupTasks
         await RunStepAsync("Demo community loading", logger, () => LoadDemoCommunityAsync(services, logger));
         await RunStepAsync("Demo suggestion loading", logger, () => LoadDemoSuggestionsAsync(services, logger));
         await RunStepAsync("Demo administration loading", logger, () => LoadDemoAdministrationAsync(services, logger));
+        await RunStepAsync("Demo showcase loading", logger, () => LoadDemoShowcaseAsync(services, logger));
+    }
+
+    // Slice 12 HP-001: at every start, right after demo administration loading (ADR 0036). The demo password, from the
+    // same key, is passed on and never logged.
+    private static async Task LoadDemoShowcaseAsync(IServiceProvider services, ILogger logger)
+    {
+        var configuration = services.GetRequiredService<IConfiguration>();
+
+        await using var scope = services.CreateAsyncScope();
+        var result = await scope.ServiceProvider.GetRequiredService<DemoShowcaseService>()
+            .LoadAsync(configuration[DemoPasswordKey], CancellationToken.None);
+
+        if (result.Outcome != DemoShowcaseLoadingOutcome.Loaded)
+        {
+            LogDemoShowcaseLoading(logger, result.Message);
+            return;
+        }
+
+        // Slice 12 contracts/host.md "Log lines": demo community loading's templates, the account line, then for a
+        // created account its goal line and its record line; "already exists" and "public display name already taken"
+        // have no further line. The results name the demo email and a result text only, never a public display name,
+        // goal, habit, note, reason or record (FR-003, HP-005).
+        foreach (var account in result.Accounts)
+        {
+            LogHistoryAccountLines(logger, account.Email, account.Message, account.Goals, account.Records);
+        }
     }
 
     // Slice 11 HP-008: at every start, right after demo suggestion loading (ADR 0035). The demo password, from the same
@@ -375,6 +402,9 @@ internal static partial class StartupTasks
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Demo administration loading: {Result}")]
     private static partial void LogDemoAdministrationLoading(ILogger logger, string? result);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Demo showcase loading: {Result}")]
+    private static partial void LogDemoShowcaseLoading(ILogger logger, string? result);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Demo suggestions {Email}: {Result}")]
     private static partial void LogDemoSuggestions(ILogger logger, string email, string result);

@@ -116,8 +116,9 @@ public sealed class PersistenceDependencyTests
     /// written only through <c>IDemoReportStore</c>, the demo pause data only through <c>IDemoPauseStore</c>, the demo
     /// goal-change data only through <c>IDemoGoalChangeStore</c>, the demo community data only through
     /// <c>IDemoCommunityStore</c> and the demo suggestion data only through <c>IDemoSuggestionStore</c> (ADR 0010,
-    /// ADR 0013, ADR 0023, ADR 0026, ADR 0029, ADR 0032). The named types must exist, so a rename cannot make the rule
-    /// pass on nothing.
+    /// ADR 0013, ADR 0023, ADR 0026, ADR 0029, ADR 0032). Slice 12 (specs/013 research R-07): the demo showcase store
+    /// too, so the demo showcase data is written only through <c>IDemoShowcaseStore</c> (ADR 0036). The named types must
+    /// exist, so a rename cannot make the rule pass on nothing.
     /// </summary>
     [Theory]
     [InlineData("HT.Persistence.Habits.DemoAccountWriter")]
@@ -125,6 +126,7 @@ public sealed class PersistenceDependencyTests
     [InlineData("HT.Persistence.Habits.DemoPauseStore")]
     [InlineData("HT.Persistence.Habits.DemoGoalChangeStore")]
     [InlineData("HT.Persistence.Habits.DemoCommunityStore")]
+    [InlineData("HT.Persistence.Habits.DemoShowcaseStore")]
     [InlineData("HT.Persistence.Habits.DemoSuggestionStore")]
     public void TheDemoAccountWriterAndTheDemoReportPauseGoalChangeCommunityAndSuggestionStoresAreInternal(string name)
     {
