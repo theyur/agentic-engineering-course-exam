@@ -224,7 +224,12 @@ public sealed class SuggestionReviewService
 
         if (await _catalog.NameKeyExistsAsync(definition.Name.Key, null, cancellationToken).ConfigureAwait(false))
         {
-            return NameTakenDecision();
+            // A rival decision that committed after the waiting read above stores its catalog habit and decides this
+            // suggestion together, so the name read can see its name. Reading the suggestion again keeps FR-016's order:
+            // no longer waiting is refused as not waiting (HP-010), not as a taken name.
+            return await _suggestions.FindWaitingAsync(suggestion, cancellationToken).ConfigureAwait(false) is null
+                ? NotWaitingDecision()
+                : NameTakenDecision();
         }
 
         var command = publish

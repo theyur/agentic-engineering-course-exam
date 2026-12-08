@@ -171,7 +171,11 @@ audience keeps `UseCaseParameterTests`' acting-user-first rule simple and the po
   habit suggestion failed (SQL error N).")`, naming no value (HP-013).
 
 **Why.** Each race of HP-010 is settled by a lock or an index in one transaction; the use case's earlier read only
-gives the clean refusal text in the right check order (FR-007, FR-016). The insert-select copies the fields without
+gives the clean refusal text in the right check order (FR-007, FR-016). That earlier read and the use case's name check
+are two separate reads, so a rival decision can store its catalog habit and decide the suggestion between them. When the
+name check finds the name taken, the use case therefore reads the suggestion again and reports `NotWaiting` if it is no
+longer waiting, `NameTaken` only if it still is (fix of 2026-12-08; the integration race test failed about once in 25
+runs before it). The insert-select copies the fields without
 the Application ever holding a stale copy.
 
 **Alternatives considered.**
