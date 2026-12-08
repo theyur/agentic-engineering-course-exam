@@ -9,8 +9,8 @@ public enum DemoShowcaseAccountOutcome
 }
 
 /// <summary>
-/// The result of demo showcase loading for the showcase demo email, demo23@example.com (slice 12 FR-001, research R-02);
-/// the email is in normal form. Its texts name the email and the result only, never a goal, habit, note, reason, unit,
+/// The result of demo showcase loading for <see cref="DemoShowcaseService.DemoEmail"/> (slice 12 FR-001, research
+/// R-02); the email is in normal form. Its texts name the email and the result only, never a goal, habit, note, reason, unit,
 /// amount, band or public display name (FR-003).
 /// </summary>
 public sealed class DemoShowcaseAccountResult

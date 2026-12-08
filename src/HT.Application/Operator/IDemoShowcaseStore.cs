@@ -10,8 +10,8 @@ namespace HT.Application.Operator;
 /// participation and public display name of <see cref="IDemoCommunityStore"/>, both of which stay unchanged, and is a
 /// separate port so that each is fenced to its own service. Its only reads are the state of the named catalog habits,
 /// which is public catalog data, and whether a public display name's key is held. Public for the AC reference export;
-/// architecture rules keep every HT.Ui type, and every HT.Application type other than the demo showcase service, away
-/// from it.
+/// architecture rules keep every HT.Ui type, and every HT.Application type other than <see cref="DemoShowcaseService"/>,
+/// away from it.
 /// </summary>
 public interface IDemoShowcaseStore
 {

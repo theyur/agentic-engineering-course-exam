@@ -1,6 +1,6 @@
 namespace HT.Application.Operator;
 
-/// <summary>The outcomes of demo showcase loading, in FR-001's check order (slice 12, research R-02).</summary>
+/// <summary>The outcomes of <see cref="DemoShowcaseService.LoadAsync"/>, in FR-001's check order (slice 12, research R-02).</summary>
 public enum DemoShowcaseLoadingOutcome
 {
     NoPassword,
@@ -10,7 +10,7 @@ public enum DemoShowcaseLoadingOutcome
 
 /// <summary>
 /// The result of demo showcase loading (slice 12 FR-001, research R-02, ADR 0036). A refusal has its text and no
-/// accounts; <c>Loaded</c> has no text of its own and one entry, for the showcase demo email, demo23@example.com.
+/// accounts; <c>Loaded</c> has no text of its own and one entry, for <see cref="DemoShowcaseService.DemoEmail"/>.
 /// </summary>
 public sealed class DemoShowcaseLoadingResult
 {
