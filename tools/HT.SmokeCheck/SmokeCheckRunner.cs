@@ -75,7 +75,7 @@ public sealed class SmokeCheckRunner(Func<HttpClient> createClient, SmokeCheckOp
     /// <summary>The label of the Profile's Goal history DataTable (<c>Profile.razor</c>), which check 9 reads (slice 8 HP-006).</summary>
     private const string GoalHistoryLabel = "Goal history";
 
-    /// <summary>The Community page (slice 9 HP-002), which check 10 reads as an anonymous visitor.</summary>
+    /// <summary>The Community page (slice 9 HP-002), which check 10 reads as an anonymous visitor and check 13 signed in (slice 12 HP-004).</summary>
     private const string CommunityPath = "/community";
 
     /// <summary>The Profile's Community tab (slice 9 HP-003), which check 10 reads signed in as <see cref="DemoCommunity.FirstEmail"/>.</summary>
@@ -221,6 +221,7 @@ public sealed class SmokeCheckRunner(Func<HttpClient> createClient, SmokeCheckOp
         await WriteCheckAsync(lines, await CheckDemoCommunityAsync().ConfigureAwait(false)).ConfigureAwait(false);
         await WriteCheckAsync(lines, await CheckDemoSuggestionsAsync().ConfigureAwait(false)).ConfigureAwait(false);
         await WriteCheckAsync(lines, await CheckDemoAdministrationAsync().ConfigureAwait(false)).ConfigureAwait(false);
+        await WriteCheckAsync(lines, await CheckDemoShowcaseAsync().ConfigureAwait(false)).ConfigureAwait(false);
 
         var laterMilliseconds = later?.Milliseconds;
         var laterRequests = later?.Requests ?? 0;
@@ -673,9 +674,11 @@ public sealed class SmokeCheckRunner(Func<HttpClient> createClient, SmokeCheckOp
     /// <summary>
     /// Check 10 (slice 9 HP-012, contracts/smoke-check.md): as an anonymous visitor, the Community page shows one demo
     /// participant in each band (<see cref="DemoCommunity.ExpectedBands"/>, parts 1 to 4) and the catalog habit
-    /// performance of <see cref="DemoCommunity.ExpectedPerformance"/> (parts 5 to 7); then <see cref="DemoCommunity.FirstEmail"/>
-    /// signs in and the Profile's Community tab shows <see cref="DemoCommunity.SignInBand"/> after "Your band now" (part
-    /// 8). Every expected text comes from <c>HT.Application</c>, so none is typed in the tool, and is matched whole and
+    /// performance of <see cref="DemoCommunityExpectations.WholeDemoDataPerformance"/> (parts 5 to 7; slice 12 HP-004:
+    /// the whole demo data's, so "Yoga" has 6 contributors on a host where every startup task ran); then
+    /// <see cref="DemoCommunity.FirstEmail"/> signs in and the Profile's Community tab shows
+    /// <see cref="DemoCommunity.SignInBand"/> after "Your band now" (part 8). Every expected text comes from
+    /// <c>HT.Application</c>, so none is typed in the tool, and is matched whole and
     /// ordinally. Every page that can be reached is read; the reason is the first failing part's and holds counts, a path
     /// or a status only, never a name, habit, band, count read from the page or page content. It does not measure
     /// <c>later</c>, which stays check 5's.
@@ -731,21 +734,22 @@ public sealed class SmokeCheckRunner(Func<HttpClient> createClient, SmokeCheckOp
     }
 
     /// <summary>
-    /// Parts 5 to 7 of check 10: how many habits of <see cref="DemoCommunity.ExpectedPerformance"/> have their row in the
-    /// catalog habit performance table (<see cref="PageReader.ReadPerformance"/>) with the expected band and contributors
-    /// (<see cref="CommunityTexts.BandLabel"/>, <see cref="CommunityTexts.Contributors"/>), or with
+    /// Parts 5 to 7 of check 10: how many habits of <see cref="DemoCommunityExpectations.WholeDemoDataPerformance"/> have
+    /// their row in the catalog habit performance table (<see cref="PageReader.ReadPerformance"/>) with the expected band
+    /// and contributors (<see cref="CommunityTexts.BandLabel"/>, <see cref="CommunityTexts.Contributors"/>), or with
     /// <see cref="CommunityTexts.InsufficientCommunityData"/> for a habit with neither, each matched whole and ordinally.
+    /// The expectation is that of the whole demo data, demo showcase loading's contributor included (slice 12 HP-004).
     /// </summary>
     private static NamesPart CommunityPerformancePart(HttpStatusCode status, string html)
     {
-        var expected = DemoCommunity.ExpectedPerformance.Count;
+        var expected = DemoCommunityExpectations.WholeDemoDataPerformance.Count;
         if (status != HttpStatusCode.OK)
         {
             return new NamesPart(0, expected, $"GET {CommunityPath} gave {StatusText(status)}");
         }
 
         var rows = PageReader.ReadPerformance(html);
-        var count = DemoCommunity.ExpectedPerformance.Count(entry =>
+        var count = DemoCommunityExpectations.WholeDemoDataPerformance.Count(entry =>
             rows.TryGetValue(entry.Habit.Value, out var row) && ShowsPerformance(row, entry.Band, entry.Contributors));
         return count == expected
             ? new NamesPart(count, expected, null)
@@ -1213,6 +1217,56 @@ public sealed class SmokeCheckRunner(Func<HttpClient> createClient, SmokeCheckOp
         }
 
         return -1;
+    }
+
+    /// <summary>
+    /// Check 13 <c>demo showcase &lt;email&gt;</c> (slice 12 HP-004, contracts/host.md "Smoke check", research R-06):
+    /// <see cref="DemoShowcaseService.DemoEmail"/> signs in on a new client with the demo password; <c>GET /goals</c>
+    /// shows the five goal names of <see cref="DemoShowcase.GoalNames"/>, each matched whole (part 1, 5 expected texts);
+    /// and <c>GET /community</c> shows <see cref="DemoShowcase.PublicName"/> in the band row of
+    /// <see cref="DemoShowcase.SignInBand"/> (<see cref="PageReader.ReadBands"/>), counted as check 10 counts a band name
+    /// (part 2, 1 expected text): 6 expected texts. Every page is read; a <c>FAIL</c> names the first part that misses, in
+    /// that order, with counts, a path or a status only. No goal name, habit, note, reason, figure, band or public display
+    /// name is printed. It does not measure <c>later</c>, which stays check 5's.
+    /// </summary>
+    private async Task<string> CheckDemoShowcaseAsync()
+    {
+        var name = $"demo showcase {DemoShowcaseService.DemoEmail}";
+        return await GuardAsync(name, async () =>
+        {
+            using var client = _createClient();
+            if (!await SignInAsync(client, DemoShowcaseService.DemoEmail, _options.DemoPassword).ConfigureAwait(false))
+            {
+                return $"{FailPrefix}{name}: the sign-in was refused";
+            }
+
+            var (goalsStatus, goalsHtml) = await GetPageAsync(client, GoalsPath).ConfigureAwait(false);
+            List<NamesPart> parts =
+            [
+                NamesPart.Of(GoalsPath, goalsStatus, PageReader.ReadGoalNames(goalsHtml), DemoShowcase.GoalNames, "goal names"),
+            ];
+
+            var (communityStatus, communityHtml) = await GetPageAsync(client, CommunityPath).ConfigureAwait(false);
+            parts.Add(ShowcaseBandPart(communityStatus, communityHtml));
+            return PartsLine(name, parts);
+        }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Part 2 of check 13: whether <see cref="DemoShowcase.PublicName"/> is in the band row of
+    /// <see cref="DemoShowcase.SignInBand"/> on the Community page, name and label matched whole and ordinally.
+    /// </summary>
+    private static NamesPart ShowcaseBandPart(HttpStatusCode status, string html)
+    {
+        if (status != HttpStatusCode.OK)
+        {
+            return new NamesPart(0, 1, $"GET {CommunityPath} gave {StatusText(status)}");
+        }
+
+        return PageReader.ReadBands(html).TryGetValue(CommunityTexts.BandLabel(DemoShowcase.SignInBand), out var names)
+            && names.Contains(DemoShowcase.PublicName.Value, StringComparer.Ordinal)
+                ? new NamesPart(1, 1, null)
+                : new NamesPart(0, 1, "0 of 1 band names on the Community page shown");
     }
 
     /// <summary>

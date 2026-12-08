@@ -16,8 +16,8 @@ namespace HT.UiTests.SmokeChecks;
 /// stat labels and tile label), check 7 <c>demo report demo5@example.com</c> (slice 6 HP-008, research R-11), check 8
 /// <c>demo pause demo6@example.com</c> (slice 7 HP-011), check 9 <c>demo goal changes demo7@example.com</c> (slice 8
 /// HP-012), check 10 <c>demo community demo8@example.com</c> (slice 9 HP-012), check 11 <c>demo suggestions
-/// demo16@example.com</c> (slice 10 HP-009), check 12 <c>demo administration demo19@example.com</c> (slice 11 HP-008), the
-/// <c>TIMING</c> line and the result.
+/// demo16@example.com</c> (slice 10 HP-009), check 12 <c>demo administration demo19@example.com</c> (slice 11 HP-008), check 13
+/// <c>demo showcase demo23@example.com</c> (slice 12 HP-004), the <c>TIMING</c> line and the result.
 /// </summary>
 public sealed class RunnerBehaviourTests
 {
@@ -117,13 +117,16 @@ public sealed class RunnerBehaviourTests
     /// </summary>
     private static readonly IReadOnlyList<string> GoalChangeGoalNames = DemoGoalChanges.GoalNames;
 
+    /// <summary>The names of demo23's five goals: what check 13 expects on Goals (slice 12 HP-004).</summary>
+    private static readonly IReadOnlyList<string> ShowcaseGoalNames = DemoShowcase.GoalNames;
+
     /// <summary>
-    /// The good site's Goals page: every demo goal of checks 5, 6, 7, 8 and 9, then a reviewer's goal. demo7's "Reading, 20
+    /// The good site's Goals page: every demo goal of checks 5, 6, 7, 8, 9 and 13, then a reviewer's goal. demo7's "Reading, 20
     /// min daily" has demo4's name, so on this one-page site it is listed once and check 9 reaches demo4's Reading page,
     /// whose Settings card has the later settings row (slice 8).
     /// </summary>
     private static readonly IReadOnlyList<string> AllGoalNames =
-        [.. DemoGoalNames, .. HistoryGoalNames, .. ReportGoalNames, .. PauseGoalNames, .. GoalChangeGoalNames.Except(HistoryGoalNames), "A reviewer's goal"];
+        [.. DemoGoalNames, .. HistoryGoalNames, .. ReportGoalNames, .. PauseGoalNames, .. GoalChangeGoalNames.Except(HistoryGoalNames), .. ShowcaseGoalNames, "A reviewer's goal"];
 
     /// <summary>The Settings card rows of "Reading"'s page: its target, the later settings row and its schedule (slice 8 HP-001).</summary>
     private static readonly IReadOnlyList<(string Label, string Value)> LaterSettingsRows =
@@ -144,7 +147,7 @@ public sealed class RunnerBehaviourTests
     /// </summary>
     private static readonly IReadOnlyList<(string Label, IReadOnlyList<string> Names)> CommunityBands =
     [
-        ("90%+", ["Ana", "Bo", "Cal", "Dee", "Del", "Demi", "Demo Ada", "Demo Ben"]),
+        ("90%+", ["Ana", "Bo", "Cal", "Dee", "Del", "Demi", "Demo Ada", "Demo Ben", "John Doe"]),
         ("70%+", ["Demo Cleo"]),
         ("50%+", ["Demo Dan", "Demo Eva"]),
         ("Below 50%", ["Demo Finn", "Zed"]),
@@ -156,7 +159,7 @@ public sealed class RunnerBehaviourTests
         ("A reviewer's habit", "70%+", "9 contributors"),
         ("Reading", "50%+", "6 contributors"),
         ("Walking", "Insufficient community data", "fewer than 5"),
-        ("Yoga", "90%+", "5 contributors"),
+        ("Yoga", "90%+", "6 contributors"),
     ];
 
     /// <summary>
@@ -205,6 +208,9 @@ public sealed class RunnerBehaviourTests
 
     /// <summary>Check 12's line on a good site (slice 11 HP-008): the refused sign-in, the Feedback tab and the Accounts tab.</summary>
     private const string GoodAdministrationLine = "PASS demo administration demo19@example.com (3 of 3)";
+
+    /// <summary>Check 13's line on a good site (slice 12 HP-004): demo23's five goal names and its name in its band.</summary>
+    private const string GoodShowcaseLine = "PASS demo showcase demo23@example.com (6 of 6)";
 
     /// <summary>Check 12's line when the deactivated demo account's sign-in is not refused with the Notice (slice 11 HP-008).</summary>
     private const string RefusedAdministrationLine =
@@ -275,7 +281,9 @@ public sealed class RunnerBehaviourTests
     /// <see cref="SuggestionQueue"/>, the review of "Cold shower" and <see cref="DecidedRows"/>. Slice 11: a sign-in as
     /// <c>demo19@example.com</c> answers the sign-in page with the deactivated Notice and no cookie, every other sign-in is
     /// accepted; the Feedback tab, which also answers <c>?feedback=…</c>, shows <see cref="FeedbackRows"/> and the detail card
-    /// of the Resolved item with its note, and the Accounts tab shows <see cref="AccountRows"/>.
+    /// of the Resolved item with its note, and the Accounts tab shows <see cref="AccountRows"/>. Slice 12: the Goals page also lists
+    /// <see cref="ShowcaseGoalNames"/>, the "90%+" row of the Community page also holds "John Doe", and "Yoga" has 6
+    /// contributors, the whole demo data's figure.
     /// </summary>
     private static ScriptedHandler GoodSite() => new ScriptedHandler()
         .On(HttpMethod.Get, Https, ScriptedHandler.Html(VisitorHome))
@@ -346,14 +354,18 @@ public sealed class RunnerBehaviourTests
                 // Slice 11 HP-008: the refused sign-in of demo19, the four demo items with the Resolved one's note, and the
                 // demo accounts' states.
                 GoodAdministrationLine,
+
+                // Slice 12 HP-004: demo23's five goal names on Goals and its public display name in its band on the
+                // Community page.
+                GoodShowcaseLine,
             ],
-            lines.Take(14));
-        Assert.Matches(FirstTiming, lines[14]);
-        Assert.Equal("RESULT PASS", lines[15]);
-        Assert.Equal(16, lines.Count);
+            lines.Take(15));
+        Assert.Matches(FirstTiming, lines[15]);
+        Assert.Equal("RESULT PASS", lines[16]);
+        Assert.Equal(17, lines.Count);
         Assert.Single(site.Requests, r => r == "GET " + Stylesheet);
         Assert.Single(site.Requests, r => r == "GET " + Script);
-        Assert.Equal(7, site.Requests.Count(r => r == "GET " + Https + "goals"));
+        Assert.Equal(8, site.Requests.Count(r => r == "GET " + Https + "goals"));
         Assert.Single(site.Requests, r => r == "GET " + Https + "goals?tab=paused");
         Assert.Single(site.Requests, r => r == "GET " + Https + "goals?tab=ended");
         Assert.Equal(1, site.Requests.Count(r => r == "GET " + Https + "profile"));
@@ -375,8 +387,9 @@ public sealed class RunnerBehaviourTests
         AssertNoDemoGoalChangeContent(lines);
         AssertNoDemoCommunityContent(lines);
 
-        // Slice 9: check 10 reads the Community page once, as an anonymous visitor, and the Profile's Community tab once.
-        Assert.Single(site.Requests, r => r == "GET " + Https + "community");
+        // Slice 9: check 10 reads the Community page once, as an anonymous visitor, and the Profile's Community tab once;
+        // slice 12: check 13 reads the Community page once more, signed in as demo23.
+        Assert.Equal(2, site.Requests.Count(r => r == "GET " + Https + "community"));
         Assert.Single(site.Requests, r => r == "GET " + Https + "profile?tab=community");
 
         // Slice 10: check 11 reads the catalog after check 3, the custom habits of its three accounts after check 5's, the
@@ -393,6 +406,7 @@ public sealed class RunnerBehaviourTests
         Assert.Single(site.Requests, r => r == "GET " + Https + ResolvedAnchor[1..]);
         Assert.Single(site.Requests, r => r == "GET " + Https + "admin/accounts");
         AssertNoDemoAdministrationContent(lines);
+        AssertNoDemoShowcaseContent(lines);
     }
 
     [Fact]
@@ -415,7 +429,10 @@ public sealed class RunnerBehaviourTests
         Assert.Equal(GoodAdministrationLine, lines[13]);
         Assert.Equal([("demo19@example.com", DemoPassword)], signIns.Where(s => s.Email == "demo19@example.com"));
         Assert.DoesNotContain(signIns, s => s.Email is "demo20@example.com" or "demo21@example.com" or "demo22@example.com");
-        Assert.Equal(AdministratorEmail, signIns[^1].Email);
+        Assert.Equal(AdministratorEmail, signIns[^2].Email);
+
+        // Slice 12: check 13's sign-in, as demo23 with the demo password, comes after check 12's.
+        Assert.Equal((DemoShowcaseService.DemoEmail, DemoPassword), signIns[^1]);
     }
 
     public static TheoryData<string, string> DemoAdministrationFailures => new()
@@ -489,9 +506,121 @@ public sealed class RunnerBehaviourTests
         Assert.Equal(1, exitCode);
         Assert.Equal(failure == "admin refused" ? "FAIL administrator: the sign-in was refused" : "PASS administrator", lines[3]);
         Assert.Equal(expected, lines[13]);
-        Assert.Matches(FirstTiming, lines[14]);
+        Assert.Matches(FirstTiming, lines[15]);
         Assert.Equal("RESULT FAIL", lines[^1]);
         AssertNoDemoAdministrationContent(lines);
+    }
+
+    [Fact]
+    public async Task Demo_showcase_fails_when_its_sign_in_is_refused_and_the_other_checks_pass()
+    {
+        var site = GoodSite().OnForm(HttpMethod.Post, Https + "sign-in", fields =>
+            fields.GetValueOrDefault("Input.Email") == DemoShowcaseService.DemoEmail
+                ? ScriptedHandler.Redirect(HttpStatusCode.Found, "/sign-in")()
+                : SignInAnswer(fields, DeactivatedSignInAnswer));
+
+        var (exitCode, lines) = await RunAsync(site);
+
+        Assert.Equal(1, exitCode);
+        Assert.All(lines.Take(14), line => Assert.StartsWith("PASS ", line, StringComparison.Ordinal));
+        Assert.Equal("FAIL demo showcase demo23@example.com: the sign-in was refused", lines[14]);
+        Assert.Matches(FirstTiming, lines[15]);
+        Assert.Equal("RESULT FAIL", lines[^1]);
+
+        // Check 10 still reads the Community page; check 13 reads neither Goals nor Community without a sign-in.
+        Assert.Single(site.Requests, r => r == "GET " + Https + "community");
+        Assert.Equal(7, site.Requests.Count(r => r == "GET " + Https + "goals"));
+        AssertNoDemoShowcaseContent(lines);
+    }
+
+    public static TheoryData<string, string> DemoShowcaseFailures => new()
+    {
+        { "goals status", "FAIL demo showcase demo23@example.com: GET /goals gave status 500" },
+        { "goal missing", "FAIL demo showcase demo23@example.com: 4 of 5 goal names shown" },
+        { "community status", "FAIL demo showcase demo23@example.com: GET /community gave status 500" },
+        { "name missing", "FAIL demo showcase demo23@example.com: 0 of 1 band names on the Community page shown" },
+        { "other band", "FAIL demo showcase demo23@example.com: 0 of 1 band names on the Community page shown" },
+        { "name in other case", "FAIL demo showcase demo23@example.com: 0 of 1 band names on the Community page shown" },
+    };
+
+    [Theory]
+    [MemberData(nameof(DemoShowcaseFailures))]
+    public async Task Demo_showcase_fails_with_the_first_failing_part_and_still_reads_the_Community_page(string failure, string expected)
+    {
+        // Check 13 makes the last request to Goals (the script ignores the query: checks 5 to 9 make nine before it) and the
+        // second to Community (check 10 makes the first).
+        var goodGoals = ScriptedHandler.Html(GoalsPage(AllGoalNames));
+        var goodCommunity = ScriptedHandler.Html(CommunityPage(CommunityBands, PerformanceRows));
+        Func<HttpResponseMessage>? badGoals = failure switch
+        {
+            "goals status" => ScriptedHandler.Status(HttpStatusCode.InternalServerError),
+            "goal missing" => ScriptedHandler.Html(GoalsPage(AllGoalNames.Where(n => n != ShowcaseGoalNames[2]))),
+            _ => null,
+        };
+        Func<HttpResponseMessage>? badCommunity = failure switch
+        {
+            "community status" => ScriptedHandler.Status(HttpStatusCode.InternalServerError),
+            "name missing" => ScriptedHandler.Html(CommunityPage(WithJohn(null), PerformanceRows)),
+            "other band" => ScriptedHandler.Html(CommunityPage(WithJohn("70%+"), PerformanceRows)),
+            "name in other case" => ScriptedHandler.Html(CommunityPage(WithJohn("90%+", "john doe"), PerformanceRows)),
+            _ => null,
+        };
+        var site = GoodSite();
+        if (badGoals is not null)
+        {
+            site.On(HttpMethod.Get, Https + "goals", [.. Enumerable.Repeat(goodGoals, 9), badGoals]);
+        }
+
+        if (badCommunity is not null)
+        {
+            site.On(HttpMethod.Get, Https + "community", goodCommunity, badCommunity);
+        }
+
+        var (exitCode, lines) = await RunAsync(site);
+
+        Assert.Equal(1, exitCode);
+        Assert.All(lines.Take(14), line => Assert.StartsWith("PASS ", line, StringComparison.Ordinal));
+        Assert.Equal(expected, lines[14]);
+        Assert.Matches(FirstTiming, lines[15]);
+        Assert.Equal("RESULT FAIL", lines[^1]);
+        Assert.Equal(2, site.Requests.Count(r => r == "GET " + Https + "community"));
+        AssertNoDemoShowcaseContent(lines);
+    }
+
+    /// <summary>The good site's bands with "John Doe" (as <paramref name="name"/>) in the row <paramref name="band"/>, or in none.</summary>
+    private static List<(string Label, IReadOnlyList<string> Names)> WithJohn(string? band, string name = "John Doe")
+    {
+        List<(string Label, IReadOnlyList<string> Names)> bands = [];
+        foreach (var (label, names) in CommunityBands)
+        {
+            List<string> kept = [.. names.Where(n => n != "John Doe")];
+            if (label == band)
+            {
+                kept.Add(name);
+            }
+
+            bands.Add((label, kept));
+        }
+
+        return bands;
+    }
+
+    /// <summary>
+    /// No line holds a showcase goal name, note, reason, bare habit name, band or the public display name "John Doe"
+    /// (slice 12 HP-004, tasks.md "Conventions" content scan).
+    /// </summary>
+    private static void AssertNoDemoShowcaseContent(IReadOnlyList<string> lines)
+    {
+        var text = string.Join('\n', lines);
+        Assert.All(
+            [
+                DemoShowcase.DentistReason, DemoShowcase.WorkTripReason, DemoShowcase.VacationReason, DemoShowcase.BackPainNote,
+                DemoShowcase.TiredNote, DemoShowcase.ForgotNote, DemoShowcase.BonusMonthNote, DemoShowcase.CarRepairNote,
+                DemoShowcase.VacationNote, DemoShowcase.BirthdayNote, DemoShowcase.DryWeekNote, DemoShowcase.NoTvNote,
+                DemoShowcase.FootballNote, DemoShowcase.MovieMarathonNote, .. ShowcaseGoalNames,
+                "Yoga", "Language practice", "Saving money", "Alcohol", "Watching TV", DemoShowcase.PublicName.Value, "90%+",
+            ],
+            value => Assert.DoesNotContain(value, text, StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -739,7 +868,7 @@ public sealed class RunnerBehaviourTests
         Assert.Equal(expected, lines[12]);
         // Check 12 passes, except after a refused administrator sign-in, whose last scripted answer repeats for check 12's.
         Assert.Equal(failure == "sign-in" ? RefusedAdministrationLine : GoodAdministrationLine, lines[13]);
-        Assert.Matches(FirstTiming, lines[14]);
+        Assert.Matches(FirstTiming, lines[15]);
         Assert.Equal("RESULT FAIL", lines[^1]);
         AssertNoDemoSuggestionContent(lines);
         if (failure is "queue missing" or "queue link elsewhere")
@@ -752,8 +881,8 @@ public sealed class RunnerBehaviourTests
     [Fact]
     public async Task Demo_community_fails_when_its_sign_in_is_refused_after_reading_the_Community_page()
     {
-        // The administrator and demo1 to demo7 sign in; demo8 goes back to Sign in, and so do check 11's sign-ins, after the
-        // last scripted answer (slice 10).
+        // The administrator and demo1 to demo7 sign in; demo8 goes back to Sign in, and so do check 11's and check 13's
+        // sign-ins, after the last scripted answer (slices 10 and 12).
         var accepted = ScriptedHandler.Redirect(HttpStatusCode.Found, "/");
         var site = GoodSite().On(HttpMethod.Post, Https + "sign-in",
             accepted, accepted, accepted, accepted, accepted, accepted, accepted, accepted, ScriptedHandler.Redirect(HttpStatusCode.Found, "/sign-in"));
@@ -765,7 +894,8 @@ public sealed class RunnerBehaviourTests
         Assert.Equal("FAIL demo community demo8@example.com: the sign-in was refused", lines[11]);
         Assert.Equal("FAIL demo suggestions demo16@example.com: the sign-in was refused", lines[12]);
         Assert.Equal(RefusedAdministrationLine, lines[13]);
-        Assert.Matches(FirstTiming, lines[14]);
+        Assert.Equal("FAIL demo showcase demo23@example.com: the sign-in was refused", lines[14]);
+        Assert.Matches(FirstTiming, lines[15]);
         Assert.Equal("RESULT FAIL", lines[^1]);
         Assert.Single(site.Requests, r => r == "GET " + Https + "community");
         Assert.DoesNotContain(site.Requests, r => r == "GET " + Https + "profile?tab=community");
@@ -799,10 +929,10 @@ public sealed class RunnerBehaviourTests
         IReadOnlyList<(string Habit, string Band, string Contributors)> rows = failure switch
         {
             "contributors" or "band and rows" =>
-                [("Reading", "50%+", "6 contributors"), ("Walking", "Insufficient community data", "fewer than 5"), ("Yoga", "90%+", "6 contributors")],
+                [("Reading", "50%+", "6 contributors"), ("Walking", "Insufficient community data", "fewer than 5"), ("Yoga", "90%+", "5 contributors")],
             "insufficient shown with a band" =>
-                [("Reading", "50%+", "6 contributors"), ("Walking", "Below 50%", "fewer than 5"), ("Yoga", "90%+", "5 contributors")],
-            "habit missing" => [("Reading", "50%+", "6 contributors"), ("Yoga", "90%+", "5 contributors")],
+                [("Reading", "50%+", "6 contributors"), ("Walking", "Below 50%", "fewer than 5"), ("Yoga", "90%+", "6 contributors")],
+            "habit missing" => [("Reading", "50%+", "6 contributors"), ("Yoga", "90%+", "6 contributors")],
             _ => PerformanceRows,
         };
         var page = failure == "status"
@@ -846,7 +976,7 @@ public sealed class RunnerBehaviourTests
 
         Assert.Equal(1, exitCode);
         Assert.Equal(expected, lines[11]);
-        Assert.Single(site.Requests, r => r == "GET " + Https + "community");
+        Assert.Equal(2, site.Requests.Count(r => r == "GET " + Https + "community"));
         AssertNoDemoCommunityContent(lines);
     }
 
@@ -899,7 +1029,7 @@ public sealed class RunnerBehaviourTests
         Assert.Equal("PASS demo community demo8@example.com (8 of 8)", lines[11]);
         Assert.Equal("PASS demo suggestions demo16@example.com (3 of 3)", lines[12]);
         Assert.Equal(RefusedAdministrationLine, lines[13]);
-        Assert.Matches(FirstTiming, lines[14]);
+        Assert.Matches(FirstTiming, lines[15]);
         Assert.Equal("RESULT FAIL", lines[^1]);
     }
 
@@ -1006,7 +1136,7 @@ public sealed class RunnerBehaviourTests
         Assert.Equal("FAIL demo community demo8@example.com: the sign-in was refused", lines[11]);
         Assert.Equal("FAIL demo suggestions demo16@example.com: the sign-in was refused", lines[12]);
         Assert.Equal(RefusedAdministrationLine, lines[13]);
-        Assert.Matches(FirstTiming, lines[14]);
+        Assert.Matches(FirstTiming, lines[15]);
         Assert.Equal("RESULT FAIL", lines[^1]);
         Assert.DoesNotContain(site.Requests, r => r == "GET " + Https + "goals?tab=paused");
     }
@@ -1102,7 +1232,7 @@ public sealed class RunnerBehaviourTests
         Assert.Equal("FAIL demo community demo8@example.com: the sign-in was refused", lines[11]);
         Assert.Equal("FAIL demo suggestions demo16@example.com: the sign-in was refused", lines[12]);
         Assert.Equal(RefusedAdministrationLine, lines[13]);
-        Assert.Matches(FirstTiming, lines[14]);
+        Assert.Matches(FirstTiming, lines[15]);
         Assert.Equal("RESULT FAIL", lines[^1]);
         Assert.DoesNotContain(site.Requests, r => r == "GET " + Https + "goals?tab=ended");
         Assert.DoesNotContain(site.Requests, r => r == "GET " + Https + "profile?tab=history");
@@ -1245,7 +1375,7 @@ public sealed class RunnerBehaviourTests
         Assert.Equal("FAIL demo community demo8@example.com: the sign-in was refused", lines[11]);
         Assert.Equal("FAIL demo suggestions demo16@example.com: the sign-in was refused", lines[12]);
         Assert.Equal(RefusedAdministrationLine, lines[13]);
-        Assert.Matches(FirstTiming, lines[14]);
+        Assert.Matches(FirstTiming, lines[15]);
         Assert.Equal("RESULT FAIL", lines[^1]);
     }
 
@@ -1378,7 +1508,7 @@ public sealed class RunnerBehaviourTests
         Assert.Equal(1, exitCode);
         Assert.Equal("FAIL demo demo1@example.com: 0 of 2 custom habits shown", lines[4]);
         Assert.Equal("FAIL demo demo2@example.com: 0 of 2 custom habits shown", lines[5]);
-        Assert.Equal(7, site.Requests.Count(r => r == "GET " + Https + "goals"));
+        Assert.Equal(8, site.Requests.Count(r => r == "GET " + Https + "goals"));
         Assert.Single(site.Requests, r => r == "GET " + Https + "goals?tab=paused");
         Assert.Single(site.Requests, r => r == "GET " + Https + "goals?tab=ended");
         Assert.Equal(1, site.Requests.Count(r => r == "GET " + Https + "profile"));
@@ -1446,7 +1576,7 @@ public sealed class RunnerBehaviourTests
                 RefusedAdministrationLine,
             ],
             lines.Skip(4).Take(10));
-        Assert.Matches(NoLaterTiming, lines[14]);
+        Assert.Matches(NoLaterTiming, lines[15]);
         Assert.Equal("RESULT FAIL", lines[^1]);
     }
 

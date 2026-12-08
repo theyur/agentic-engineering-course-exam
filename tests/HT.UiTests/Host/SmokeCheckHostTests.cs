@@ -22,7 +22,9 @@ namespace HT.UiTests.Host;
 /// demo community accounts' public display names, catalog habits, bands and figures (slice 9 HP-012), or the demo
 /// suggestions' habit names, messages, reason, senders and state words (slice 10 HP-009, HP-013), or the demo feedback
 /// messages, internal note, deactivation reason and the other demo administration accounts (slice 11 HP-008, HP-010). Slice
-/// 11 adds check 12, <c>demo administration</c>, which the rule-breaking demo password fails too.
+/// 11 adds check 12, <c>demo administration</c>, and slice 12 check 13, <c>demo showcase</c> (with demo23's goal names,
+/// notes, reasons, habit names and "John Doe" never in the output, HP-004), which the rule-breaking demo password fails
+/// too.
 /// </summary>
 [Collection(DerivedDatabaseHostCollection.Name)]
 public sealed partial class SmokeCheckHostTests
@@ -49,7 +51,7 @@ public sealed partial class SmokeCheckHostTests
                 "demo history " + DemoHistoryService.DemoEmail, "demo report " + DemoReportService.DemoEmail,
                 "demo pause " + DemoPauseService.DemoEmail, "demo goal changes " + DemoGoalChangeService.DemoEmail,
                 "demo community " + DemoCommunity.FirstEmail, "demo suggestions " + DemoSuggestions.FirstEmail,
-                "demo administration " + DemoAdministration.DeactivatedEmail,
+                "demo administration " + DemoAdministration.DeactivatedEmail, "demo showcase " + DemoShowcaseService.DemoEmail,
             ],
             result.CheckLines.Select(CheckName));
 
@@ -84,6 +86,10 @@ public sealed partial class SmokeCheckHostTests
         // Slice 11 HP-008: demo19's refused sign-in with the deactivated Notice, the four demo items on the Feedback tab with
         // the Resolved one's note, and the demo accounts' states on the Accounts tab.
         Assert.Equal("PASS demo administration demo19@example.com (3 of 3)", Line(result, "demo administration " + DemoAdministration.DeactivatedEmail));
+
+        // Slice 12 HP-004: demo23's five goal names on Goals and "John Doe" in "90%+" on the Community page; check 10 above
+        // stays 8 of 8 with "Yoga" at 6 contributors, the whole demo data's figure.
+        Assert.Equal("PASS demo showcase demo23@example.com (6 of 6)", Line(result, "demo showcase " + DemoShowcaseService.DemoEmail));
         Assert.Matches(LaterTiming(), result.TimingLine);
         Assert.True(result.LaterRequests >= 1);
     }
@@ -129,6 +135,11 @@ public sealed partial class SmokeCheckHostTests
         Assert.Equal(
             "FAIL demo administration demo19@example.com: deactivated demo account is not refused at sign-in",
             Line(result, "demo administration " + DemoAdministration.DeactivatedEmail));
+
+        // Slice 12 HP-004: demo23 does not exist, so its sign-in is refused.
+        Assert.Equal(
+            "FAIL demo showcase demo23@example.com: the sign-in was refused",
+            Line(result, "demo showcase " + DemoShowcaseService.DemoEmail));
         Assert.EndsWith(", later n/a", result.TimingLine, StringComparison.Ordinal);
     }
 
@@ -253,6 +264,30 @@ public sealed partial class SmokeCheckHostTests
             DemoAdministration.DeactivationReasonText,
             .. DemoAdministration.Emails.Skip(1),
             AdministrationTexts.NotTakingPart,
+
+            // Slice 12 HP-004, HP-005: demo showcase loading's notes, reasons and goal names, the five bare habit names and
+            // the public display name "John Doe".
+            DemoShowcase.DentistReason,
+            DemoShowcase.WorkTripReason,
+            DemoShowcase.VacationReason,
+            DemoShowcase.BackPainNote,
+            DemoShowcase.TiredNote,
+            DemoShowcase.ForgotNote,
+            DemoShowcase.BonusMonthNote,
+            DemoShowcase.CarRepairNote,
+            DemoShowcase.VacationNote,
+            DemoShowcase.BirthdayNote,
+            DemoShowcase.DryWeekNote,
+            DemoShowcase.NoTvNote,
+            DemoShowcase.FootballNote,
+            DemoShowcase.MovieMarathonNote,
+            .. DemoShowcase.GoalNames,
+            "Yoga",
+            "Language practice",
+            "Saving money",
+            "Alcohol",
+            "Watching TV",
+            DemoShowcase.PublicName.Value,
         ];
         Assert.All(forbidden, value => Assert.DoesNotContain(value, text, StringComparison.OrdinalIgnoreCase));
         return (result, text);
