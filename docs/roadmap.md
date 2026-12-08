@@ -1,6 +1,6 @@
 ---
 status: living
-updated_at: "2026-12-05"
+updated_at: "2026-12-08"
 ---
 
 # Roadmap — Habit Tracker
@@ -39,6 +39,7 @@ in its idea brief, which assumed the catalog also carried the account foundation
 | 9 | `community` | People who opt in appear in Consistency Bands under a public display name, and catalog habits show aggregate performance. Anyone, including anonymous visitors, sees these views; no private data is exposed. | §7 | 2, 6 | 7 | — | shipped | [010](../specs/010-community/spec.md) |
 | 10 | `suggest-for-catalog` | A user can offer a custom habit to the catalog; an administrator approves, edits or rejects it. | §4, §8 | 2, 4 | — | — | shipped | [011](../specs/011-suggest-for-catalog/spec.md) |
 | 11 | `administration` | Administrators review user feedback and deactivate or reactivate accounts, still without access to private tracking data. | §8; ARCH §4 | 1 | 9 | — | shipped | [012](../specs/012-administration/spec.md) |
+| 12 | `showcase-demo` | Reviewers see one ordinary user's season: `demo23` ("John Doe") with five goals and about fifteen weeks of history, misses, partial results, excusals and a vacation, and a place in the community. Demo data only. | §10 | 5–9 | — | Now | tasks ready | [013](../specs/013-showcase-demo/spec.md) |
 
 SPEC §10 (demonstration data) is cross-cutting: every user-facing slice extends the demo data
 (constitution VI), and slice 3 makes it reachable for reviewers.
@@ -112,6 +113,9 @@ Only what the order depends on. Scope is decided in each spec.
 11. **`administration`**: deactivation must end access (session revalidation, ARCH §4) and suspend
     community participation. A deactivated account sees a notice on sign-in (`design/pages/PageSignIn`).
     Whichever of slices 9 and 11 lands second covers the suspension.
+12. **`showcase-demo`** adds demo data only (a tenth startup task, ADR 0036). By owner decision it skips the
+    acceptance-test flow (critic review only, spec OD-1): its status goes from `specified` to `planned` and on
+    without the three AC states, although the task is on the AC surface. Not a precedent for slices that add behaviour.
 
 ### Pages across slices
 
