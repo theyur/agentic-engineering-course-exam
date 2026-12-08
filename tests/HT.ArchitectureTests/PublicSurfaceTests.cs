@@ -284,6 +284,7 @@ public sealed class PublicSurfaceTests
     [InlineData("HT.Application.Operator", "DemoShowcaseAccountOutcome")]
     [InlineData("HT.Application.Operator", "DemoShowcase")]
     [InlineData("HT.Application.Operator", "DemoShowcaseService")]
+    [InlineData("HT.Application.Operator", "DemoCommunityExpectations")]
     public void TheNewRecordingTypesHaveNoNodaTimeTypeInTheirSignatures(string ns, string typeName)
     {
         var types = new[] { ArchitectureModel.Domain, ArchitectureModel.Application }

@@ -18,7 +18,9 @@ namespace HT.UnitTests.Application.Operator;
 /// seven days of the week of Monday 14 December 2026, so every weekday of R is covered; the run time is 10:00 UTC on R.
 /// The expected data is built here from the spec's offsets, not taken from the code under test, and the figures are
 /// computed through the real <see cref="Evaluator"/>, <see cref="Consistency"/>, <see cref="Streaks"/> and
-/// <see cref="TrendBuilder"/>, as the goal's report computes them.
+/// <see cref="TrendBuilder"/>, as the goal's report computes them. Part 3 (FR-012, US2-AS2, HP-004, research R-04) adds
+/// John to the participants of <see cref="DemoCommunity.For"/> and computes the community figures through
+/// <see cref="CountedResults"/> and <see cref="CommunityFigures"/>, as <c>DemoCommunityTests</c> does for slice 9.
 /// </summary>
 public sealed class DemoShowcaseTests
 {
@@ -35,6 +37,8 @@ public sealed class DemoShowcaseTests
     private static readonly Dictionary<string, HabitId> Habits = new(StringComparer.Ordinal)
     {
         ["Yoga"] = new HabitId(Guid.Parse("8d1c0000-0000-4000-8000-000000000001")),
+        ["Reading"] = new HabitId(Guid.Parse("8d1c0000-0000-4000-8000-000000000002")),
+        ["Walking"] = new HabitId(Guid.Parse("8d1c0000-0000-4000-8000-000000000003")),
         ["Language practice"] = new HabitId(Guid.Parse("8d1c0000-0000-4000-8000-000000000004")),
         ["Saving money"] = new HabitId(Guid.Parse("8d1c0000-0000-4000-8000-000000000005")),
         ["Alcohol"] = new HabitId(Guid.Parse("8d1c0000-0000-4000-8000-000000000006")),
@@ -590,6 +594,110 @@ public sealed class DemoShowcaseTests
                 Assert.Equal(EvaluationState.Paused, e.State));
         }
     }
+
+    // ---- Part 3: the community (FR-012, US2-AS2, HP-004) ----
+
+    [Fact]
+    public void FR_012_on_Monday_14_December_John_has_68_of_75_counted_results_in_90_plus()
+    {
+        var now = RunTime(Monday14December);
+
+        var john = John(Monday14December, now);
+
+        Assert.Equal((68, 75), (john.Results.Count(r => r.IsMet), john.Results.Count));
+        Assert.Equal(
+            [("Yoga", 10, 11), ("Language practice", 26, 28), ("Saving money", 3, 4), ("Alcohol", 3, 4), ("Watching TV", 26, 28)],
+            HabitNames.Select(name =>
+            {
+                var onHabit = john.Results.Where(r => r.Habit == Habits[name]).ToList();
+                return (name, onHabit.Count(r => r.IsMet), onHabit.Count);
+            }));
+        Assert.Equal(ConsistencyBand.NinetyPlus, CommunityFigures.BandOf(john));
+    }
+
+    [Theory]
+    [MemberData(nameof(RunDates))]
+    public void FR_012_US2_AS2_with_John_the_bands_and_the_performance_are_those_of_the_spec(DateOnly runDate, DayOfWeek day)
+    {
+        Assert.Equal(day, runDate.DayOfWeek);
+        var now = RunTime(runDate);
+        var slice9 = Slice9Participants(runDate, now);
+        var john = John(runDate, now);
+
+        var alone = CommunityFigures.Of(slice9);
+        var figures = CommunityFigures.Of([.. slice9, john]);
+
+        // John qualifies and is in "90%+", the band of DemoShowcase.SignInBand.
+        Assert.True(john.Results.Count >= 10);
+        Assert.Equal(ConsistencyBand.NinetyPlus, CommunityFigures.BandOf(john));
+        Assert.Equal(DemoShowcase.SignInBand, CommunityFigures.BandOf(john));
+        Assert.Contains(DemoShowcase.PublicName, figures.Bands.Single(b => b.Band == ConsistencyBand.NinetyPlus).Names);
+
+        // Every slice 9 participant keeps its band.
+        Assert.All(slice9, p => Assert.Equal(CommunityFigures.BandOf(p), BandIn(figures, p.Name)));
+        Assert.All(DemoCommunity.ExpectedBands, expected => Assert.Equal(expected.Band, BandIn(figures, expected.Name)));
+        Assert.Equal(alone.InABand + 1, figures.InABand);
+
+        // "Yoga" "90%+" with 6 contributors; "Reading" and "Walking" as slice 9; the four other showcase habits insufficient.
+        Assert.Equal(CatalogHabitPerformance.Sufficient(ConsistencyBand.NinetyPlus, 6), figures.PerformanceOf(Habits["Yoga"]));
+        Assert.Equal(alone.PerformanceOf(Habits["Reading"]), figures.PerformanceOf(Habits["Reading"]));
+        Assert.Equal(alone.PerformanceOf(Habits["Walking"]), figures.PerformanceOf(Habits["Walking"]));
+        Assert.All(HabitNames.Skip(1), name =>
+        {
+            Assert.Equal(CatalogHabitPerformance.Insufficient, figures.PerformanceOf(Habits[name]));
+            Assert.True(Contributors([.. slice9, john], Habits[name]) < 5);
+        });
+
+        // The smoke check's expectation equals the computed performance on the whole demo data.
+        Assert.All(DemoCommunityExpectations.WholeDemoDataPerformance, expected =>
+        {
+            var performance = figures.PerformanceOf(Habits[expected.Habit.Value]);
+            Assert.Equal((expected.Band, expected.Contributors), (performance.Band, performance.Contributors));
+            Assert.Equal(expected.Band is not null, performance.IsSufficient);
+        });
+        Assert.All(DemoShowcase.CommunityContributions, c => Assert.Equal(c.Band, figures.PerformanceOf(Habits[c.Habit.Value]).Band));
+    }
+
+    [Fact]
+    public void WholeDemoDataPerformance_differs_from_slice_9s_expected_performance_only_in_the_Yoga_row()
+    {
+        var whole = DemoCommunityExpectations.WholeDemoDataPerformance;
+        var slice9 = DemoCommunity.ExpectedPerformance;
+
+        Assert.Equal(slice9.Select(r => r.Habit), whole.Select(r => r.Habit));
+        Assert.Equal(
+            [("Yoga", (ConsistencyBand?)ConsistencyBand.NinetyPlus, (int?)6), ("Reading", ConsistencyBand.FiftyPlus, 6), ("Walking", null, null)],
+            whole.Select(r => (r.Habit.Value, r.Band, r.Contributors)));
+        Assert.Equal(
+            ["Yoga"],
+            whole.Zip(slice9).Where(pair => pair.First != pair.Second).Select(pair => pair.First.Habit.Value));
+    }
+
+    private static ConsistencyBand? BandIn(CommunityFigures figures, PublicDisplayName name) =>
+        figures.Bands.SingleOrDefault(b => b.Names.Contains(name))?.Band;
+
+    /// <summary>The qualified participants with at least one counted result on <paramref name="habit"/>.</summary>
+    private static int Contributors(IReadOnlyList<CommunityParticipant> participants, HabitId habit) =>
+        participants.Count(p => CommunityFigures.BandOf(p) is not null && p.Results.Any(r => r.Habit == habit));
+
+    /// <summary>John Doe with the counted results of the five showcase goals, each with its excusals and pause, at <paramref name="now"/>.</summary>
+    private static CommunityParticipant John(DateOnly runDate, DateTimeOffset now) =>
+        new(
+            DemoShowcase.PublicName,
+            [.. DemoShowcase.For(runDate).SelectMany(g => CountedResults.Of(ToGoal(g.History), GoalRecords(g.History), ExemptionsOf(g), now))]);
+
+    /// <summary>Each slice 9 account that takes part, with the counted results of all its goals at <paramref name="now"/>.</summary>
+    private static List<CommunityParticipant> Slice9Participants(DateOnly runDate, DateTimeOffset now) =>
+    [
+        .. DemoCommunity.For(runDate)
+            .Where(a => a.PublicDisplayName is not null)
+            .Select(a => new CommunityParticipant(
+                a.PublicDisplayName!.Value,
+                [.. a.Goals.SelectMany(g => CountedResults.Of(ToGoal(g), GoalRecords(g), GoalExemptions.None, now))])),
+    ];
+
+    private static List<GoalRecord> GoalRecords(DemoHistoryGoal goal) =>
+        [.. goal.Records.Select(r => new GoalRecord(new RecordId(Guid.NewGuid()), r.Date, r.Value))];
 
     // ---- Helpers ----
 

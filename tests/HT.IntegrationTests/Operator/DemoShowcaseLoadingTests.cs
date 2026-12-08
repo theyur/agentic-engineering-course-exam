@@ -23,7 +23,8 @@ namespace HT.IntegrationTests.Operator;
 /// Server: demo showcase loading, run on its own after the seed catalog, creates <c>demo23@example.com</c> taking part as
 /// "John Doe" with the goals, records, notes, excusals and pause of FR-004 to FR-009 in one transaction, and
 /// <c>demo23</c>'s goals read through the existing use cases at the run time give the plan's figures and every FR-010
-/// state. Each test resets <c>HT-IT-SEED</c> with <see cref="HtDatabase.ResetAsync"/> and builds its own provider with
+/// state; run after every earlier startup task (US2-AS1, US2-AS2, FR-012, SC-003), the anonymous community views show
+/// "John Doe" in "90%+" and "Yoga" in "90%+" with 6 contributors. Each test resets <c>HT-IT-SEED</c> with <see cref="HtDatabase.ResetAsync"/> and builds its own provider with
 /// its own <see cref="FakeTimeProvider"/>, so <see cref="SeedDatabaseFixture.Clock"/> is never set or moved. The default
 /// zone is UTC, so the run date R is the UTC date of the run time. The names this class creates itself have the prefix
 /// "It Ds" or "it-ds-".
@@ -179,6 +180,57 @@ public sealed class DemoShowcaseLoadingTests(SeedDatabaseFixture database)
 
         Assert.Equal([12, 14, 12, 12, 14], bars);
     }
+
+    [Theory]
+    [MemberData(nameof(RunTimes))]
+    public async Task US2_AS1_AS2_FR_012_SC_003_after_every_startup_task_the_community_views_show_John_Doe_and_Yoga_with_6_contributors(
+        DateTimeOffset runTime, DayOfWeek day)
+    {
+        Assert.Equal(day, DateOnly.FromDateTime(runTime.UtcDateTime).DayOfWeek);
+        await using var services = await ResetAndBuildAsync(runTime);
+        await LoadEveryEarlierTaskAsync(services);
+
+        AssertCreated(Assert.Single((await LoadAsync(services)).Accounts));
+
+        // Read as an anonymous visitor: the community views take no acting user.
+        var community = await WithAsync<CommunityService, CommunityResult>(services, s => s.GetCommunityAsync(None));
+        Assert.Equal(CommunityViewOutcome.Found, community.Outcome);
+        var bands = community.Community.Bands.Bands.ToDictionary(b => b.Label, b => b.Names, StringComparer.Ordinal);
+        Assert.Equal(["Demo Ada", "Demo Ben", "John Doe"], bands["90%+"]);
+        Assert.Equal(["Demo Cleo", "Demo Dan"], bands["70%+"]);
+        Assert.Equal(["Demo Eva"], bands["50%+"]);
+        Assert.Equal(["Demo Finn"], bands["Below 50%"]);
+        Assert.All(DemoCommunity.ExpectedBands, expected =>
+            Assert.Contains(expected.Name.Value, community.Community.Bands.Bands.Single(b => b.Band == expected.Band).Names));
+        Assert.Equal(7, community.Community.Bands.Participants);
+
+        var performance = community.Community.Performance.ToDictionary(p => p.HabitName, StringComparer.Ordinal);
+        Assert.Equal(
+            (true, (ConsistencyBand?)ConsistencyBand.NinetyPlus, (int?)6, "90%+", "6 contributors"),
+            Row(performance["Yoga"]));
+        Assert.Equal((true, (ConsistencyBand?)ConsistencyBand.FiftyPlus, (int?)6, "50%+", "6 contributors"), Row(performance["Reading"]));
+        foreach (var habit in new[] { "Walking", "Language practice", "Saving money", "Alcohol", "Watching TV" })
+        {
+            Assert.Equal((false, (ConsistencyBand?)null, (int?)null, "Insufficient community data", "fewer than 5"), Row(performance[habit]));
+        }
+
+        Assert.All(DemoCommunityExpectations.WholeDemoDataPerformance, expected =>
+            Assert.Equal((expected.Band, expected.Contributors), (performance[expected.Habit.Value].Band, performance[expected.Habit.Value].Contributors)));
+
+        // Nothing of the content scan other than "John Doe" and the habit names where the views show them, and never the email.
+        var texts = community.Community.Bands.Bands
+            .SelectMany(b => new[] { b.Label, b.CountText }.Concat(b.Names))
+            .Append(community.Community.Bands.ParticipantsText)
+            .Concat(community.Community.Performance.SelectMany(p => new[] { p.HabitName, p.BandText, p.ContributorsText }))
+            .ToList();
+        string[] showable = ["John Doe", .. ShowcaseHabits.Select(h => h.Name)];
+        string[] protectedValues = [.. ContentValues().Except(showable, StringComparer.Ordinal), Demo23, "demo23"];
+        Assert.All(texts, text => Assert.DoesNotContain(protectedValues, value => text.Contains(value, StringComparison.OrdinalIgnoreCase)));
+        Assert.Contains("John Doe", texts);
+    }
+
+    private static (bool, ConsistencyBand?, int?, string, string) Row(CatalogHabitPerformanceView view) =>
+        (view.IsSufficient, view.Band, view.Contributors, view.BandText, view.ContributorsText);
 
     [Fact]
     public async Task FR_004_with_Yoga_unpublished_the_Yoga_goal_is_left_out_with_all_its_data_and_the_results_are_unchanged()
@@ -395,6 +447,29 @@ public sealed class DemoShowcaseLoadingTests(SeedDatabaseFixture database)
     {
         var loaded = await WithAsync<DemoDataService, DemoLoadingResult>(services, s => s.LoadAsync(DemoPassword, None));
         Assert.Equal(DemoLoadingOutcome.Loaded, loaded.Outcome);
+    }
+
+    /// <summary>
+    /// The seed catalog and every demo task before demo showcase loading, in the host's startup order (demo loading,
+    /// demo history, demo report, demo pause, demo goal-change, demo community, demo suggestion and demo administration
+    /// loading), each creating its accounts.
+    /// </summary>
+    private static async Task LoadEveryEarlierTaskAsync(IServiceProvider services)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var provider = scope.ServiceProvider;
+        Assert.Equal(DemoLoadingOutcome.Loaded, (await provider.GetRequiredService<DemoDataService>().LoadAsync(DemoPassword, None)).Outcome);
+        Assert.Equal(DemoAccountOutcome.Created, Assert.Single((await provider.GetRequiredService<DemoHistoryService>().LoadAsync(DemoPassword, None)).Accounts).Outcome);
+        Assert.Equal(DemoAccountOutcome.Created, Assert.Single((await provider.GetRequiredService<DemoReportService>().LoadAsync(DemoPassword, None)).Accounts).Outcome);
+        Assert.Equal(DemoAccountOutcome.Created, Assert.Single((await provider.GetRequiredService<DemoPauseService>().LoadAsync(DemoPassword, None)).Accounts).Outcome);
+        Assert.Equal(DemoAccountOutcome.Created, Assert.Single((await provider.GetRequiredService<DemoGoalChangeService>().LoadAsync(DemoPassword, None)).Accounts).Outcome);
+        Assert.All((await provider.GetRequiredService<DemoCommunityService>().LoadAsync(DemoPassword, None)).Accounts,
+            a => Assert.Equal(DemoCommunityAccountOutcome.Created, a.Outcome));
+        Assert.All((await provider.GetRequiredService<DemoSuggestionService>().LoadAsync(DemoPassword, None)).Accounts,
+            a => Assert.Equal(DemoSuggestionAccountOutcome.Created, a.Outcome));
+        var administration = await provider.GetRequiredService<DemoAdministrationService>().LoadAsync(DemoPassword, None);
+        Assert.Equal(DemoAdministrationLoadingOutcome.Loaded, administration.Outcome);
+        Assert.All(administration.Accounts, a => Assert.Equal(DemoAdministrationAccountOutcome.Created, a.Outcome));
     }
 
     private static Task<DemoShowcaseLoadingResult> LoadAsync(IServiceProvider services) =>
