@@ -16,6 +16,7 @@ public sealed class FakeCatalogHabitStore : ICatalogHabitStore
     private bool _refuseNameOnNextWrite;
     private int _swapsToFail;
     private CatalogHabitState? _stateOnNextFailedSwap;
+    private Action? _beforeNextNameKeyRead;
 
     /// <summary>Writes that changed the store: creates, updates and state swaps.</summary>
     public int WriteCount { get; private set; }
@@ -214,8 +215,19 @@ public sealed class FakeCatalogHabitStore : ICatalogHabitStore
         }
     }
 
+    /// <summary>
+    /// An action run once, at the start of the next <see cref="NameKeyExistsAsync"/>, outside the lock, and then
+    /// cleared. A test sets it to let a rival decision land between a use case's earlier reads and its name read.
+    /// </summary>
+    public Action? BeforeNextNameKeyRead
+    {
+        get => Volatile.Read(ref _beforeNextNameKeyRead);
+        set => Volatile.Write(ref _beforeNextNameKeyRead, value);
+    }
+
     public Task<bool> NameKeyExistsAsync(string key, HabitId? except, CancellationToken cancellationToken)
     {
+        Interlocked.Exchange(ref _beforeNextNameKeyRead, null)?.Invoke();
         lock (_gate)
         {
             NameKeyReads++;

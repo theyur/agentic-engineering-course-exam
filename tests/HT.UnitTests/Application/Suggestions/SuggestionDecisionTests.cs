@@ -272,6 +272,30 @@ public sealed class SuggestionDecisionTests
     }
 
     [Fact]
+    public async Task HP010_a_rival_decision_stored_before_the_name_read_is_NotWaiting_not_NameTaken()
+    {
+        // The rival stores its catalog habit and decides the suggestion in one transaction; here it lands after this
+        // decision's waiting read and before its name read, so the name is taken by the rival's own habit.
+        var id = Waiting();
+        var rival = Catalog("Cold showers", CatalogHabitState.Draft);
+        _catalog.BeforeNextNameKeyRead = () =>
+        {
+            _catalog.Add(rival);
+            _suggestions.TryDecideAsync(
+                    id, SuggestionDecisionCommand.SaveAsDraft(rival.Definition, rival.SuggestedStartingGoals), Sent, CancellationToken.None)
+                .GetAwaiter().GetResult();
+        };
+
+        var result = await Approve(id, ColdShowers());
+
+        Assert.Equal(
+            (SuggestionDecisionOutcome.NotWaiting, "This suggestion is not waiting for review.", (HabitId?)null),
+            (result.Outcome, result.Message, result.CatalogHabitId));
+        Assert.Equal(1, _suggestions.DecideCalls);
+        Assert.Equal(HabitSuggestionState.SavedAsDraft, Assert.Single(_suggestions.Suggestions).State);
+    }
+
+    [Fact]
     public async Task US3_AS11_a_decided_or_unknown_suggestion_is_NotWaiting_for_every_decision_with_no_write()
     {
         var decided = Decided();
