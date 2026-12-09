@@ -1,6 +1,6 @@
 ---
 status: living
-updated_at: "2026-12-08"
+updated_at: "2026-12-09"
 ---
 
 # Roadmap — Habit Tracker
@@ -40,6 +40,7 @@ in its idea brief, which assumed the catalog also carried the account foundation
 | 10 | `suggest-for-catalog` | A user can offer a custom habit to the catalog; an administrator approves, edits or rejects it. | §4, §8 | 2, 4 | — | — | shipped | [011](../specs/011-suggest-for-catalog/spec.md) |
 | 11 | `administration` | Administrators review user feedback and deactivate or reactivate accounts, still without access to private tracking data. | §8; ARCH §4 | 1 | 9 | — | shipped | [012](../specs/012-administration/spec.md) |
 | 12 | `showcase-demo` | Reviewers see one ordinary user's season: `demo23` ("John Doe") with five goals and about fifteen weeks of history, misses, partial results, excusals and a vacation, and a place in the community. Demo data only. | §10 | 5–9 | — | — | shipped | [013](../specs/013-showcase-demo/spec.md) |
+| 13 | `mcp-integration` | Registered users can give an external AI assistant revocable, read-only access to their own tracking data and existing public community views. | §3, §5–7, §10; ARCH §2, §4 | 1, 3–9, 11 | 12 | Now | specified | [014](../specs/014-mcp-integration/spec.md) |
 
 SPEC §10 (demonstration data) is cross-cutting: every user-facing slice extends the demo data
 (constitution VI), and slice 3 makes it reachable for reviewers.
