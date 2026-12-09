@@ -10,7 +10,9 @@ Two checks guard it:
   assemblies only, which carry no package graph, so a package the surface gained after /speckit-ac-init would be
   missing there. The FAIL message lists the `dotnet add` lines that fix it; nothing is added automatically.
 - Logic: no listing line may hold a statement outside string literals and comments; a reference assembly has only
-  `throw null` bodies.
+  `throw null` bodies. The one exception is the forwarding call ilspycmd itself writes for an explicit interface
+  implementation it rebuilds from a `.override` directive (`return this.MoveNext();` in an iterator class), and only
+  directly under ilspycmd's comment that names the same method.
 - Friends: an InternalsVisibleTo friend of an exported assembly may not be the AC project's own assembly (its
   AssemblyName in ref mode, compared case-insensitively, the public key ignored). The names come from the listing's
   `[assembly: InternalsVisibleTo(...)]` lines, which is what the compiler honours (csproj, props and `.cs` forms
@@ -43,6 +45,11 @@ CONFIGURATION = "Debug"
 # by `:` is the attribute target of `[return: NotNullIfNotNull(...)]`, not a statement. Scanned line by line on
 # code_only(listing).
 LOGIC = re.compile(r"\breturn\b(?!\s*:)|\bif\s*\(|\bfor(each)?\s*\(|\bwhile\s*\(|\bswitch\b|\bawait\b|\btry\b")
+# ilspycmd's comment above an explicit interface implementation it rebuilds from a `.override` directive, and the
+# one forwarding call it writes as that implementation's body (see ilspy_forwarder).
+ILSPY_OVERRIDE = re.compile(r"^\t*//ILSpy generated this explicit interface implementation from \.override directive "
+                            r"in (?P<name>\w+)\r?$")
+ILSPY_FORWARD = re.compile(r"^\t*(?:return )?this\.(?P<name>\w+)\(\);\r?$")
 # A type declaration as ilspycmd writes it: tab indentation, modifiers, keyword. Body braces are on their own lines.
 TYPE_DECL = re.compile(r"^(?P<indent>\t*)(?P<mods>(?:(?:public|internal|private|protected|sealed|abstract|static|"
                        r"readonly|partial|file|unsafe|ref|new)\s+)*)(?:class|struct|interface|enum|record|delegate)\s")
@@ -156,9 +163,24 @@ def code_lines(listing):
     return lines, code
 
 
+def ilspy_forwarder(lines, i):
+    """True when line i is the forwarding call that ilspycmd writes, not the DLL, for an explicit interface
+    implementation it rebuilds from a `.override` directive: the line just before is exactly ILSpy's comment
+    naming method M, and line i is exactly `this.M();` or `return this.M();`. A reference assembly's compiler-generated
+    iterator class gets one for `bool IEnumerator.MoveNext()`. Any other line, or a forwarder to another method,
+    is not one."""
+    if i == 0:
+        return False
+    comment, call = ILSPY_OVERRIDE.match(lines[i - 1]), ILSPY_FORWARD.match(lines[i])
+    return bool(comment and call and comment["name"] == call["name"])
+
+
 def logic_lines(listing):
-    """The listing lines (stripped, otherwise as written) that hold a statement outside literals and comments."""
-    return [line.strip() for line, scanned in zip(*code_lines(listing)) if LOGIC.search(scanned)]
+    """The listing lines (stripped, otherwise as written) that hold a statement outside literals and comments,
+    except ilspycmd's own forwarders (ilspy_forwarder)."""
+    lines, code = code_lines(listing)
+    return [line.strip() for i, (line, scanned) in enumerate(zip(lines, code))
+            if LOGIC.search(scanned) and not ilspy_forwarder(lines, i)]
 
 
 def friends(listing):
