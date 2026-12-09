@@ -1,0 +1,11 @@
+{
+  "group": "sources",
+  "feature": "specs/014-mcp-integration",
+  "files": {
+    "specs/014-mcp-integration/acceptance.md": "ca7da8b03b7b3739b6c86c61efee7f604a8d704eaf5410f7f216c9bfc5679002"
+  },
+  "spec": {
+    "path": "specs/014-mcp-integration/spec.md",
+    "sha256": "4f43afc568143ec7dd7c690136c8caeafa96e91d63c8da127dd35cd910aa501b"
+  }
+}
