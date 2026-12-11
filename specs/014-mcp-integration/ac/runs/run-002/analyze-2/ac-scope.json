@@ -1,0 +1,8 @@
+{
+  "scope": "full",
+  "reasons": [
+    "full requested"
+  ],
+  "warnings": [],
+  "command": "dotnet test tests/HT.AcceptanceTests/HT.AcceptanceTests.csproj --no-build --results-directory specs/014-mcp-integration/ac/runs/run-002/analyze-2 --logger \"trx;LogFileName=ac-results.trx\""
+}

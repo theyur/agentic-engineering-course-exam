@@ -1,0 +1,10 @@
+{
+  "scope": "current",
+  "reasons": [
+    "only F014's tests (acTestFilter)"
+  ],
+  "warnings": [
+    "spec.md names F001 (001-accounts-and-access), F002 (002-habit-catalog), F004 (004-goals), F005 (005-recording-and-evaluation), F006 (006-note-editing), F007 (007-personal-reports), F008 (008-excusals-and-pauses), F009 (009-goal-changes), F010 (010-community), F012 (012-administration), F013 (013-showcase-demo): a SUPERSEDED result shows up only in a full run; run /speckit-ac-tests-analyze full if this feature changes their behaviour"
+  ],
+  "command": "dotnet test tests/HT.AcceptanceTests/HT.AcceptanceTests.csproj --no-build --results-directory specs/014-mcp-integration/ac/runs/run-001/analyze-2 --logger \"trx;LogFileName=ac-results.trx\" --filter Category=F014"
+}
