@@ -34,6 +34,7 @@ public sealed partial class DeactivatedHandlingGuardTests
     private static readonly Dictionary<string, Type> TestClasses = new(StringComparer.Ordinal)
     {
         ["Account/ChangePasswordForm.razor"] = typeof(ChangePasswordFormTests),
+        ["Account/McpAccess.razor"] = typeof(McpAccessTests),
         ["Account/NameForm.razor"] = typeof(NameFormTests),
         ["Account/TimeZoneForm.razor"] = typeof(TimeZoneFormTests),
         ["Administration/DeactivateDialog.razor"] = typeof(DeactivateDialogTests),

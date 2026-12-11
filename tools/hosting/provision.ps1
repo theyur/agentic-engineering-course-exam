@@ -295,8 +295,8 @@ foreach ($rule in $rules) {
 Write-Step 6 'app settings'
 Invoke-Az @('webapp', 'config', 'appsettings', 'set', '--name', $WebAppName, '--resource-group', $ResourceGroup,
     '--settings', 'DataProtection__KeysDirectory=/home/data-protection-keys', 'ASPNETCORE_FORWARDEDHEADERS_ENABLED=true',
-    '--output', 'none') | Out-Null
-Write-Info 'DataProtection__KeysDirectory and ASPNETCORE_FORWARDEDHEADERS_ENABLED set'
+    "Mcp__PublicOrigin=$baseUrl", '--output', 'none') | Out-Null
+Write-Info 'DataProtection__KeysDirectory, ASPNETCORE_FORWARDEDHEADERS_ENABLED and Mcp__PublicOrigin set'
 
 # Only the names of the stored settings are fetched; a stored value is never read.
 $storedSettings = Get-AzNames @('webapp', 'config', 'appsettings', 'list', '--name', $WebAppName, '--resource-group', $ResourceGroup)

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using HT.Domain.Evaluation;
 using HT.Domain.Goals;
 
@@ -40,6 +41,20 @@ internal static class AttemptEntries
         GoalTimeline.LastDate(goal, number) is { } last
             ? GoalTimeline.EntriesThrough(goal, number, last)
             : GoalTimeline.EntriesThrough(goal, number, TimingDateOf(goal, number).AddDays(FirstEntryDays));
+
+    /// <summary>Gets the whole overlapping entries whose calendar and grace instants can be evaluated.</summary>
+    internal static bool TryOverlapping(
+        Goal goal, int number, DateOnly from, DateOnly through, [NotNullWhen(true)] out IReadOnlyList<CalendarEntry>? entries)
+    {
+        if (GoalTimeline.TryAttemptEntries(goal, number, from, through, out entries)
+            && entries.All(entry => entry.Ends <= DateTimeOffset.MaxValue - GracePeriod.Length))
+        {
+            return true;
+        }
+
+        entries = null;
+        return false;
+    }
 
     /// <summary>Whether attempt <paramref name="number"/> is ended with no commitment or period (HP-001's "ended before it began").</summary>
     internal static bool HasNoDate(Goal goal, int number) =>

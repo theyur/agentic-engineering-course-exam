@@ -73,6 +73,7 @@ public sealed class HostFixture : WebApplicationFactory<Program>, IAsyncLifetime
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        builder.UseSetting("Mcp:PublicOrigin", "https://localhost");
         builder.UseSetting("ConnectionStrings:HabitTracker", ConnectionString);
         builder.UseSetting("Operator:AdministratorEmail", AdministratorEmail);
         builder.UseSetting("Operator:AdministratorPassword", AdministratorPassword);

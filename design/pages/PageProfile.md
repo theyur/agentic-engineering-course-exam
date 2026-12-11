@@ -88,3 +88,15 @@ The last part of the preview shows Profile as slice 10 builds it (HP-001, HP-011
   The rows stay in name order. The state comes from the owner's own read; nothing else of the page changes.
 - Account tab: the Name field's help is now "Home uses it to greet you. Administrators see it only on habits you suggest for the catalog." (`NameForm.Help`, HP-011, ADR 0031). It was replaced in the slice 4 states above too; everything else of the tab is slice 4's.
 - An administrator's Profile: unchanged (no Tabs, no custom habits).
+
+## Slice 14 state
+
+The Account tab for an active registered user adds an “MCP access” card after Account. It uses ordinary page forms with antiforgery. Administrator, visitor and deactivated account views have no MCP access card.
+
+- “No valid token” covers never issued, revoked and expired. Show “Generate token” and omit issuance and expiry timestamps.
+- “Valid token” shows “Issued” and “Expires” in UTC, with “Replace token” and “Revoke token” actions.
+- The successful generation or replacement response adds a status notice with a selectable “Access token” field and “Copy token”. The notice says “Copy this token now. It won’t be shown again.” Later page views show only the status. Revocation shows “Token revoked.” and the no-valid-token state.
+- All three states share the “Connect an assistant” guidance. It shows the environment’s MCP endpoint with “Copy endpoint”. The private setup examples for LM Studio, Claude Code and Codex each have a labelled, selectable field and copy button. Their token values are placeholders, including on the one-time reveal response. Use the matching examples in the feature quickstart.
+- Explain read-only access to goal and habit names, including custom habit names, units, results, amounts and figures. Notes and reasons stay private. Cloud providers may receive the data. Local inference does not rule out client logging or transmission.
+- Explain that only one token is valid, it expires after 30 days, and it can be revoked. Keep it secret and replace the client’s token after rotating it. A hosted demo refresh removes the token. Others sharing the demo account can replace it.
+- Show copy feedback in a polite status region. If clipboard access fails, the field remains selectable.

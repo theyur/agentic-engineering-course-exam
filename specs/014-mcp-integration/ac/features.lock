@@ -1,0 +1,7 @@
+{
+  "group": "features",
+  "feature": "specs/014-mcp-integration",
+  "files": {
+    "tests/HT.AcceptanceTests/Features/F014/mcp-integration.feature": "c23a969ae83e23dd1fd63850eac314874df52069fc4c05146fe7178264015c6c"
+  }
+}

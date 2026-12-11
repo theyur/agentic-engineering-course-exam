@@ -55,14 +55,15 @@ It runs eight steps and prints their names and non-secret identifiers only:
 3. web app configuration, container logging to the file system, log retention set to 30 days and read back;
 4. SQL server (administrator login `htsqladmin`) and the connection string `HabitTracker`;
 5. the Basic database and the firewall rules `webapp-out-<n>` for the web app's possible outbound addresses;
-6. app settings: `DataProtection__KeysDirectory`, `ASPNETCORE_FORWARDEDHEADERS_ENABLED` and the three values
-   above;
+6. app settings including `DataProtection__KeysDirectory`, `ASPNETCORE_FORWARDEDHEADERS_ENABLED`,
+   `Mcp__PublicOrigin` and the three operator values above;
 7. Entra application `<app>-github-deploy`, its service principal, the federated credential
    `github-environment-demo` and the role Contributor on the resource group;
 8. GitHub environment `demo` and its variables.
 
 It ends with the published address. Each step is idempotent, so run the script again after any change: it
-creates what is missing and sets every setting again.
+creates what is missing and sets every setting again. Provisioning uses the same published HTTPS base URL
+for `Mcp__PublicOrigin` and `DEMO_BASE_URL`.
 
 ### Recovery: a first run stopped after creating the SQL server
 
@@ -107,7 +108,9 @@ only you or its daily schedule do (see "The daily refresh").
 | `refresh` | The same for the deployed commit (`Deployment__Commit`), without deploying | ignored |
 | `check` | Changes nothing; runs only the smoke check against the deployed commit | ignored |
 
-- `deploy` takes about 10 minutes, at most 15. The hosted demo is unavailable meanwhile.
+- `deploy` takes about 10 minutes, at most 15. The hosted demo is unavailable meanwhile. Before rollout, step
+  `7.1` sets `Mcp__PublicOrigin` from `DEMO_BASE_URL`, including for an existing web app. Profile uses this
+  setting to build the `/mcp` endpoint URL and the MCP endpoint uses it to validate a supplied Origin.
 - After `deploy` and `refresh`, every registered account and every reviewer change is gone; the startup tasks
   create the administrator, the demo accounts with their custom habits and the seed catalog again, and
   `demo4@example.com` with its results and notes relative to the start's UTC date (slice 5), and
@@ -416,6 +419,11 @@ The exam submission is written outside the repository. It gives reviewers:
 
 The demo password is the same for every demo account. Accounts that reviewers register, and their
 changes, last until the next `deploy` or `refresh`. The administrator has no access to private data.
+
+To demonstrate MCP on the hosted app, generate a token in a registered demo account's Profile and use the
+connection instructions in the F014 quickstart. Tokens expire at the next deployment or daily refresh if
+that comes first. A reviewer using the same demo account can replace your token. Revoke the token after the
+check and keep the secret out of evidence and logs. [F014 hosted client check](../../specs/014-mcp-integration/quickstart.md#demonstrate-and-record)
 
 ## Run the smoke check locally
 

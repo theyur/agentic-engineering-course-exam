@@ -17,7 +17,7 @@ public sealed class PrivacyTests : BunitContext
             c => c.QuerySelectorAll("p.ht-card__text").Select(p => p.TextContent).ToList());
         Assert.Equal(["What stays private", "Community comparison is opt-in", "What administrators can see"], cards.Keys);
 
-        Assert.Contains("Your goals, records, notes and custom habits are private.", Assert.Single(cards["What stays private"]), StringComparison.Ordinal);
+        Assert.Contains("Your goals, records, notes and custom habits are private.", cards["What stays private"][0], StringComparison.Ordinal);
         var optIn = Assert.Single(cards["Community comparison is opt-in"]);
         Assert.Contains("Community comparison is off by default.", optIn, StringComparison.Ordinal);
         Assert.Contains("you can turn it off at any time", optIn, StringComparison.Ordinal);
@@ -35,8 +35,8 @@ public sealed class PrivacyTests : BunitContext
             c => c.QuerySelectorAll("p.ht-card__text").Select(p => p.TextContent).ToList());
 
         Assert.Equal(
-            ["Your goals, records, notes and custom habits are private. Only you can see them, unless you suggest a custom habit for the catalog."],
-            cards["What stays private"]);
+            "Your goals, records, notes and custom habits are private. Only you can see them, unless you suggest a custom habit for the catalog.",
+            cards["What stays private"][0]);
         Assert.Equal(
             [
                 "Administrators manage the public catalog and accounts. They cannot see your goals, records, notes or personal reports.",

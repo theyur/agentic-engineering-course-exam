@@ -34,7 +34,7 @@ Community comparison is an optional, secondary motivation—not the measure of p
 ## 3. Audience and access
 
 - **Anonymous visitor:** browse the public habit catalog and publicly available community comparison views.
-- **Registered user:** all anonymous capabilities, plus manage personal goals, record activity, see personal reports, create private custom habits, suggest catalog additions, send feedback to the administrators, and opt into community participation.
+- **Registered user:** all anonymous capabilities, plus manage personal goals, record activity, see personal reports, create private custom habits, suggest catalog additions, send feedback to the administrators, opt into community participation, and connect an external AI assistant with read-only access to their own tracking data and public community views.
 - **Administrator:** maintain the public catalog, review suggestions and feedback, and deactivate/reactivate accounts; **no access to private goals, activity logs, journals, or individual personal reports**.
 
 ## 4. Habit catalog
@@ -135,7 +135,7 @@ Community comparison is an optional, secondary motivation—not the measure of p
 
 - Native mobile or desktop applications (the product is browser-based only).
 - Social follows, messaging, comments, or public sharing of personal progress.
-- AI coaching, individualized automated recommendations, or automatic goal generation.
+- App-provided AI coaching, individualized automated recommendations, automatic goal generation, and hosting any AI model. Registered users can connect their own assistant as described in §3.
 - Wearable/fitness-platform integrations.
 - Payments, subscriptions, or monetization.
 - Email, push, SMS, or other externally delivered reminders.

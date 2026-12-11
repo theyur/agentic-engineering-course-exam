@@ -13,7 +13,7 @@ Habit Tracker — personal habit/consistency tracker web app, built as an agenti
 
 ## Stack
 
-C# / .NET 10, Blazor Interactive Server, EF Core + SQL Server (only provider — no SQLite), ASP.NET Core Identity (local email/password), Azure hosting. No REST API in v1: Blazor calls Application use cases via DI.
+C# / .NET 10, Blazor Interactive Server, EF Core + SQL Server (only provider — no SQLite), ASP.NET Core Identity (local email/password), and Azure hosting. Blazor calls Application use cases via DI. The same host exposes a read-only MCP endpoint that also calls Application use cases. The dedicated bearer scheme accepts MCP access tokens only on that endpoint. There is no REST API in v1.
 
 ## Build and test
 
@@ -34,7 +34,7 @@ C# / .NET 10, Blazor Interactive Server, EF Core + SQL Server (only provider —
   - `HT.Domain` references none of the others.
   - `HT.Application` references only `HT.Domain`.
   - `HT.Persistence` implements contracts defined inward; no business rules or workflow decisions.
-  - `HT.Ui` is the composition root; components must not touch persistence implementations directly.
+  - `HT.Ui` is the composition root and hosts the MCP endpoint. Components and tool handlers call Application use cases.
 - `tools/HT.SmokeCheck` is a .NET tool outside the four layers (the hosted demo's smoke check); it references `HT.Application` only, enforced by `SmokeCheckDependencyTests`.
 - No business rules in Blazor components; no EF/SQL details in Domain or Application.
 - Layer rules must be enforced by architecture tests, not just prose.
@@ -44,7 +44,7 @@ C# / .NET 10, Blazor Interactive Server, EF Core + SQL Server (only provider —
 
 - Private goals, activity, notes, and personal reports are owner-only. **Admins must not be able to access them** — no admin bypass in queries, services, or UI.
 - Community participation is opt-in (off by default); custom habits never appear in public stats.
-- Use framework auth (Identity); no custom crypto, password storage, or session handling. No secrets in source control.
+- Use ASP.NET Core Identity for browser sign-in, password storage and sessions. Use framework cryptographic primitives to issue random MCP access tokens and persist only a non-recoverable verifier. Keep secrets out of source control.
 
 ## Testing
 

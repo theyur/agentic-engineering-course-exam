@@ -37,10 +37,8 @@ internal static class EntryViews
     {
         var goal = stored.Goal;
         var target = TargetOf(goal, entry);
-        var exemption = exemptions.ExemptionOf(entry, target.ScheduleKindOf);
-        var evaluation = Evaluator.Evaluate(target, entry.Starts, entry.Ends, records.Select(record => record.Value).ToList(), now, exemption);
-        var graceEnds = GracePeriod.EndOf(entry.Ends);
-        var excused = exemption == EvaluationState.Excused;
+        var evaluation = Evaluate(target, entry, records, exemptions, now);
+        var excused = evaluation.State == EvaluationState.Excused;
         var number = AttemptEntries.NumberOf(goal, entry);
         var isLatest = number == goal.Attempt.Number;
         return new HistoryEntry
@@ -50,19 +48,27 @@ internal static class EntryViews
             Starts = entry.Starts,
             Ends = entry.Ends,
             State = evaluation.State,
-            GraceEnds = evaluation.State is EvaluationState.Due or EvaluationState.Pending ? evaluation.GraceEnds : null,
+            GraceEnds = VisibleGraceEnd(evaluation),
             Records = records.Select(record => new RecordView(record.Id, record.Date, record.Value.Answer, record.Value.Amount)).ToList(),
             Progress = evaluation.Progress,
             Note = note?.Value,
-            IsCorrection = exemption is null && now >= graceEnds,
+            IsCorrection = evaluation.IsFinal,
             ExcusalReason = excused ? exemptions.ExcusalOf(entry.Key)?.Reason?.Value : null,
-            CanRemoveExcusal = excused && now < graceEnds,
+            CanRemoveExcusal = excused && now < evaluation.GraceEnds,
             AttemptNumber = number,
             IsLatestAttempt = isLatest,
             AttemptName = isLatest ? null : GoalText.AttemptName(goal, number, stored.Habit.Name),
             Settings = EntrySettings.Of(target),
         };
     }
+
+    internal static EntryEvaluation Evaluate(
+        GoalTarget target, CalendarEntry entry, IReadOnlyList<GoalRecord> records, GoalExemptions exemptions, DateTimeOffset now) =>
+        Evaluator.Evaluate(target, entry.Starts, entry.Ends, records.Select(record => record.Value).ToList(), now,
+            exemptions.ExemptionOf(entry, target.ScheduleKindOf));
+
+    internal static DateTimeOffset? VisibleGraceEnd(EntryEvaluation evaluation) =>
+        evaluation.State is EvaluationState.Due or EvaluationState.Pending ? evaluation.GraceEnds : null;
 
     /// <summary>
     /// The goal's settings as the pages need them to show <paramref name="entries"/> (FR-009, FR-011): the goal-level
@@ -99,4 +105,22 @@ internal static class EntryViews
     /// <summary>The records read with <paramref name="stored"/> that are dated in <paramref name="entry"/>, in their order.</summary>
     internal static List<GoalRecord> RecordsIn(StoredEntries stored, CalendarEntry entry) =>
         stored.Records.Where(record => record.Date >= entry.FirstDate && record.Date <= entry.LastDate).ToList();
+
+    /// <summary>Consumes records in date order for a sequence of disjoint entries.</summary>
+    internal static List<GoalRecord> RecordsIn(IReadOnlyList<GoalRecord> records, CalendarEntry entry, ref int next)
+    {
+        while (next < records.Count && records[next].Date < entry.FirstDate)
+        {
+            next++;
+        }
+
+        var own = new List<GoalRecord>();
+        while (next < records.Count && records[next].Date <= entry.LastDate)
+        {
+            own.Add(records[next]);
+            next++;
+        }
+
+        return own;
+    }
 }

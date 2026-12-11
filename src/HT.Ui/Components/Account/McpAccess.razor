@@ -1,0 +1,213 @@
+@using System.Globalization
+@using System.Text.Json
+@using HT.Application.Mcp
+@using HT.Domain.Accounts
+@using HT.Ui.Account
+@using HT.Ui.Habits
+@using HT.Ui.Mcp
+@using Microsoft.AspNetCore.Http
+@inject UseCaseScope UseCases
+@inject McpEndpointOptions Endpoint
+@inject TimeProvider Clock
+@inject ILogger<McpAccess> Logger
+@inject NavigationManager Navigation
+
+@if (_visible)
+{
+    <section id="mcp-access" class="ht-card ht-stack" aria-labelledby="mcp-access-title">
+        <h2 id="mcp-access-title" class="ht-card__title">MCP access</h2>
+        @if (_secret is { } secret)
+        {
+            <div class="ht-stack" data-ht-mcp-reveal>
+                <Notice Role="status">Copy this token now. It won’t be shown again.</Notice>
+                <McpCopyField Id="mcp-token" Label="Access token" CopyLabel="Copy token" Value="@secret" />
+            </div>
+        }
+        @if (_notice is { } notice)
+        {
+            <Notice Role="status">@notice</Notice>
+        }
+        @if (_error is { } error)
+        {
+            <Notice Role="alert">@error</Notice>
+        }
+
+        @if (_issuedAt is { } issuedAt && _expiresAt is { } expiresAt)
+        {
+            <p class="ht-card__text">Valid token.</p>
+            <p class="ht-card__text">
+                Issued <time id="mcp-issued" datetime="@Timestamp(issuedAt)">@DisplayTime(issuedAt)</time><br />
+                Expires <time id="mcp-expires" datetime="@Timestamp(expiresAt)">@DisplayTime(expiresAt)</time>
+            </p>
+        }
+        else
+        {
+            <p class="ht-card__text">No valid token.</p>
+        }
+
+        <div class="ht-inline">
+            <EditForm Model="_formModel" method="post" FormName="mcp-issue" OnSubmit="IssueAsync">
+                @if (_issuedAt is null)
+                {
+                    <HtButton Type="submit">Generate token</HtButton>
+                }
+                else
+                {
+                    <HtButton Type="submit" Variant="HtButton.ButtonVariant.Secondary">Replace token</HtButton>
+                }
+            </EditForm>
+            @* A valid token can expire or be revoked after the browser loaded the form. *@
+            <EditForm Model="_formModel" method="post" FormName="mcp-revoke" OnSubmit="RevokeAsync">
+                @if (_issuedAt is not null)
+                {
+                    <HtButton Type="submit" Variant="HtButton.ButtonVariant.Danger">Revoke token</HtButton>
+                }
+            </EditForm>
+        </div>
+
+        <p class="ht-card__text">Only one token is valid at a time. It expires after 30 days and you can revoke it at any time. Revoking it blocks the assistant on its next request. Keep it secret. When you replace it, update your client with the new token.</p>
+        <p class="ht-card__text">The hosted demo clears tokens on refresh. Someone using the same demo account can replace your token.</p>
+        <p class="ht-card__text">An assistant can read your goal and habit names, including custom habit names, as well as units, results, amounts and figures. Notes and reasons stay private. The assistant has read-only access. Cloud-based assistants may send the data to their providers. Local inference does not rule out client logging or sending data elsewhere.</p>
+        <h3 class="ht-form-section__title">Connect an assistant</h3>
+        <McpCopyField Id="mcp-endpoint" Label="MCP endpoint" CopyLabel="Copy endpoint" Value="@Endpoint.EndpointUri.AbsoluteUri" />
+        <McpCopyField Id="mcp-lm-studio" Label="LM Studio" CopyLabel="Copy LM Studio example" Value="@LmStudioExample()" Rows="5"
+                      Help="Use a tool-calling model. Open Program → Install → Edit mcp.json and replace the placeholder in that private file." />
+        <McpCopyField Id="mcp-claude" Label="Claude Code" CopyLabel="Copy Claude Code example" Value="@ClaudeExample()" Rows="5"
+                      Help="Load the private file with claude --mcp-config &lt;path&gt;. Set HABIT_TRACKER_MCP_TOKEN from a private prompt or secret store before launch." />
+        <McpCopyField Id="mcp-codex" Label="Codex" CopyLabel="Copy Codex example" Value="@CodexExample()" Rows="3"
+                      Help="Add to your local Codex configuration. Set HABIT_TRACKER_MCP_TOKEN from a private prompt or secret store before launch." />
+        <span class="ht-muted" role="status" aria-live="polite" data-ht-copy-status></span>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public ActingUser ActingUser { get; set; } = ActingUser.Anonymous;
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private static readonly Action<ILogger, Exception?> LogIssueFailure = LoggerMessage.Define(
+        LogLevel.Warning, new EventId(1, "McpProfileIssuanceFailed"), "Could not issue an MCP access token.");
+
+    private readonly object _formModel = new();
+    private bool _visible;
+    private string? _secret;
+    private string? _notice;
+    private string? _error;
+    private DateTimeOffset? _issuedAt;
+    private DateTimeOffset? _expiresAt;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var status = await UseCases.RunAsync<McpCredentialService, McpTokenStatusResult>(
+            (credentials, ct) => credentials.GetStatusAsync(ActingUser, Clock.GetUtcNow(), ct), RequestAborted);
+        if (await RefusedAsync(status.Outcome, McpCredentialOutcome.Read, status.Message))
+        {
+            return;
+        }
+
+        _visible = true;
+        _issuedAt = status.IssuedAt;
+        _expiresAt = status.ExpiresAt;
+    }
+
+    private CancellationToken RequestAborted => HttpContext?.RequestAborted ?? CancellationToken.None;
+
+    private async Task IssueAsync()
+    {
+        if (HttpContext is { } context)
+        {
+            context.Response.Headers.CacheControl = "no-store";
+        }
+
+        McpTokenIssueResult issued;
+        try
+        {
+            issued = await UseCases.RunAsync<McpCredentialService, McpTokenIssueResult>(
+                (credentials, ct) => credentials.IssueAsync(ActingUser, Clock.GetUtcNow(), ct), RequestAborted);
+        }
+        catch (Exception) when (!RequestAborted.IsCancellationRequested)
+        {
+            LogIssueFailure(Logger, null);
+            _error = "Could not issue a token. Try again.";
+            return;
+        }
+        if (await RefusedAsync(issued.Outcome, McpCredentialOutcome.Issued, issued.Message))
+        {
+            return;
+        }
+
+        _secret = issued.Secret;
+        _issuedAt = issued.IssuedAt;
+        _expiresAt = issued.ExpiresAt;
+    }
+
+    private async Task RevokeAsync()
+    {
+        var revoked = await UseCases.RunAsync<McpCredentialService, McpTokenRevokeResult>(
+            (credentials, ct) => credentials.RevokeAsync(ActingUser, Clock.GetUtcNow(), ct), RequestAborted);
+        if (await RefusedAsync(revoked.Outcome, McpCredentialOutcome.Revoked, revoked.Message))
+        {
+            return;
+        }
+
+        _secret = null;
+        _issuedAt = null;
+        _expiresAt = null;
+        _notice = "Token revoked.";
+    }
+
+    private async Task<bool> RefusedAsync(McpCredentialOutcome outcome, McpCredentialOutcome success, string? message)
+    {
+        if (outcome == success)
+        {
+            return false;
+        }
+
+        if (outcome == McpCredentialOutcome.Deactivated)
+        {
+            _visible = false;
+            await DeactivatedSession.EndAsync(Navigation);
+        }
+
+        _error = message;
+        return true;
+    }
+
+    private static string Timestamp(DateTimeOffset time) => time.ToString("O", CultureInfo.InvariantCulture);
+
+    private static string DisplayTime(DateTimeOffset time) =>
+        time.ToUniversalTime().ToString("d MMM yyyy, HH:mm 'UTC'", CultureInfo.InvariantCulture);
+
+    private string EndpointValue => JsonSerializer.Serialize(Endpoint.EndpointUri.AbsoluteUri);
+
+    private string LmStudioExample() => $$"""
+        {
+          "mcpServers": {
+            "habit-tracker": {
+              "url": {{EndpointValue}},
+              "headers": { "Authorization": "Bearer <TOKEN>" }
+            }
+          }
+        }
+        """;
+
+    private string ClaudeExample() => $$"""
+        {
+          "mcpServers": {
+            "habit-tracker": {
+              "type": "http",
+              "url": {{EndpointValue}},
+              "headers": { "Authorization": "Bearer ${HABIT_TRACKER_MCP_TOKEN}" }
+            }
+          }
+        }
+        """;
+
+    private string CodexExample() => $$"""
+        [mcp_servers.habit_tracker]
+        url = {{EndpointValue}}
+        bearer_token_env_var = "HABIT_TRACKER_MCP_TOKEN"
+        """;
+}

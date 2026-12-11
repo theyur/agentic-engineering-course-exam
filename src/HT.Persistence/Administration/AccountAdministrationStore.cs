@@ -13,7 +13,7 @@ namespace HT.Persistence.Administration;
 /// are one conditional <c>UPDATE</c> each, so a race is settled by the <c>WHERE</c>: deactivate writes the reason, its
 /// time and new security and concurrency stamps (the security stamp ends the account's sessions, the concurrency stamp
 /// makes a password change that loaded the row before lose, R-02); reactivate clears both values and writes a new
-/// concurrency stamp. No other column is written (FR-026). Logs nothing; every database fault becomes an exception that
+/// concurrency stamp. Deactivation also clears the MCP token slot (F014 FR-009). Logs nothing; every database fault becomes an exception that
 /// names the SQL error number only, with no inner exception and no value (HP-010).
 /// </summary>
 internal sealed class AccountAdministrationStore : IAccountAdministrationStore
@@ -87,6 +87,9 @@ internal sealed class AccountAdministrationStore : IAccountAdministrationStore
                     setters => setters
                         .SetProperty(u => u.DeactivatedAt, at)
                         .SetProperty(u => u.DeactivationReason, text)
+                        .SetProperty(u => u.McpTokenVerifier, (byte[]?)null)
+                        .SetProperty(u => u.McpTokenIssuedAt, (DateTimeOffset?)null)
+                        .SetProperty(u => u.McpTokenExpiresAt, (DateTimeOffset?)null)
                         .SetProperty(u => u.SecurityStamp, securityStamp)
                         .SetProperty(u => u.ConcurrencyStamp, concurrencyStamp),
                     cancellationToken)

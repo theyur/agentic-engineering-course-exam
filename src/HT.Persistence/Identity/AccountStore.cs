@@ -120,14 +120,20 @@ internal sealed class AccountStore : IAccountStore
         try
         {
             var user = await _users.FindByIdAsync(id.Value.ToString()).ConfigureAwait(false);
-            if (user is null)
+            if (user is null || user.DeactivatedAt is not null)
             {
                 return false;
             }
 
+            await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
             var result = await _users.ChangePasswordAsync(user, currentPassword, newPassword).ConfigureAwait(false);
             if (result.Succeeded)
             {
+                // Identity's update holds the account row until commit. Issuance uses that same row, so it is
+                // ordered before both changes or after both changes.
+                await McpCredentialStore.ClearSlotAsync(_db.Users.Where(u => u.Id == id.Value), cancellationToken)
+                    .ConfigureAwait(false);
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
                 return true;
             }
 

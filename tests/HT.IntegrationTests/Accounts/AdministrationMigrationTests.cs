@@ -97,7 +97,8 @@ public sealed class AdministrationMigrationTests(MigrationDatabaseFixture databa
         Assert.Null(deactivation["DeactivatedAt"]);
         Assert.Null(deactivation["DeactivationReason"]);
 
-        // (4) The account, its goal and its custom habit read back through the stores; the account is Active.
+        // (4) Read through the current stores after applying later migrations as well.
+        await HtDatabase.MigrateAsync(provider, CancellationToken.None);
         await using (var scope = provider.CreateAsyncScope())
         {
             var accounts = scope.ServiceProvider.GetRequiredService<IAccountStore>();

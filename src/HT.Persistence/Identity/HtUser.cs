@@ -68,4 +68,11 @@ public sealed class HtUser : IdentityUser<Guid>
     /// Same writers as <see cref="DeactivatedAt"/>.
     /// </summary>
     public string? DeactivationReason { get; set; }
+
+    /// <summary>The one-way verifier of the current MCP access token, or null when the slot is empty.</summary>
+    public byte[]? McpTokenVerifier { get; set; }
+
+    public DateTimeOffset? McpTokenIssuedAt { get; set; }
+
+    public DateTimeOffset? McpTokenExpiresAt { get; set; }
 }

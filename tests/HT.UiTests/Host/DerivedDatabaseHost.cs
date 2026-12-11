@@ -78,6 +78,9 @@ public sealed class DerivedDatabaseHost : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        // The in-process smoke check serves the build output, including Razor modules outside wwwroot.
+        builder.UseStaticWebAssets();
+        builder.UseSetting("Mcp:PublicOrigin", "https://localhost");
         builder.UseSetting("ConnectionStrings:HabitTracker", ConnectionString);
         foreach (var (key, value) in _settings)
         {
