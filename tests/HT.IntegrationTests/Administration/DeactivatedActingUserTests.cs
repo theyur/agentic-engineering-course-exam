@@ -8,8 +8,10 @@ using HT.Application.Exemptions;
 using HT.Application.Feedback;
 using HT.Application.Goals;
 using HT.Application.Habits;
+using HT.Application.Mcp;
 using HT.Application.Records;
 using HT.Domain.Accounts;
+using HT.Domain.Evaluation;
 using HT.Domain.Exemptions;
 using HT.Domain.Feedback;
 using HT.Domain.Goals;
@@ -82,6 +84,7 @@ public sealed class DeactivatedActingUserTests(DatabaseFixture database)
         [typeof(int)] = 1,
         [typeof(int?)] = 1,
         [typeof(DateOnly)] = Wed11,
+        [typeof(DateTimeOffset)] = new DateTimeOffset(2026, 11, 11, 9, 0, 0, TimeSpan.Zero),
         [typeof(DateOnly?)] = Fri13,
         [typeof(HabitId)] = habit,
         [typeof(GoalId)] = goal,
@@ -94,6 +97,8 @@ public sealed class DeactivatedActingUserTests(DatabaseFixture database)
         [typeof(FeedbackFilter)] = FeedbackFilter.All,
         [typeof(FeedbackId)] = new FeedbackId(Guid.NewGuid()),
         [typeof(Outcome?)] = Outcome.Abandoned,
+        [typeof(McpEvaluationScope)] = new McpEvaluationScope(McpScopeKind.Goal, goal, null),
+        [typeof(EvaluationState?)] = EvaluationState.Pending,
         [typeof(GoalHabit)] = new GoalHabit(habit, HabitKind.Custom),
         [typeof(GoalHabit?)] = new GoalHabit(habit, HabitKind.Custom),
         [typeof(CatalogFilter)] = new CatalogFilter(),

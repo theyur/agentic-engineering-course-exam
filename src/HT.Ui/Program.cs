@@ -5,6 +5,7 @@ using HT.Persistence.Identity;
 using HT.Ui.Account;
 using HT.Ui.Components;
 using HT.Ui.Habits;
+using HT.Ui.Mcp;
 using HT.Ui.Operator;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -52,6 +53,9 @@ builder.Services
     .AddCookie(IdentityConstants.TwoFactorRememberMeScheme);
 builder.Services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.Zero);
 builder.Services.AddAuthorization();
+builder.Services.AddMcpEndpoint();
+builder.Logging.AddFilter("ModelContextProtocol", LogLevel.None);
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 builder.Services.AddCascadingAuthenticationState();
 // The circuit's session is revalidated against the security stamp every 30 minutes (HP-007).
 builder.Services.AddScoped<AuthenticationStateProvider, IdentityRevalidatingAuthenticationStateProvider>();
@@ -78,20 +82,27 @@ await StartupTasks.RunAsync(
     app.Environment,
     app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(StartupTasks.LoggerCategory));
 
-// Configure the HTTP request pipeline.
-if (!app.Environment.IsDevelopment())
-{
-    app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
-    app.UseHsts();
-}
+// Keep browser status re-execution on the root router. The MCP branch disables it for its requests.
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
-app.UseHttpsRedirection();
+app.UseMcpBoundary();
+app.UseWhen(context => !McpEndpoint.IsMcp(context), browser =>
+{
+    if (!app.Environment.IsDevelopment())
+    {
+        browser.UseExceptionHandler("/Error", createScopeForErrors: true);
+        browser.UseHsts();
+    }
 
-app.UseAuthentication();
+    browser.UseHttpsRedirection();
+    browser.UseAuthentication();
+});
+
 app.UseAuthorization();
+app.UseRateLimiter();
+app.UseMcpDispatchChecks();
 app.UseAntiforgery();
 
+app.MapMcpEndpoint();
 app.MapStaticAssets();
 app.MapSignOut();
 app.MapRazorComponents<App>()

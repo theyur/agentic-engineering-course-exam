@@ -83,7 +83,16 @@ public static class TrendBuilder
         GoalTarget latest,
         IReadOnlyList<(CalendarEntry Entry, GoalTarget Target, IReadOnlyList<RecordValue> Records, EvaluationState? Exemption)> begun,
         IReadOnlyList<CalendarEntry> currentWeekUpcoming,
-        GoalExemptions exemptions)
+        GoalExemptions exemptions) =>
+        Of(latest, begun, currentWeekUpcoming, exemptions, out _);
+
+    /// <summary>Builds the trend and identifies the bar supplying its reference target, if any.</summary>
+    public static Trend Of(
+        GoalTarget latest,
+        IReadOnlyList<(CalendarEntry Entry, GoalTarget Target, IReadOnlyList<RecordValue> Records, EvaluationState? Exemption)> begun,
+        IReadOnlyList<CalendarEntry> currentWeekUpcoming,
+        GoalExemptions exemptions,
+        out TrendBar? reference)
     {
         ArgumentNullException.ThrowIfNull(latest);
         ArgumentNullException.ThrowIfNull(begun);
@@ -97,8 +106,8 @@ public static class TrendBuilder
             : begun.Select(item => BarOf(item.Entry, item.Target, item.Records, item.Exemption, latest.Measurement)).ToList();
 
         var kept = bars.Skip(Math.Max(0, bars.Count - maxBars)).ToArray();
-        var line = Array.FindLast(kept, bar => bar.Bar.Mark is null && bar.OfTrend).Bar?.Target ?? 0;
-        return new Trend(KindOf(latest), span, [.. kept.Select(bar => bar.Bar)], line, maxBars);
+        reference = Array.FindLast(kept, bar => bar.Bar.Mark is null && bar.OfTrend).Bar;
+        return new Trend(KindOf(latest), span, [.. kept.Select(bar => bar.Bar)], reference?.Target ?? 0, maxBars);
     }
 
     /// <summary>

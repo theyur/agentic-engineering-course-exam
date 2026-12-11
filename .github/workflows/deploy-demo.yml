@@ -115,6 +115,7 @@ jobs:
       APP: ${{ vars.AZURE_WEBAPP_NAME }}
       SQL_SERVER: ${{ vars.AZURE_SQL_SERVER }}
       SQL_DATABASE: ${{ vars.AZURE_SQL_DATABASE }}
+      DEMO_BASE_URL: ${{ vars.DEMO_BASE_URL }}
       FIREWALL_RULE: deploy-demo-runner
     steps:
       # ---- 1: check the ref; Azure sign-in (all modes) ----
@@ -193,6 +194,10 @@ jobs:
         run: |
           shopt -s extglob
           missing=0
+          if [ "$MODE" = "deploy" ] && [ -z "$DEMO_BASE_URL" ]; then
+            echo "::error::configuration incomplete: DEMO_BASE_URL"
+            missing=1
+          fi
 
           # Connection strings: `value` is a string in current Azure CLI versions, an object in older ones.
           connection=$(az webapp config connection-string list --resource-group "$RG" --name "$APP" --output json \
@@ -329,9 +334,9 @@ jobs:
         env:
           SHA: ${{ steps.s2_2.outputs.sha }}
         run: |
-          # Cleared first, so a refresh after a failed deployment stops at 2.2.
+          # Set the trusted MCP origin before startup. Clear the deployed commit so a failed deploy stops refresh at 2.2.
           az webapp config appsettings set --resource-group "$RG" --name "$APP" \
-            --settings "Deployment__Commit=" --output none
+            --settings "Deployment__Commit=" "Mcp__PublicOrigin=$DEMO_BASE_URL" --output none
           # --track-status false: the CLI would wait for the new version to start healthily, which it cannot do
           # here, without a database (5.2); step 8 stops it at once, and the smoke check (12) decides success.
           # With tracking, a start that missed the warm-up probe failed this step after 10 minutes (recovery
@@ -389,7 +394,6 @@ jobs:
       - name: "12.1 Run the smoke check"
         id: s12_1
         env:
-          DEMO_BASE_URL: ${{ vars.DEMO_BASE_URL }}
           HT_SMOKE_DEMO_PASSWORD: ${{ steps.s3_1.outputs.demo_password }}
           HT_SMOKE_ADMIN_EMAIL: ${{ steps.s3_1.outputs.admin_email }}
           HT_SMOKE_ADMIN_PASSWORD: ${{ steps.s3_1.outputs.admin_password }}

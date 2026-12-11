@@ -162,6 +162,11 @@
                     <TimeZoneForm ActingUser="_actingUser" />
                     <ChangePasswordForm ActingUser="_actingUser" OnSucceeded="RefreshSessionAsync" />
                 </section>
+
+                @if (_actingUser.Role == Role.RegisteredUser)
+                {
+                    <McpAccess ActingUser="_actingUser" />
+                }
             </div>
         }
     </div>

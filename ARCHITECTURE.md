@@ -17,9 +17,9 @@ Key priorities, in order: understandable business behavior; enforceable architec
 | --- | --- | --- |
 | Language / runtime | **C# / .NET 10** | Familiar ecosystem and focus on engineering with agents rather than learning a new stack. |
 | UI | **Blazor Interactive Server** | Browser-based, interactive UI; suitable for a single .NET web application. |
-| API boundary | **No separate REST API in v1** | Blazor invokes application use cases directly; no second client is planned. |
+| API boundary | **No separate REST API in v1** | Blazor invokes Application use cases directly. External assistants use a read-only MCP endpoint in the same web host. |
 | Persistence | **Entity Framework Core + Microsoft SQL Server** | Relational persistence with a familiar ORM and schema migration support. |
-| Authentication | **ASP.NET Core Identity**, local email/password | Use established framework mechanisms rather than custom password/session management. |
+| Authentication | **ASP.NET Core Identity** for browser sign-in with local email/password. A dedicated bearer scheme accepts MCP access tokens only on the MCP endpoint. | Each entry point authenticates its own requests. Framework authentication and cryptographic primitives support both. |
 | Hosting | **Azure**, low-cost public demo | Browser access for reviewers on Windows/macOS without local setup. |
 | Architectural style | **Clean / Onion Architecture principles** | Clear dependency direction; domain independent of frameworks and infrastructure. |
 
@@ -34,7 +34,7 @@ Use four production projects:
 | `HT.Domain` | Business terminology, invariants, and domain-level rules. No dependencies on UI, persistence, or framework-specific infrastructure. |
 | `HT.Application` | Application use cases, workflow coordination, and inward-facing abstractions for external capabilities. Depends inward on Domain. |
 | `HT.Persistence` | EF Core / SQL Server integration and implementation of persistence contracts established by inward layers. |
-| `HT.Ui` | Blazor interactive server UI, presentation, authentication/authorization integration, and application composition/startup. |
+| `HT.Ui` | Blazor interactive server UI, presentation, authentication/authorization integration, the read-only MCP endpoint, and application composition/startup. |
 
 ### Dependency principles
 
@@ -51,11 +51,12 @@ These boundaries must be enforced through tests, not only prose, using ArchUnitN
 
 - Render the product as a web application; no native mobile or desktop client.
 - Use Blazor **Interactive Server**; UI interactions invoke Application functionality through dependency injection, not through an unnecessary local HTTP round trip.
-- ASP.NET Core Identity supports local email/password registration, sign-in, and established authentication mechanisms.
+- ASP.NET Core Identity manages browser registration, local email/password sign-in and sessions.
+- The same web host exposes a read-only MCP endpoint for external assistants over Streamable HTTP. The endpoint validates its dedicated bearer credential on every request. Application use cases enforce owner scope and use personal read views that omit record notes, ending notes, excusal reasons and pause reasons.
 - Authorization distinguishes anonymous visitors, registered users, and administrators.
 - Access to a user's private goals, activity, notes, and reports must be controlled by ownership rules. Administrator privileges **must not bypass** the product's private-tracking boundary.
 - Deactivation must prevent continuing account access; session invalidation/revalidation requirements need to be covered in implementation planning and tests.
-- Avoid designing custom cryptographic, password-storage, or session-management protocols.
+- Use framework primitives to generate random MCP access tokens and persist only a non-recoverable verifier. Keep browser password storage and session management with ASP.NET Core Identity.
 
 ## 5. Persistence boundary
 

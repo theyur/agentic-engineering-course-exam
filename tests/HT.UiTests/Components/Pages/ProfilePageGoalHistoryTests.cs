@@ -37,6 +37,7 @@ public sealed class ProfilePageGoalHistoryTests : BunitContext
     public ProfilePageGoalHistoryTests()
     {
         _authorization = AddAuthorization();
+        this.AddMcpAccess();
         _catalog = this.AddCatalog();
         this.AddCustomHabits();
         Services.AddSingleton(provider => new AccountService(

@@ -129,6 +129,21 @@ try { Invoke-NativeTool $pwsh @('-NoProfile', '-Command', 'exit 3') } catch { $s
 Check 'native tool: non-zero exit throws with the exit code' { $script:nativeMessage -match 'exit code 3' }
 Check 'native tool: message names no option' { $script:nativeMessage -notmatch '-Command' }
 
+# --- MCP public origin wiring ------------------------------------------------------------
+$provision = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'provision.ps1')
+$deploymentPath = Join-Path $PSScriptRoot '../../.github/workflows/deploy-demo.yml'
+$deployment = Get-Content -Raw -LiteralPath $deploymentPath
+Check 'MCP public origin: provision uses the published base URL' {
+    $provision.Contains('"Mcp__PublicOrigin=$baseUrl"') -and
+        $provision -match '(?m)^\s*DEMO_BASE_URL\s*=\s*\$baseUrl\s*$'
+}
+Check 'MCP public origin: deploy uses the demo environment URL before deploying' {
+    $settingsIndex = $deployment.IndexOf('"Mcp__PublicOrigin=$DEMO_BASE_URL"', [StringComparison]::Ordinal)
+    $deploymentIndex = $deployment.IndexOf('az webapp deploy', [StringComparison]::Ordinal)
+    $settingsIndex -ge 0 -and $settingsIndex -lt $deploymentIndex -and
+        $deployment.Contains('DEMO_BASE_URL: ${{ vars.DEMO_BASE_URL }}')
+}
+
 if ($failures.Count) {
     'FAILED'
     $failures | ForEach-Object { "  $_" }

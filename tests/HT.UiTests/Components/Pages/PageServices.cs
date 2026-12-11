@@ -8,12 +8,14 @@ using HT.Application.Exemptions;
 using HT.Application.Feedback;
 using HT.Application.Goals;
 using HT.Application.Habits;
+using HT.Application.Mcp;
 using HT.Application.Records;
 using HT.Application.Reports;
 using HT.Application.Suggestions;
 using HT.Domain.Accounts;
 using HT.Ui.Account;
 using HT.Ui.Habits;
+using HT.Ui.Mcp;
 using HT.UnitTests.Fakes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -28,6 +30,14 @@ namespace HT.UiTests.Components.Pages;
 /// </summary>
 public static class PageServices
 {
+    internal static void AddMcpAccess(this BunitContext context, McpCredentialSlot? slot = null)
+    {
+        context.Services.TryAddSingleton<UseCaseScope>();
+        context.Services.AddScoped<McpCredentialService>();
+        context.Services.AddSingleton<IMcpCredentialStore>(new McpMetadataStore(slot ?? new McpCredentialSlot(null, null)));
+        context.Services.AddSingleton(new McpEndpointOptions("https://localhost:7194"));
+    }
+
     public static FakeCatalogHabitStore AddCatalog(this BunitContext context, FakeCatalogHabitStore? store = null)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -218,4 +228,18 @@ public static class PageServices
         where TFake : class, TService =>
         services.LastOrDefault(d => d.ServiceType == typeof(TService))?.ImplementationInstance as TFake
         ?? throw new InvalidOperationException($"No {typeof(TFake).Name} is registered as {typeof(TService).Name}.");
+
+    private sealed class McpMetadataStore(McpCredentialSlot slot) : IMcpCredentialStore
+    {
+        public Task<McpCredentialSlot?> ReadAsync(AccountId owner, CancellationToken cancellationToken) =>
+            Task.FromResult<McpCredentialSlot?>(slot);
+
+        public Task<bool> ReplaceAsync(AccountId owner, byte[] verifier, DateTimeOffset issuedAt, DateTimeOffset expiresAt,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<bool> ClearAsync(AccountId owner, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<AccountId?> FindActiveOwnerAsync(byte[] verifier, DateTimeOffset now, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+    }
 }

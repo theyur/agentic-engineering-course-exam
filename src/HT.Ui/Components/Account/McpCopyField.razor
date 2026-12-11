@@ -1,0 +1,27 @@
+<label class="ht-field" for="@Id">
+    <span class="ht-field__label">@Label</span>
+    @if (Rows is { } rows)
+    {
+        <textarea class="ht-input" id="@Id" rows="@rows" readonly spellcheck="false" aria-describedby="@HelpId">@Value</textarea>
+    }
+    else
+    {
+        <input class="ht-input" id="@Id" type="text" value="@Value" readonly autocomplete="off" spellcheck="false" />
+    }
+    @if (Help is not null)
+    {
+        <span class="ht-field__help" id="@HelpId">@Help</span>
+    }
+</label>
+<div><HtButton Variant="HtButton.ButtonVariant.Secondary" data-ht-copy="@Id">@CopyLabel</HtButton></div>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+    [Parameter, EditorRequired] public string CopyLabel { get; set; } = "";
+    [Parameter] public int? Rows { get; set; }
+    [Parameter] public string? Help { get; set; }
+
+    private string? HelpId => Help is not null ? Id + "-help" : null;
+}

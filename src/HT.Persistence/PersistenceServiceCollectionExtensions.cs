@@ -4,6 +4,7 @@ using HT.Application.Community;
 using HT.Application.Feedback;
 using HT.Application.Goals;
 using HT.Application.Habits;
+using HT.Application.Mcp;
 using HT.Application.Operator;
 using HT.Application.Records;
 using HT.Application.Suggestions;
@@ -69,6 +70,7 @@ public static class PersistenceServiceCollectionExtensions
 
         services.Replace(ServiceDescriptor.Scoped<ILookupNormalizer, EmailLookupNormalizer>());
         services.AddScoped<IAccountStore, AccountStore>();
+        services.AddScoped<IMcpCredentialStore, McpCredentialStore>();
         services.AddScoped<ICatalogHabitStore, CatalogHabitStore>();
         services.AddScoped<ICustomHabitStore, CustomHabitStore>();
         services.AddScoped<IDemoDataStore, DemoDataStore>();

@@ -16,3 +16,7 @@ Changed 2026-12-04 for slice 10 (specs/011-suggest-for-catalog, HP-012, ADR 0031
 - "What stays private" has one sentence for all four kinds of private data, so its second sentence carries the exception: "Your goals, records, notes and custom habits are private. Only you can see them, unless you suggest a custom habit for the catalog." The first sentence stays as it was (settled here, T008: HP-012 asks to keep "Only you can see them" for goals, records, notes and custom habits and to add "unless you suggest a custom habit for the catalog"; the card has no separate custom-habit line).
 - "What administrators can see" keeps its sentence and adds, as a second paragraph (`p.ht-card__text`), "The habits you suggest for the catalog, with your message and your account name (or email)." (settled here, T008).
 - "Community comparison is opt-in": unchanged.
+
+## Slice 14 state
+
+“What stays private” adds the MCP exception alongside the catalog-suggestion exception. The second paragraph reads “If you connect an external assistant, it can read your goal and habit names, including custom habit names, as well as units, results, amounts and figures. Notes and reasons stay private. The assistant has read-only access. Cloud-based assistants may send the data to their providers. Local inference does not rule out client logging or sending data elsewhere.”

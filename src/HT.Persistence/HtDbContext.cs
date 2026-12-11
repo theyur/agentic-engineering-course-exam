@@ -48,6 +48,9 @@ internal sealed class HtDbContext(DbContextOptions<HtDbContext> options)
     /// <summary>Slice 11 (data-model.md "Tables"): both deactivation columns null (Active) or both set.</summary>
     public const string DeactivationCheckConstraint = "CK_AspNetUsers_Deactivation";
 
+    private const string McpTokenSlotCheckConstraint = "CK_AspNetUsers_McpTokenSlot";
+    private const string McpTokenVerifierIndex = "IX_AspNetUsers_McpTokenVerifier";
+
     /// <summary>Slice 11 (data-model.md "Tables"): a feedback topic is 0 to 3.</summary>
     public const string FeedbackTopicCheckConstraint = "CK_Feedback_Topic";
 
@@ -127,6 +130,18 @@ internal sealed class HtDbContext(DbContextOptions<HtDbContext> options)
             user.ToTable(table => table.HasCheckConstraint(
                 DeactivationCheckConstraint,
                 "([DeactivatedAt] IS NULL AND [DeactivationReason] IS NULL) OR ([DeactivatedAt] IS NOT NULL AND [DeactivationReason] IS NOT NULL)"));
+
+            user.Property(u => u.McpTokenVerifier).HasColumnType("binary(32)").Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+            user.Property(u => u.McpTokenIssuedAt).HasColumnType("datetimeoffset(7)").Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+            user.Property(u => u.McpTokenExpiresAt).HasColumnType("datetimeoffset(7)").Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
+            user.HasIndex(u => u.McpTokenVerifier)
+                .IsUnique()
+                .HasDatabaseName(McpTokenVerifierIndex)
+                .HasFilter("[McpTokenVerifier] IS NOT NULL");
+            user.ToTable(table => table.HasCheckConstraint(
+                McpTokenSlotCheckConstraint,
+                "([McpTokenVerifier] IS NULL AND [McpTokenIssuedAt] IS NULL AND [McpTokenExpiresAt] IS NULL) OR " +
+                "([McpTokenVerifier] IS NOT NULL AND [McpTokenIssuedAt] IS NOT NULL AND [McpTokenExpiresAt] IS NOT NULL)"));
         });
 
         // No check constraints and no default values: the rules live in HT.Domain (data-model.md, ADR 0011).

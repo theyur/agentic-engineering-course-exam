@@ -42,6 +42,7 @@ internal sealed class GoalEvaluation
         IReadOnlyList<HistoryEntry> entries,
         IReadOnlyList<HistoryEntry> earlierPending,
         Trend trend,
+        TrendBar? trendReference,
         GoalExemptions exemptions,
         DateTimeOffset now)
     {
@@ -56,6 +57,7 @@ internal sealed class GoalEvaluation
         Entries = entries;
         EarlierPending = earlierPending;
         Trend = trend;
+        TrendReference = trendReference;
         Exemptions = exemptions;
         Now = now;
         BuildOrReduce = latest.BuildOrReduce;
@@ -150,6 +152,8 @@ internal sealed class GoalEvaluation
 
     /// <summary>The trend of the begun entries (FR-006), from the <c>Of</c> overload of <see cref="TrendBuilder"/> that takes the goal's exemptions.</summary>
     public Trend Trend { get; }
+
+    public TrendBar? TrendReference { get; }
 
     /// <summary>The target of the latest bar's settings version, which decides the trend's texts (research R-05, R-13).</summary>
     public GoalTarget TrendTarget { get; }
@@ -263,7 +267,7 @@ internal sealed class GoalEvaluation
         var earlierPending = new List<HistoryEntry>();
         foreach (var (_, entry) in earlier)
         {
-            var view = EntryViews.Of(stored, entry, RecordsOf(read.Records, entry, ref next), read.Notes.GetValueOrDefault(entry.Key), exemptions, now);
+            var view = EntryViews.Of(stored, entry, EntryViews.RecordsIn(read.Records, entry, ref next), read.Notes.GetValueOrDefault(entry.Key), exemptions, now);
             if (view.State == EvaluationState.Pending)
             {
                 earlierPending.Add(view);
@@ -274,7 +278,7 @@ internal sealed class GoalEvaluation
         var begun = new List<(CalendarEntry Entry, GoalTarget Target, IReadOnlyList<RecordValue> Records, EvaluationState? Exemption)>(calendar.Count);
         foreach (var entry in calendar)
         {
-            var own = RecordsOf(read.Records, entry, ref next);
+            var own = EntryViews.RecordsIn(read.Records, entry, ref next);
             var view = EntryViews.Of(stored, entry, own, read.Notes.GetValueOrDefault(entry.Key), exemptions, now);
             entries.Add(view);
             if (entry.Starts <= now)
@@ -287,37 +291,15 @@ internal sealed class GoalEvaluation
         // Only the latest attempt, while it runs, has commitments after the current date in the current week.
         // Stryker disable once Conditional,Logical : only the latest attempt's trend is read (ReportService.TrendOf), an ended goal has no entry after its current date, and an attempt that has not begun has no begun week to add to, so computing them always gives the same
         var upcoming = isLatest && !goal.IsEnded && GoalTimeline.LatestAttemptHasBegun(goal, now) ? CurrentWeekUpcoming(goal, latest, current) : [];
-        var trend = TrendBuilder.Of(latest, begun, upcoming, exemptions);
+        var trend = TrendBuilder.Of(latest, begun, upcoming, exemptions, out var trendReference);
         var name = isLatest ? GoalText.Name(goal, stored.Habit.Name, now) : GoalText.AttemptName(goal, number, stored.Habit.Name);
-        return new GoalEvaluation(stored, number, name, version, current, entries, earlierPending, trend, exemptions, now);
+        return new GoalEvaluation(stored, number, name, version, current, entries, earlierPending, trend, trendReference, exemptions, now);
     }
 
     private static bool IsEnded(EvaluationState state) =>
         state is EvaluationState.Pending or EvaluationState.Met or EvaluationState.Failed or EvaluationState.Missed;
 
     private static bool IsExempt(EvaluationState state) => state is EvaluationState.Excused or EvaluationState.Paused;
-
-    /// <summary>
-    /// The records dated in <paramref name="entry"/>, in their stored order, as <see cref="EntryViews.RecordsIn"/>
-    /// gives them; <paramref name="next"/> walks the records once, since both the entries and the records are in date
-    /// order.
-    /// </summary>
-    private static List<GoalRecord> RecordsOf(IReadOnlyList<GoalRecord> records, CalendarEntry entry, ref int next)
-    {
-        while (next < records.Count && records[next].Date < entry.FirstDate)
-        {
-            next++;
-        }
-
-        var own = new List<GoalRecord>();
-        while (next < records.Count && records[next].Date <= entry.LastDate)
-        {
-            own.Add(records[next]);
-            next++;
-        }
-
-        return own;
-    }
 
     /// <summary>
     /// The commitments of a commitment-based yes/no goal after its current date up to that week's Sunday, which count in

@@ -200,7 +200,7 @@ public sealed class ApplicationDependencyTests
     }
 
     [Fact]
-    public void OnlyTheGoalTypesTheThreeHabitServicesTheProfileServiceTheRecordingServiceTheReportServiceTheAttemptServiceAndTheTwoExemptionServicesMayDependOnTheGoalStorePort()
+    public void OnlyDesignatedApplicationUseCasesMayDependOnTheGoalStorePort()
     {
         // Nested types (async state machines, closures) belong to their service, so the names allow a nested suffix.
         Types().That().ResideInAssembly(ArchitectureModel.Application)
@@ -210,8 +210,9 @@ public sealed class ApplicationDependencyTests
             .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Records\.RecordingService([+/].*)?$")
             .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Reports\.(ReportService|AttemptService)([+/].*)?$")
             .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Exemptions\.(ExcusalService|PauseService)([+/].*)?$")
+            .And().DoNotHaveFullNameMatching(@"^HT\.Application\.Mcp\.(McpAttemptReads|McpCurrentGoalReads|McpEvaluationReads|McpRangeConsistencyReads|McpReportReads)([+/].*)?$")
             .Should().NotDependOnAny(Types(true).That().Are(typeof(IGoalStore)))
-            .Because("goals are private and reached only through owner-scoped use cases; the habit services need counts and the delete rule, the profile service the time-zone change, the recording service the owner's goal, the report service the owner's goals, the attempt service the owner's goal with its attempts, the excusal and pause services the owner's goal (constitution III, slice 4 research R-13, slice 5 research R-13, slice 6 research R-14, slice 7 research R-11, slice 8 research R-06)")
+            .Because("goals are private and reached only through owner-scoped use cases; the habit services need counts and the delete rule, the profile service the time-zone change, the recording service the owner's goal, the report service the owner's goals, the attempt service the owner's goal with its attempts, the excusal and pause services the owner's goal, and the MCP reads the owner's goals and attempts (F014 HP-008, constitution III, slice 4 research R-13, slice 5 research R-13, slice 6 research R-14, slice 7 research R-11, slice 8 research R-06)")
             .Check(ArchitectureModel.Architecture);
     }
 

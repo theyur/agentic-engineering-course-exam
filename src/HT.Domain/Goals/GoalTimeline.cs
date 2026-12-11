@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using HT.Domain.Habits;
 using HT.Domain.Time;
+using NodaTime;
 
 namespace HT.Domain.Goals;
 
@@ -166,6 +167,35 @@ public static class GoalTimeline
             .OrderBy(entry => entry.FirstDate)
             .ToArray();
         return true;
+    }
+
+    /// <summary>
+    /// Reads complete overlapping entries in one attempt. A date range or included entry outside the supported
+    /// calendar or UTC instant range is invalid. A range containing no entries succeeds.
+    /// </summary>
+    public static bool TryAttemptEntries(
+        Goal goal, int number, DateOnly first, DateOnly last, [NotNullWhen(true)] out IReadOnlyList<CalendarEntry>? entries)
+    {
+        ArgumentNullException.ThrowIfNull(goal);
+        entries = null;
+        if (last < first || last.DayNumber - first.DayNumber + 1 > MaxCalendarDays)
+        {
+            return false;
+        }
+
+        try
+        {
+            var line = LineOf(goal, number);
+            var start = Later(first, line.TimingDate);
+            var end = Earlier(last, line.Last);
+            entries = start <= end ? line.Entries(start, end) : [];
+            return true;
+        }
+        // Date arithmetic and the time zone's UTC conversion can exceed the BCL date limits.
+        catch (Exception error) when (error is ArgumentOutOfRangeException or InvalidOperationException or OverflowException or SkippedTimeException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
@@ -596,7 +626,13 @@ public static class GoalTimeline
                      offset <= CandidateSpread;
                      offset++)
                 {
-                    var candidate = local.AddDays(offset);
+                    var day = local.DayNumber + offset;
+                    if (day < DateOnly.MinValue.DayNumber || day > DateOnly.MaxValue.DayNumber)
+                    {
+                        continue;
+                    }
+
+                    var candidate = DateOnly.FromDayNumber(day);
                     if (candidate >= TimingDate
                         && (current is null ||
                             // Stryker disable once Equality : a candidate equal to the current date sets it to the same date, so >= gives the same
@@ -630,8 +666,10 @@ public static class GoalTimeline
         public List<Commitment> Commitments(DateOnly first, DateOnly last)
         {
             var commitments = new List<Commitment>();
-            for (var date = Later(first, TimingDate); date <= Earlier(last, Last); date = date.AddDays(1))
+            var end = Earlier(last, Last).DayNumber;
+            for (var day = Later(first, TimingDate).DayNumber; day <= end; day++)
             {
+                var date = DateOnly.FromDayNumber(day);
                 if (IsScheduled(date))
                 {
                     commitments.Add(new Commitment(date, DayStart(date), DayEnd(date)));
@@ -646,8 +684,10 @@ public static class GoalTimeline
         private List<EvaluationPeriod> Days(DateOnly first, DateOnly last)
         {
             var periods = new List<EvaluationPeriod>();
-            for (var date = Later(first, TimingDate); date <= Earlier(last, Last); date = date.AddDays(1))
+            var end = Earlier(last, Last).DayNumber;
+            for (var day = Later(first, TimingDate).DayNumber; day <= end; day++)
             {
+                var date = DateOnly.FromDayNumber(day);
                 periods.Add(new EvaluationPeriod(date, date, DayStart(date), DayEnd(date)));
             }
 
@@ -663,8 +703,11 @@ public static class GoalTimeline
         {
             var periods = new List<EvaluationPeriod>();
             var end = Earlier(last, Last);
-            for (var monday = Later(MondayOnOrBefore(first), MondayOnOrAfter(TimingDate)); monday <= end; monday = monday.AddDays(7))
+            var firstWeek = Math.Max(first.DayNumber - DaysSinceMonday(first),
+                TimingDate.DayNumber + (7 - DaysSinceMonday(TimingDate)) % 7);
+            for (var day = firstWeek; day <= end.DayNumber; day += 7)
             {
+                var monday = DateOnly.FromDayNumber(day);
                 var zone = VersionOf(monday).Settings.TimeZone;
                 periods.Add(new EvaluationPeriod(monday, monday.AddDays(6), zone.StartOfDay(monday), zone.StartOfDay(monday.AddDays(7))));
             }

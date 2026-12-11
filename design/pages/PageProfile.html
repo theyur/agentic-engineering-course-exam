@@ -157,6 +157,48 @@
 <div class="ht-eyebrow" style="margin:24px 0 8px">Slice 10 state · the Account tab's Name field with its new help</div>
 <div class="ht-grid-2"><section class="ht-card"><form class="ht-form-section ht-stack"><label class="ht-field"><span class="ht-field__label">Name <span class="ht-muted">(optional)</span></span><input class="ht-input" value="Anna" autocomplete="name" aria-describedby="s10-name-help"><span class="ht-field__help" id="s10-name-help">Home uses it to greet you. Administrators see it only on habits you suggest for the catalog.</span></label><div><button type="submit" class="ht-btn ht-btn--secondary">Save</button></div></form></section></div>
 </div>
+<section class="ht-container ht-stack" aria-labelledby="mcp-preview-title">
+  <h2 class="ht-eyebrow" id="mcp-preview-title">Slice 14 · Account tab · MCP access</h2>
+  <div class="ht-grid-2">
+    <section class="ht-card ht-stack">
+      <h2 class="ht-card__title">MCP access</h2>
+      <p class="ht-card__text">No valid token.</p>
+      <div><button type="button" class="ht-btn ht-btn--primary">Generate token</button></div>
+    </section>
+    <section class="ht-card ht-stack">
+      <h2 class="ht-card__title">MCP access</h2>
+      <p class="ht-card__text">Valid token.</p>
+      <p class="ht-card__text">Issued <time datetime="2026-12-09T10:00:00Z">9 Dec 2026, 10:00 UTC</time><br>Expires <time datetime="2027-01-08T10:00:00Z">8 Jan 2027, 10:00 UTC</time></p>
+      <div class="ht-inline"><button type="button" class="ht-btn ht-btn--secondary">Replace token</button><button type="button" class="ht-btn ht-btn--danger">Revoke token</button></div>
+    </section>
+  </div>
+  <section class="ht-card ht-stack">
+    <h2 class="ht-card__title">MCP access</h2>
+    <div class="ht-notice" role="status">Copy this token now. It won’t be shown again.</div>
+    <label class="ht-field"><span class="ht-field__label">Access token</span><input class="ht-input" type="text" readonly value="&lt;TOKEN&gt;"></label>
+    <div><button type="button" class="ht-btn ht-btn--secondary">Copy token</button></div>
+    <p class="ht-card__text">Valid token.</p>
+    <p class="ht-card__text">Issued <time datetime="2026-12-09T10:00:00Z">9 Dec 2026, 10:00 UTC</time><br>Expires <time datetime="2027-01-08T10:00:00Z">8 Jan 2027, 10:00 UTC</time></p>
+    <div class="ht-inline"><button type="button" class="ht-btn ht-btn--secondary">Replace token</button><button type="button" class="ht-btn ht-btn--danger">Revoke token</button></div>
+  </section>
+  <section class="ht-card ht-stack" aria-labelledby="mcp-preview-guidance">
+    <h3 class="ht-form-section__title" id="mcp-preview-guidance">Connect an assistant</h3>
+    <p class="ht-card__text">Only one token is valid at a time. It expires after 30 days and you can revoke it at any time. Keep it secret. When you replace it, update your client with the new token.</p>
+    <p class="ht-card__text">The hosted demo clears tokens on refresh. Someone using the same demo account can replace your token.</p>
+    <p class="ht-card__text">An assistant can read your goal and habit names, including custom habit names, as well as units, results, amounts and figures. Notes and reasons stay private. The assistant has read-only access. Cloud-based assistants may send the data to their providers. Local inference does not rule out client logging or sending data elsewhere.</p>
+    <label class="ht-field"><span class="ht-field__label">MCP endpoint</span><input class="ht-input" type="text" readonly value="https://localhost:7194/mcp"></label>
+    <div><button type="button" class="ht-btn ht-btn--secondary">Copy endpoint</button></div>
+    <label class="ht-field"><span class="ht-field__label">LM Studio</span><textarea class="ht-input" rows="4" readonly>{"mcpServers":{"habit-tracker":{"url":"https://localhost:7194/mcp","headers":{"Authorization":"Bearer &lt;TOKEN&gt;"}}}}</textarea><span class="ht-field__help">Use a tool-calling model. Replace the placeholder in your private mcp.json.</span></label>
+    <div><button type="button" class="ht-btn ht-btn--secondary">Copy LM Studio example</button></div>
+    <label class="ht-field"><span class="ht-field__label">Claude Code</span><textarea class="ht-input" rows="4" readonly>{"mcpServers":{"habit-tracker":{"type":"http","url":"https://localhost:7194/mcp","headers":{"Authorization":"Bearer ${HABIT_TRACKER_MCP_TOKEN}"}}}}</textarea><span class="ht-field__help">Supply your private configuration with claude --mcp-config. Set HABIT_TRACKER_MCP_TOKEN from a private prompt or secret store before launch.</span></label>
+    <div><button type="button" class="ht-btn ht-btn--secondary">Copy Claude Code example</button></div>
+    <label class="ht-field"><span class="ht-field__label">Codex</span><textarea class="ht-input" rows="4" readonly>[mcp_servers.habit_tracker]
+url = "https://localhost:7194/mcp"
+bearer_token_env_var = "HABIT_TRACKER_MCP_TOKEN"</textarea><span class="ht-field__help">Add to your local Codex configuration. Set HABIT_TRACKER_MCP_TOKEN from a private prompt or secret store before launch.</span></label>
+    <div><button type="button" class="ht-btn ht-btn--secondary">Copy Codex example</button></div>
+    <span class="ht-muted" role="status" aria-live="polite"></span>
+  </section>
+</section>
 <footer class="ht-footer"><div class="ht-footer__inner"><span>Habit Tracker · Agentic Engineering course project</span><span class="ht-spacer"></span><a href="#">Privacy</a><a href="#">Send feedback</a></div></footer>
 </div>
 </body>

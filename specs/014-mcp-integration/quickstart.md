@@ -91,3 +91,33 @@ bearer_token_env_var = "HABIT_TRACKER_MCP_TOKEN"
 | Local | Claude Code | Discovery and authenticated read |
 | Local | Codex | Discovery and authenticated read |
 | Azure after merge | A verified client | HTTPS discovery and authenticated read |
+
+## Verification on 2026-12-11
+
+- Local build with .NET SDK 10.0.404 passed with zero warnings and errors. All 7,500 solution tests passed, including 4,960 unit, 495 SQL Server integration, 1,680 UI and 365 architecture tests.
+- Hosting self-test passed all 43 cases and the deployment workflow passed actionlint. The F014 source and feature hashes matched their locks, and earlier locked artifacts matched the baseline. Acceptance execution and counts are pending the separate user-initiated workflow.
+- A direct HTTPS client against a freshly seeded local database discovered 10 tools and read five current goals. Five current-goal reads had a median of 14.3 ms (12.7–194.5 ms). The same client verified each of the four Pending and Missed reads, Consistency Bands, published habit performance, and F009 history and attempt-specific reports. The personal tool payloads excluded notes and reasons.
+- The local Profile issue form returned the configured HTTPS endpoint and showed the token only on issuance. The existing HTTPS client received 401 with the old token after rotation, read with the replacement, and received 401 after revocation. Both showcase-account tokens were revoked and temporary client configuration was cleared.
+
+| Environment | Client | Result |
+|---|---|---|
+| Local | Claude Code 2.1.339 | Verified discovery and a successful `list_current_goals` call. The CLI run took 6.1 s, including startup and model response. |
+| Local | LM Studio 0.4.28 with `google/gemma-4-e4b` | Unverified. Both the dynamic API route and the desktop integration rejected the loopback MCP URL because it resolves to a non-public address. The API also denied installed-plugin access under its current settings. The temporary desktop credential was revoked and the original configuration restored. |
+| Local | Codex CLI 0.129.0 | Unverified. The default provider reported a network failure. A retry with the local LM Studio provider reported an MCP handshake transport error. With the development certificate supplied to the CLI process, the provider stream disconnected before a tool read completed. |
+| Azure | Post-deployment client | Unverified. The merged feature must deploy before the configured Profile endpoint, discovery and a real read can be checked. |
+
+### T046 follow-up
+
+- **Codex CLI 0.129.0:** Its app-server discovered all 10 tools and completed three authenticated current-goal reads over HTTPS, each returning five goals. The calls took 23.0, 19.6 and 19.2 ms. The app-server used the existing development certificate scoped to the process. Model-driven execution still disconnected when retried with the local Bonsai 27B provider.
+- **LM Studio 0.4.31 with Gemma 4 E4B:** A temporary stdio adapter forwarded MCP requests to the original authenticated HTTPS endpoint. The desktop client discovered all 10 live tools, and the model requested the current-goals read. LM Studio stopped at its per-call approval prompt, before it sent the read. Current goals, the four Pending and Missed cases, F009 history and the public views remain unverified in LM Studio.
+- On the fresh synthetic database, Profile rotation invalidated the original credential, the replacement successfully read five goals, and revocation returned HTTP 401 for both accounts. The temporary adapter configuration was removed and its credentials were cleared.
+
+### T046 completed rerun
+
+| Local client | Verified result |
+|---|---|
+| LM Studio 0.4.31 with Gemma 4 E4B | Discovered 10 tools and returned five current goals through the temporary stdio adapter connected to the authenticated HTTPS endpoint. The current-goals HTTPS call took 10.4 ms. The desktop tool calls independently returned all four expected commitment and evaluation-period outcomes, Consistency Bands and published habit performance, and F009 history with both latest flags. Separate reads returned distinct figures for attempts 1 and 2. |
+| Claude Code 2.1.339 | Discovered the server and completed an authenticated current-goals read. The CLI run took 6.6 s including startup and inference. |
+| Codex CLI 0.129.0 app-server | Discovered 10 tools and completed three authenticated current-goals reads returning five goals each. The calls took 19.6, 30.4 and 17.3 ms. |
+
+The rerun used a fresh synthetic showcase database and one-time desktop tool confirmations. Profile rotation invalidated the original credential, the replacement returned five current goals, and both accounts' revoked tokens returned HTTP 401. The temporary LM Studio adapter was removed and test credentials were cleared.

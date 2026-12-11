@@ -351,6 +351,15 @@ namespace HT.Persistence.Migrations
                     b.Property<DateTimeOffset?>("LockoutEnd")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<DateTimeOffset?>("McpTokenExpiresAt")
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.Property<DateTimeOffset?>("McpTokenIssuedAt")
+                        .HasColumnType("datetimeoffset(7)");
+
+                    b.Property<byte[]>("McpTokenVerifier")
+                        .HasColumnType("binary(32)");
+
                     b.Property<string>("Name")
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)");
@@ -412,6 +421,11 @@ namespace HT.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("McpTokenVerifier")
+                        .IsUnique()
+                        .HasDatabaseName("IX_AspNetUsers_McpTokenVerifier")
+                        .HasFilter("[McpTokenVerifier] IS NOT NULL");
+
                     b.HasIndex("NormalizedEmail")
                         .HasDatabaseName("EmailIndex");
 
@@ -428,6 +442,8 @@ namespace HT.Persistence.Migrations
                     b.ToTable("AspNetUsers", null, t =>
                         {
                             t.HasCheckConstraint("CK_AspNetUsers_Deactivation", "([DeactivatedAt] IS NULL AND [DeactivationReason] IS NULL) OR ([DeactivatedAt] IS NOT NULL AND [DeactivationReason] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_AspNetUsers_McpTokenSlot", "([McpTokenVerifier] IS NULL AND [McpTokenIssuedAt] IS NULL AND [McpTokenExpiresAt] IS NULL) OR ([McpTokenVerifier] IS NOT NULL AND [McpTokenIssuedAt] IS NOT NULL AND [McpTokenExpiresAt] IS NOT NULL)");
                         });
                 });
 

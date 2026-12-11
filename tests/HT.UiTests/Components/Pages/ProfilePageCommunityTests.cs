@@ -36,6 +36,7 @@ public sealed class ProfilePageCommunityTests : BunitContext
     public ProfilePageCommunityTests()
     {
         _authorization = AddAuthorization();
+        this.AddMcpAccess();
         this.AddCatalog();
         this.AddCustomHabits();
         _community = this.AddCommunity();
