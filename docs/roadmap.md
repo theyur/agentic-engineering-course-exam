@@ -1,6 +1,6 @@
 ---
 status: living
-updated_at: "2026-12-09"
+updated_at: "2026-12-11"
 ---
 
 # Roadmap — Habit Tracker
@@ -40,7 +40,7 @@ in its idea brief, which assumed the catalog also carried the account foundation
 | 10 | `suggest-for-catalog` | A user can offer a custom habit to the catalog; an administrator approves, edits or rejects it. | §4, §8 | 2, 4 | — | — | shipped | [011](../specs/011-suggest-for-catalog/spec.md) |
 | 11 | `administration` | Administrators review user feedback and deactivate or reactivate accounts, still without access to private tracking data. | §8; ARCH §4 | 1 | 9 | — | shipped | [012](../specs/012-administration/spec.md) |
 | 12 | `showcase-demo` | Reviewers see one ordinary user's season: `demo23` ("John Doe") with five goals and about fifteen weeks of history, misses, partial results, excusals and a vacation, and a place in the community. Demo data only. | §10 | 5–9 | — | — | shipped | [013](../specs/013-showcase-demo/spec.md) |
-| 13 | `mcp-integration` | Registered users can give an external AI assistant revocable, read-only access to their own tracking data and existing public community views. | §3, §5–7, §10; ARCH §2, §4 | 1, 3–9, 11 | 12 | Now | implementing | [014](../specs/014-mcp-integration/spec.md) |
+| 13 | `mcp-integration` | Registered users can give an external AI assistant revocable, read-only access to their own tracking data and existing public community views. | §3, §5–7, §10; ARCH §2, §4 | 1, 3–9, 11 | 12 | — | shipped | [014](../specs/014-mcp-integration/spec.md) |
 
 SPEC §10 (demonstration data) is cross-cutting: every user-facing slice extends the demo data
 (constitution VI), and slice 3 makes it reachable for reviewers.
@@ -287,3 +287,4 @@ Every change to this file also sets `updated_at`.
 | A user offers a custom habit to the catalog; an administrator approves and publishes it, saves it as a draft or rejects it, and publishing exposes nothing else of the suggester. | `suggest-for-catalog` | [011](../specs/011-suggest-for-catalog/spec.md) | [#47](https://github.com/theyur/agentic-engineering-course-exam/pull/47) |
 | Administrators review user feedback and deactivate or reactivate accounts; a deactivated account cannot sign in or use the app and leaves the community views, its data kept, and administrators still see no private tracking data. | `administration` | [012](../specs/012-administration/spec.md) | [#48](https://github.com/theyur/agentic-engineering-course-exam/pull/48) |
 | Reviewers sign in as one ordinary user, `demo23` ("John Doe"), and see about fifteen weeks of history with misses, partial results, excusals, a vacation and a place in the community; smoke check 13 checks it on the hosted demo. | `showcase-demo` | [013](../specs/013-showcase-demo/spec.md) | [#51](https://github.com/theyur/agentic-engineering-course-exam/pull/51) |
+| Registered users connect their own AI assistant to a read-only MCP endpoint with a revocable 30-day token and read their goals, results, attempts and reports, without notes or reasons, plus the public catalog and community views; administrators get no access. | `mcp-integration` | [014](../specs/014-mcp-integration/spec.md) | [#53](https://github.com/theyur/agentic-engineering-course-exam/pull/53) |
